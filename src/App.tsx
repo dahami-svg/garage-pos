@@ -28,6 +28,8 @@ import {
   Settings,
   ShoppingCart,
   Store,
+  Sun,
+  Moon,
   Truck,
   User,
   UserPlus,
@@ -320,7 +322,7 @@ function RevenueChart({ period }: { period: keyof typeof chartData }) {
   );
 }
 
-function App() {
+function App({ onLogout, theme, toggleTheme }: { onLogout: () => void; theme: 'light' | 'dark'; toggleTheme: () => void }) {
   const [activePage, setActivePage] = useState("Dashboard");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [period, setPeriod] = useState<keyof typeof chartData>("Daily");
@@ -398,7 +400,7 @@ function App() {
             <strong>Chamal</strong>
             <span>Administrator</span>
           </div>
-          <button aria-label="Log out" onClick={() => notify("You have been signed out")}>
+          <button aria-label="Log out" onClick={() => onLogout()}>
             <LogOut size={17} />
           </button>
         </div>
@@ -435,6 +437,14 @@ function App() {
                 </button>
               )}
             </label>
+            <button
+              className="icon-button theme-toggle"
+              onClick={toggleTheme}
+              aria-label={theme === 'light' ? 'Switch to dark theme' : 'Switch to light theme'}
+              title={theme === 'light' ? 'Dark mode' : 'Light mode'}
+            >
+              {theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}
+            </button>
             <div className="menu-anchor">
               <button
                 className="icon-button notification-button"
@@ -502,7 +512,7 @@ function App() {
                   <button onClick={() => goTo("Settings")}>
                     <Settings size={16} /> Settings
                   </button>
-                  <button onClick={() => notify("You have been signed out")}>
+                  <button onClick={() => onLogout()}>
                     <LogOut size={16} /> Log out
                   </button>
                 </div>
