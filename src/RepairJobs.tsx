@@ -301,7 +301,7 @@ export default function RepairJobs({ notify }: RepairJobsProps) {
         </div>
 
         <form className="job-form" onSubmit={(event) => handleSubmit(event)}>
-          <section className="form-card">
+          {/*  <section className="form-card">
             <div className="form-card-title">
               <span>
                 <Users size={19} />
@@ -365,7 +365,7 @@ export default function RepairJobs({ notify }: RepairJobsProps) {
                 />
               </Field>
             </div>
-          </section>
+          </section>*/}
 
           <section className="form-card">
             <div className="form-card-title">
