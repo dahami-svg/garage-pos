@@ -657,9 +657,9 @@ function App({ onLogout, theme, toggleTheme }: { onLogout: () => void; theme: 'l
                       onChange={(e) => setSearch(e.target.value)}
                     />
                   </label>
-                  <button className="primary-small" onClick={() => setModal("New Repair Job")}>
+                  {/*<button className="primary-small" onClick={() => setModal("New Repair Job")}>
                     <Plus size={16} /> New Job
-                  </button>
+                  </button>*/}
                 </div>
               </div>
               <div className="table-scroll">
@@ -709,7 +709,7 @@ function App({ onLogout, theme, toggleTheme }: { onLogout: () => void; theme: 'l
                             aria-label={`Actions for ${job.id}`}
                             onClick={() => notify(`Actions opened for ${job.id}`)}
                           >
-                            <MoreHorizontal size={18} />
+                           {/* <MoreHorizontal size={18} />*/}
                           </button>
                         </td>
                       </tr>
