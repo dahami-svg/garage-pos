@@ -270,22 +270,24 @@ function StatusBadge({ status }: { status: string }) {
 function RevenueChart({ period }: { period: keyof typeof chartData }) {
   const { labels, values } = chartData[period];
   const max = Math.max(...values) * 1.15;
-  const points = values.map((value, i) => {
-    const x = 42 + (i * 648) / (values.length - 1);
-    const y = 215 - (value / max) * 175;
-    return [x, y];
-  });
-  const line = points.map(([x, y], i) => `${i ? "L" : "M"} ${x},${y}`).join(" ");
-  const area = `${line} L 690,215 L 42,215 Z`;
   const scale = period === "Monthly" ? 500 : period === "Weekly" ? 150 : 25;
+  const barWidth = 48;
+  const totalWidth = 720;
+  const chartWidth = 648;
+  const startX = 52;
+  const gap = (chartWidth - (values.length * barWidth)) / (values.length - 1);
 
   return (
     <div className="chart-wrap">
-      <svg viewBox="0 0 720 260" role="img" aria-label={`${period} revenue chart`}>
+      <svg viewBox="0 0 720 260" role="img" aria-label={`${period} revenue bar chart`}>
         <defs>
-          <linearGradient id="chartFill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#2563eb" stopOpacity=".23" />
-            <stop offset="100%" stopColor="#2563eb" stopOpacity="0" />
+          <linearGradient id="barGradient" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#2563eb" stopOpacity="0.95" />
+            <stop offset="100%" stopColor="#3b82f6" stopOpacity="0.75" />
+          </linearGradient>
+          <linearGradient id="barGradientHover" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#1d4ed8" stopOpacity="1" />
+            <stop offset="100%" stopColor="#2563eb" stopOpacity="0.9" />
           </linearGradient>
         </defs>
         {[0, 1, 2, 3, 4].map((i) => {
@@ -300,23 +302,29 @@ function RevenueChart({ period }: { period: keyof typeof chartData }) {
             </g>
           );
         })}
-        <path d={area} fill="url(#chartFill)" />
-        <path
-          d={line}
-          fill="none"
-          stroke="#2563eb"
-          strokeWidth="3"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        {points.map(([x, y], i) => (
-          <g key={i}>
-            <circle cx={x} cy={y} r="6" fill="white" stroke="#2563eb" strokeWidth="3" />
-            <text x={x} y="244" textAnchor="middle" className="axis-label">
-              {labels[i]}
-            </text>
-          </g>
-        ))}
+        {values.map((value, i) => {
+          const barHeight = (value / max) * 175;
+          const x = startX + i * (barWidth + gap);
+          const y = 215 - barHeight;
+          return (
+            <g key={i} className="group cursor-pointer">
+              <rect
+                x={x}
+                y={y}
+                width={barWidth}
+                height={barHeight}
+                rx="6"
+                fill="url(#barGradient)"
+                className="transition-all duration-200 hover:fill-[url(#barGradientHover)]"
+              >
+                <title>{`${labels[i]}: ${value}K LKR`}</title>
+              </rect>
+              <text x={x + barWidth / 2} y="244" textAnchor="middle" className="axis-label">
+                {labels[i]}
+              </text>
+            </g>
+          );
+        })}
       </svg>
     </div>
   );
