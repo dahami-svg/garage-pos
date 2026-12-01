@@ -525,27 +525,27 @@ function App({ onLogout, theme, toggleTheme }: { onLogout: () => void; theme: 'l
           <main className="dashboard">
             <section className="welcome-row">
               <div>
-                <h2>Good morning, Chamal</h2>
-                <p>Here’s what’s happening at your garage today.</p>
+                <h2>Hi, Chamal</h2>
+                {/*<p>Here’s what’s happening at your garage today.</p>*/}
               </div>
               <div className="welcome-actions">
                 <span className="date-display">
                   <CalendarDays size={17} /> Friday, 24 May 2024
                 </span>
-                <label className="select-control">
+                {/* <label className="select-control">
                   <select
                     value={dateRange}
                     onChange={(e) => {
                       setDateRange(e.target.value);
                       notify(`Showing ${e.target.value.toLowerCase()} data`);
                     }}
-                  >
+                  > 
                     <option>Today</option>
                     <option>This Week</option>
                     <option>This Month</option>
                   </select>
                   <ChevronDown size={15} />
-                </label>
+                </label> */}
                 <button className="refresh-button" onClick={refresh}>
                   <RefreshCw size={17} className={refreshing ? "spin" : ""} /> Refresh
                 </button>
