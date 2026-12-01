@@ -224,7 +224,7 @@ const completedJobs = [
         price: 10500,
       },
       {
-        description: "Brake service & inspection",
+        description: "Brake service & ",
         code: "SRV-BRK-03",
         kind: "Labour",
         quantity: 1,
@@ -241,7 +241,7 @@ const completedJobs = [
     completed: "21 May 2024",
     lines: [
       {
-        description: "Commercial vehicle inspection",
+        description: "Commercial vehicle ",
         code: "SRV-COM-01",
         kind: "Labour",
         quantity: 1,

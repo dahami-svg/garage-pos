@@ -135,7 +135,6 @@ const jobs = [
     customer: "Nimal Perera",
     phone: "077 234 8891",
     vehicle: "CAA-4587",
-    type: "Toyota Prius",
     mechanic: "Kasun Silva",
     initials: "KS",
     status: "In Progress",
@@ -146,7 +145,6 @@ const jobs = [
     customer: "Sachini Fernando",
     phone: "071 680 2240",
     vehicle: "WP CAB-9214",
-    type: "Honda Vezel",
     mechanic: "Ruwan Jayasuriya",
     initials: "RJ",
     status: "Inspection",
@@ -157,7 +155,6 @@ const jobs = [
     customer: "M. A. Traders",
     phone: "011 284 9022",
     vehicle: "WP NC-6732",
-    type: "Isuzu Elf",
     mechanic: "Dinesh Kumara",
     initials: "DK",
     status: "Waiting for Parts",
@@ -168,7 +165,6 @@ const jobs = [
     customer: "Tharindu Wijesinghe",
     phone: "076 445 1098",
     vehicle: "BGL-8031",
-    type: "Suzuki Wagon R",
     mechanic: "Kasun Silva",
     initials: "KS",
     status: "Waiting for Approval",
@@ -179,7 +175,6 @@ const jobs = [
     customer: "Fathima Rizna",
     phone: "075 330 8677",
     vehicle: "KX-1945",
-    type: "Nissan X-Trail",
     mechanic: "Ajith Fernando",
     initials: "AF",
     status: "Completed",
@@ -613,7 +608,7 @@ function App({ onLogout, theme, toggleTheme }: { onLogout: () => void; theme: 'l
                 <RevenueChart period={period} />
               </article>
 
-              <article className="panel status-panel">
+              {/*<article className="panel status-panel">
                 <div className="panel-header">
                   <div>
                     <h3>Repair Status Overview</h3>
@@ -644,7 +639,7 @@ function App({ onLogout, theme, toggleTheme }: { onLogout: () => void; theme: 'l
                     </div>
                   ))}
                 </div>
-              </article>
+              </article>*/}
             </section>
 
             <section className="panel jobs-panel">
@@ -674,11 +669,10 @@ function App({ onLogout, theme, toggleTheme }: { onLogout: () => void; theme: 'l
                       <th>Job ID</th>
                       <th>Customer</th>
                       <th>Vehicle</th>
-                      <th>Vehicle Type</th>
                       <th>Mechanic</th>
                       <th>Status</th>
                       <th>Estimated Cost</th>
-                      <th />
+                      
                     </tr>
                   </thead>
                   <tbody>
@@ -696,7 +690,7 @@ function App({ onLogout, theme, toggleTheme }: { onLogout: () => void; theme: 'l
                         <td>
                           <b>{job.vehicle}</b>
                         </td>
-                        <td>{job.type}</td>
+                        {/*<td>{job.type}</td>*/}
                         <td>
                           <span className="mechanic">
                             <i>{job.initials}</i>

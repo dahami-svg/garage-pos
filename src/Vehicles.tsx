@@ -184,7 +184,7 @@ export default function Vehicles({ notify }: { notify: (message: string) => void
         const term = search.toLowerCase();
         return (
           [v.reg, v.customer].some((x) => x.toLowerCase().includes(term)) &&
-          (type === "All Types" || v.type === type) &&
+
           (brand === "All Brands" || v.brand === brand) &&
           (customer === "All Customers" || v.customer === customer)
         );
@@ -257,7 +257,7 @@ export default function Vehicles({ notify }: { notify: (message: string) => void
                   pattern="[A-Za-z0-9 -]{4,15}"
                 />
               </Field>
-              <Field label="Vehicle Type" required>
+              {/*<Field label="Vehicle Type" required>
                 <Select defaultValue={editing ? selected.type : "Car"}>
                   {["Motorbike", "Three-Wheeler", "Car", "Van", "Lorry", "Other"].map((x) => (
                     <option key={x}>{x}</option>
@@ -270,7 +270,7 @@ export default function Vehicles({ notify }: { notify: (message: string) => void
                   defaultValue={editing ? selected.brand : ""}
                   placeholder="e.g. Toyota"
                 />
-              </Field>
+              </Field>*/}
               <Field label="Phone No" required>
                 <input
                   required
@@ -511,12 +511,12 @@ export default function Vehicles({ notify }: { notify: (message: string) => void
             set={setCustomer}
             options={["All Customers", ...new Set(vehicles.map((v) => v.customer))]}
           />
-          <FilterSelect
+          {/*<FilterSelect
             label="Vehicle Type"
             value={type}
             set={setType}
             options={["All Types", ...new Set(vehicles.map((v) => v.type))]}
-          />
+          />*/}
           <FilterSelect
             label="Brand"
             value={brand}
@@ -547,7 +547,7 @@ export default function Vehicles({ notify }: { notify: (message: string) => void
               <tr>
                 <th>Registration No.</th>
                 <th>Customer</th>
-                <th>Type</th>
+                {/*<th>Type</th>*/}
                 <th>Brand / Model</th>
                 <th>Year</th>
                 <th>Fuel</th>
@@ -567,11 +567,11 @@ export default function Vehicles({ notify }: { notify: (message: string) => void
                     <b>{v.customer}</b>
                     <small>{v.phone}</small>
                   </td>
-                  <td>
+                  {/*<td>
                     <span className="vehicle-type">
                       <Car size={13} /> {v.type}
                     </span>
-                  </td>
+                  </td>*/}
                   <td>
                     <b>
                       {v.brand} {v.model}
