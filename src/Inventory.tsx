@@ -553,10 +553,7 @@ export default function Inventory({ notify }: { notify: (message: string) => voi
                   <option>Lorry</option>
                   <option>All Vehicles</option>
                 </Select>
-              </Field>*/}
-              <Field label="Compatible Model" required>
-                <input required placeholder="e.g. Toyota Aqua NHP10" />
-              </Field>
+              </Field>*/}              
               <Field label="Description" wide>
                 <textarea placeholder="Part specifications, warranty and notes..." />
               </Field>
@@ -815,10 +812,6 @@ export default function Inventory({ notify }: { notify: (message: string) => voi
                     <dt>Vehicle Type</dt>
                     <dd>{selected.vehicle}</dd>
                   </div>*/}
-                  <div className="wide">
-                    <dt>Compatible Models</dt>
-                    <dd>{selected.model}</dd>
-                  </div>
                 </dl>
               </article>
               <article className="detail-card">
