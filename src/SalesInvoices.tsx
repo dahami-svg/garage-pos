@@ -1293,20 +1293,7 @@ export default function SalesInvoices({ notify }: { notify: (message: string) =>
       </div>
       <section className="inventory-summary sales-summary">
         {[
-          {
-            label: "Today's Sales",
-            value: formatLkr(147400),
-            note: "4 invoices today",
-            icon: CircleDollarSign,
-            tone: "blue",
-          },
-          {
-            label: "Total Invoiced",
-            value: formatLkr(totalInvoiced),
-            note: "This month",
-            icon: ReceiptText,
-            tone: "cyan",
-          },
+          
           {
             label: "Paid Invoices",
             value: invoices.filter((item) => item.status === "Paid").length,
