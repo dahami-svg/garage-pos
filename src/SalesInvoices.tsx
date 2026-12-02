@@ -1282,10 +1282,10 @@ export default function SalesInvoices({ notify }: { notify: (message: string) =>
         <div>
           {/*<button onClick={() => openPayment(invoices.find((item) => item.status !== "Paid")!)}>
             <Banknote size={15} /> Record Payment
-          </button>
+          </button>*/}
           <button onClick={() => setMode("direct")}>
             <ShoppingCart size={15} /> Direct Sales Invoice
-          </button>*/}
+          </button>
           <button className="new-job-button" onClick={() => setMode("repair")}>
             <Wrench size={15} /> Repair Invoice
           </button>
