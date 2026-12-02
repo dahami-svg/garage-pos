@@ -544,7 +544,7 @@ export default function Inventory({ notify }: { notify: (message: string) => voi
               <Field label="Brand" required>
                 <input required placeholder="e.g. Toyota, Denso" />
               </Field>
-              <Field label="Vehicle Type" required>
+              {/*<Field label="Vehicle Type" required>
                 <Select>
                   <option>Car</option>
                   <option>Motorbike</option>
@@ -553,38 +553,12 @@ export default function Inventory({ notify }: { notify: (message: string) => voi
                   <option>Lorry</option>
                   <option>All Vehicles</option>
                 </Select>
-              </Field>
-              <Field label="Compatible Model" required>
-                <input required placeholder="e.g. Toyota Aqua NHP10" />
-              </Field>
+              </Field>*/}              
               <Field label="Description" wide>
                 <textarea placeholder="Part specifications, warranty and notes..." />
               </Field>
             </div>
-          </section>
-          <section className="form-card">
-            <div className="form-card-title">
-              <span>
-                <ImagePlus size={19} />
-              </span>
-              <div>
-                <h3>Part Image</h3>
-                <p>Add a clear catalogue or product image.</p>
-              </div>
-            </div>
-            <label className="upload-zone">
-              <input
-                type="file"
-                accept="image/*"
-                onChange={(event) => setImageName(event.target.files?.[0]?.name ?? "")}
-              />
-              <span>
-                <ImagePlus size={23} />
-              </span>
-              <b>{imageName || "Drop an image here or click to browse"}</b>
-              <small>PNG or JPG up to 5 MB</small>
-            </label>
-          </section>
+          </section>       
           <section className="form-card">
             <div className="form-card-title">
               <span>
@@ -811,14 +785,10 @@ export default function Inventory({ notify }: { notify: (message: string) => voi
                     <dt>Category</dt>
                     <dd>{selected.category}</dd>
                   </div>
-                  <div>
+                  {/*<div>
                     <dt>Vehicle Type</dt>
                     <dd>{selected.vehicle}</dd>
-                  </div>
-                  <div className="wide">
-                    <dt>Compatible Models</dt>
-                    <dd>{selected.model}</dd>
-                  </div>
+                  </div>*/}
                 </dl>
               </article>
               <article className="detail-card">

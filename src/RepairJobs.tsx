@@ -409,7 +409,7 @@ export default function RepairJobs({ notify }: RepairJobsProps) {
                   placeholder="e.g. CAA-4587"
                 />
               </Field>
-              <Field label="Vehicle Type" required>
+              {/*<Field label="Vehicle Type" required>
                 <SelectBox defaultValue="Car">
                   <option>Motorbike</option>
                   <option>Three-Wheeler</option>
@@ -425,7 +425,7 @@ export default function RepairJobs({ notify }: RepairJobsProps) {
                   defaultValue={vehicleMode === "existing" ? "Toyota" : ""}
                   placeholder="e.g. Toyota"
                 />
-              </Field>
+              </Field>*/}
               <Field label="Model" required>
                 <input
                   required
@@ -946,7 +946,7 @@ export default function RepairJobs({ notify }: RepairJobsProps) {
             </select>
             <ChevronDown size={13} />
           </label>
-          <label>
+          {/*<label>
             <span>Vehicle Type</span>
             <select value={vehicleType} onChange={(event) => setVehicleType(event.target.value)}>
               <option>All Vehicles</option>
@@ -957,7 +957,7 @@ export default function RepairJobs({ notify }: RepairJobsProps) {
               <option>Lorry</option>
             </select>
             <ChevronDown size={13} />
-          </label>
+          </label>*/}
           <label>
             <span>Mechanic</span>
             <select value={mechanic} onChange={(event) => setMechanic(event.target.value)}>
