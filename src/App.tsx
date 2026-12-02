@@ -43,7 +43,6 @@ import Inventory from "./Inventory";
 import SalesInvoices from "./SalesInvoices";
 import Customers from "./Customers";
 import Vehicles from "./Vehicles";
-import Estimates from "./Estimates";
 import Suppliers from "./Suppliers";
 import Purchases from "./Purchases";
 import Payments from "./Payments";
@@ -453,7 +452,7 @@ function App({ onLogout, theme, toggleTheme }: { onLogout: () => void; theme: 'l
             >
               {theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}
             </button>
-            <div className="menu-anchor">
+            {/*<div className="menu-anchor">
               <button
                 className="icon-button notification-button"
                 onClick={() => setMenu(menu === "notifications" ? null : "notifications")}
@@ -499,7 +498,7 @@ function App({ onLogout, theme, toggleTheme }: { onLogout: () => void; theme: 'l
                   </button>
                 </div>
               )}
-            </div>
+            </div> */}
             <div className="menu-anchor">
               <button
                 className="profile-button"
@@ -848,8 +847,6 @@ function App({ onLogout, theme, toggleTheme }: { onLogout: () => void; theme: 'l
           <Customers notify={notify} />
         ) : activePage === "Vehicles" ? (
           <Vehicles notify={notify} />
-        ) : activePage === "Estimates" ? (
-          <Estimates notify={notify} />
         ) : activePage === "Inventory" ? (
           <Inventory notify={notify} />
         ) : activePage === "Suppliers" ? (
