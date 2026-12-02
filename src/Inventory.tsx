@@ -47,6 +47,7 @@ type InventoryPart = {
   description: string;
   active: boolean;
   color: string;
+  rackNo: string;
 };
 
 type HistoryItem = {
@@ -81,6 +82,7 @@ const initialParts: InventoryPart[] = [
     description: "Durable all-weather rear motorcycle tyre with deep road grip.",
     active: true,
     color: "#334155",
+    rackNo: "A-01",
   },
   {
     code: "TOF-041",
@@ -99,6 +101,7 @@ const initialParts: InventoryPart[] = [
     description: "Genuine spin-on engine oil filter for Toyota petrol and hybrid engines.",
     active: true,
     color: "#2563eb",
+    rackNo: "A-02",
   },
   {
     code: "BPA-102",
@@ -117,6 +120,7 @@ const initialParts: InventoryPart[] = [
     description: "Low-dust ceramic front brake pad set with fitting clips.",
     active: true,
     color: "#dc2626",
+    rackNo: "B-01",
   },
   {
     code: "VAC-230",
@@ -135,6 +139,7 @@ const initialParts: InventoryPart[] = [
     description: "Bench-tested Japanese reconditioned compressor with 30-day warranty.",
     active: true,
     color: "#7c3aed",
+    rackNo: "C-01",
   },
   {
     code: "EO-5W30-4L",
@@ -153,6 +158,7 @@ const initialParts: InventoryPart[] = [
     description: "Fully synthetic engine oil for modern petrol and hybrid engines.",
     active: true,
     color: "#ea580c",
+    rackNo: "D-01",
   },
   {
     code: "WLA-089",
@@ -171,6 +177,7 @@ const initialParts: InventoryPart[] = [
     description: "Complete lower control arm assembly with bush and ball joint.",
     active: true,
     color: "#0891b2",
+    rackNo: "E-01",
   },
   {
     code: "SP-NGK-IFR",
@@ -189,6 +196,7 @@ const initialParts: InventoryPart[] = [
     description: "Long-life iridium spark plug, sold individually.",
     active: true,
     color: "#059669",
+    rackNo: "F-01",
   },
   {
     code: "ALT-ISU-24V",
@@ -207,6 +215,7 @@ const initialParts: InventoryPart[] = [
     description: "Reconditioned 24V alternator for light commercial Isuzu trucks.",
     active: true,
     color: "#475569",
+    rackNo: "G-01",
   },
 ];
 
@@ -370,6 +379,17 @@ export default function Inventory({ notify }: { notify: (message: string) => voi
   const [purchasePrice, setPurchasePrice] = useState(10500);
   const [sellingPrice, setSellingPrice] = useState(13500);
   const [imageName, setImageName] = useState("");
+  const [partCode, setPartCode] = useState("");
+  const [partName, setPartName] = useState("");
+  const [partCategory, setPartCategory] = useState("");
+  const [partBrand, setPartBrand] = useState("");
+  const [partDescription, setPartDescription] = useState("");
+  const [partCondition, setPartCondition] = useState("New");
+  const [partOpeningQty, setPartOpeningQty] = useState(0);
+  const [partMinimum, setPartMinimum] = useState(3);
+  const [partSupplier, setPartSupplier] = useState("");
+  const [partRackNo, setPartRackNo] = useState("");
+  const [partColor, setPartColor] = useState("#64748b");
 
   const selected = parts.find((part) => part.code === selectedCode) ?? parts[0];
   const totalStock = parts.reduce((sum, part) => sum + part.newQty + part.reconQty, 0);
@@ -384,7 +404,7 @@ export default function Inventory({ notify }: { notify: (message: string) => voi
     const term = search.trim().toLowerCase();
     return parts.filter((part) => {
       const total = part.newQty + part.reconQty;
-      const searchMatch = [part.name, part.code].some((value) =>
+      const searchMatch = [part.name, part.code, part.rackNo].some((value) =>
         value.toLowerCase().includes(term),
       );
       const conditionMatch =
@@ -510,6 +530,26 @@ export default function Inventory({ notify }: { notify: (message: string) => voi
           className="job-form"
           onSubmit={(event) => {
             event.preventDefault();
+            const newPart: InventoryPart = {
+              code: partCode,
+              name: partName,
+              category: partCategory,
+              brand: partBrand,
+              vehicle: "All Vehicles",
+              model: "",
+              newQty: partOpeningQty,
+              reconQty: 0,
+              purchase: purchasePrice,
+              selling: sellingPrice,
+              minimum: partMinimum,
+              supplier: partSupplier,
+              supplierPhone: "",
+              description: partDescription,
+              active: true,
+              color: partColor,
+              rackNo: partRackNo,
+            };
+            setParts((items) => [...items, newPart]);
             notify("New spare part added successfully");
             setMode("list");
           }}
@@ -526,13 +566,26 @@ export default function Inventory({ notify }: { notify: (message: string) => voi
             </div>
             <div className="form-grid form-grid-3">
               <Field label="Part Code" required>
-                <input required placeholder="e.g. TOF-042" />
+                <input
+                  required
+                  value={partCode}
+                  onChange={(e) => setPartCode(e.target.value)}
+                  placeholder="e.g. TOF-042"
+                />
               </Field>
               <Field label="Part Name" required>
-                <input required placeholder="Enter part name" />
+                <input
+                  required
+                  value={partName}
+                  onChange={(e) => setPartName(e.target.value)}
+                  placeholder="Enter part name"
+                />
               </Field>
               <Field label="Category" required>
-                <Select>
+                <Select
+                  value={partCategory}
+                  onChange={(e) => setPartCategory(e.target.value)}
+                >
                   <option>Engine Parts</option>
                   <option>Filters</option>
                   <option>Brakes</option>
@@ -542,7 +595,12 @@ export default function Inventory({ notify }: { notify: (message: string) => voi
                 </Select>
               </Field>
               <Field label="Brand" required>
-                <input required placeholder="e.g. Toyota, Denso" />
+                <input
+                  required
+                  value={partBrand}
+                  onChange={(e) => setPartBrand(e.target.value)}
+                  placeholder="e.g. Toyota, Denso"
+                />
               </Field>
               {/*<Field label="Vehicle Type" required>
                 <Select>
@@ -555,7 +613,11 @@ export default function Inventory({ notify }: { notify: (message: string) => voi
                 </Select>
               </Field>*/}              
               <Field label="Description" wide>
-                <textarea placeholder="Part specifications, warranty and notes..." />
+                <textarea
+                  value={partDescription}
+                  onChange={(e) => setPartDescription(e.target.value)}
+                  placeholder="Part specifications, warranty and notes..."
+                />
               </Field>
             </div>
           </section>       
@@ -571,16 +633,31 @@ export default function Inventory({ notify }: { notify: (message: string) => voi
             </div>
             <div className="form-grid form-grid-3">
               <Field label="Condition" required>
-                <Select>
+                <Select
+                  value={partCondition}
+                  onChange={(e) => setPartCondition(e.target.value)}
+                >
                   <option>New</option>
                   <option>Reconditioned</option>
                 </Select>
               </Field>
               <Field label="Opening Quantity" required>
-                <input min="0" type="number" defaultValue="0" required />
+                <input
+                  min="0"
+                  type="number"
+                  value={partOpeningQty}
+                  onChange={(e) => setPartOpeningQty(Number(e.target.value))}
+                  required
+                />
               </Field>
               <Field label="Minimum Stock" required>
-                <input min="0" type="number" defaultValue="3" required />
+                <input
+                  min="0"
+                  type="number"
+                  value={partMinimum}
+                  onChange={(e) => setPartMinimum(Number(e.target.value))}
+                  required
+                />
               </Field>
               <Field label="Purchase Price (LKR)" required>
                 <input
@@ -606,11 +683,19 @@ export default function Inventory({ notify }: { notify: (message: string) => voi
                   <span>{formatLkr(Math.max(0, sellingPrice - purchasePrice))} profit</span>
                 </div>
               </Field> */}
-              <Field label="Rank No" required>
-                <input required placeholder="Enter Rank No" />
+              <Field label="Rack No" required>
+                <input
+                  required
+                  value={partRackNo}
+                  onChange={(e) => setPartRackNo(e.target.value)}
+                  placeholder="Enter Rack No"
+                />
               </Field> 
               <Field label="Supplier" required wide>
-                <Select>
+                <Select
+                  value={partSupplier}
+                  onChange={(e) => setPartSupplier(e.target.value)}
+                >
                   <option>Japan Auto Traders</option>
                   <option>Auto Miraj Parts</option>
                   <option>Lanka Tyre House</option>
@@ -1224,7 +1309,7 @@ export default function Inventory({ notify }: { notify: (message: string) => voi
           <table className="repair-table inventory-table">
             <thead>
               <tr>               
-                <th>Rank No</th>
+                <th>Rack No</th>
                 <th>Part Code</th>
                 <th>Part Name</th>
                 <th>Category</th>
@@ -1244,6 +1329,7 @@ export default function Inventory({ notify }: { notify: (message: string) => voi
                 return (
                   <tr key={part.code}>
                     <td>
+                      <strong>{part.rackNo}</strong>
                       <span
                         className="part-thumbnail"
                         style={{ background: `${part.color}12`, color: part.color }}
