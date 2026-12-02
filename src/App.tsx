@@ -453,7 +453,7 @@ function App({ onLogout, theme, toggleTheme }: { onLogout: () => void; theme: 'l
             >
               {theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}
             </button>
-            <div className="menu-anchor">
+            {/* <div className="menu-anchor">
               <button
                 className="icon-button notification-button"
                 onClick={() => setMenu(menu === "notifications" ? null : "notifications")}
@@ -499,7 +499,7 @@ function App({ onLogout, theme, toggleTheme }: { onLogout: () => void; theme: 'l
                   </button>
                 </div>
               )}
-            </div>
+            </div> */}
             <div className="menu-anchor">
               <button
                 className="profile-button"
