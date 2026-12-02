@@ -61,64 +61,64 @@ const reportData: Record<ReportType, { headers: string[]; rows: (string | number
   "Sales Reports": {
     headers: ["Date", "Invoice ID", "Customer", "Description", "Amount", "Status"],
     rows: [
-      ["24 May 2024", "INV-2099", "Nimal Perera", "Repair invoice", 40000, "Partially Paid"],
-      ["24 May 2024", "INV-2098", "Fathima Rizna", "Full vehicle service", 54900, "Paid"],
-      ["23 May 2024", "INV-2096", "Chamika Dias", "Direct parts sale", 21000, "Paid"],
-      ["22 May 2024", "INV-2094", "Tharindu Wijesinghe", "Direct parts sale", 17700, "Draft"],
+      ["24 May 2026", "INV-2099", "Nimal Perera", "Repair invoice", 40000, "Partially Paid"],
+      ["24 May 2026", "INV-2098", "Fathima Rizna", "Full vehicle service", 54900, "Paid"],
+      ["23 May 2026", "INV-2096", "Chamika Dias", "Direct parts sale", 21000, "Paid"],
+      ["22 May 2026", "INV-2094", "Tharindu Wijesinghe", "Direct parts sale", 17700, "Draft"],
     ],
   },
   "Repair Reports": {
     headers: ["Date", "Job ID", "Customer", "Description", "Amount", "Status"],
     rows: [
       [
-        "24 May 2024",
+        "24 May 2026",
         "JOB-1048",
         "Nimal Perera",
         "Engine diagnostic & tune-up",
         42500,
         "In Progress",
       ],
-      ["24 May 2024", "JOB-1047", "Sachini Fernando", "A/C system inspection", 18000, "Inspection"],
-      ["22 May 2024", "JOB-1044", "Fathima Rizna", "Full engine service", 54900, "Completed"],
+      ["24 May 2026", "JOB-1047", "Sachini Fernando", "A/C system inspection", 18000, "Inspection"],
+      ["22 May 2026", "JOB-1044", "Fathima Rizna", "Full engine service", 54900, "Completed"],
     ],
   },
   "Inventory Reports": {
     headers: ["Date", "Part Code", "Item", "Description", "Amount", "Status"],
     rows: [
-      ["24 May 2024", "SP-NGK-IFR", "Iridium Spark Plug", "4 units used", 17000, "Issued"],
-      ["24 May 2024", "TOF-041", "Toyota Oil Filter", "Low stock alert", 8400, "Low Stock"],
-      ["22 May 2024", "TYR-MC-090", "Motorcycle Tyre", "6 units purchased", 63000, "Received"],
+      ["24 May 2026", "SP-NGK-IFR", "Iridium Spark Plug", "4 units used", 17000, "Issued"],
+      ["24 May 2026", "TOF-041", "Toyota Oil Filter", "Low stock alert", 8400, "Low Stock"],
+      ["22 May 2026", "TYR-MC-090", "Motorcycle Tyre", "6 units purchased", 63000, "Received"],
     ],
   },
   "Purchase Reports": {
     headers: ["Date", "Purchase ID", "Supplier", "Description", "Amount", "Status"],
     rows: [
-      ["24 May 2024", "PUR-0542", "Japan Auto Traders", "12 spare parts", 221500, "Partial"],
-      ["22 May 2024", "PUR-0541", "Lanka Tyre House", "8 tyre items", 186500, "Paid"],
-      ["20 May 2024", "PUR-0540", "United Motors Lanka", "16 lubricant items", 300000, "Unpaid"],
+      ["24 May 2026", "PUR-0542", "Japan Auto Traders", "12 spare parts", 221500, "Partial"],
+      ["22 May 2026", "PUR-0541", "Lanka Tyre House", "8 tyre items", 186500, "Paid"],
+      ["20 May 2026", "PUR-0540", "United Motors Lanka", "16 lubricant items", 300000, "Unpaid"],
     ],
   },
   "Payment Reports": {
     headers: ["Date", "Payment ID", "Customer", "Description", "Amount", "Status"],
     rows: [
-      ["24 May 2024", "PAY-0842", "Nimal Perera", "Cash — INV-2099", 25000, "Completed"],
-      ["24 May 2024", "PAY-0841", "Fathima Rizna", "Card — INV-2098", 54900, "Completed"],
-      ["24 May 2024", "PAY-0840", "Lanka Fresh Foods", "Transfer — INV-2097", 15000, "Completed"],
+      ["24 May 2026", "PAY-0842", "Nimal Perera", "Cash — INV-2099", 25000, "Completed"],
+      ["24 May 2026", "PAY-0841", "Fathima Rizna", "Card — INV-2098", 54900, "Completed"],
+      ["24 May 2026", "PAY-0840", "Lanka Fresh Foods", "Transfer — INV-2097", 15000, "Completed"],
     ],
   },
   "Expense Reports": {
     headers: ["Date", "Expense ID", "Paid To", "Description", "Amount", "Status"],
     rows: [
       [
-        "24 May 2024",
+        "24 May 2026",
         "EXP-0382",
         "Ceylon Electricity Board",
         "Workshop electricity",
         48500,
         "Paid",
       ],
-      ["23 May 2024", "EXP-0381", "Tool Mart Lanka", "Mechanic tools", 76200, "Paid"],
-      ["20 May 2024", "EXP-0380", "Garage Staff Payroll", "Salary advance", 285000, "Paid"],
+      ["23 May 2026", "EXP-0381", "Tool Mart Lanka", "Mechanic tools", 76200, "Paid"],
+      ["20 May 2026", "EXP-0380", "Garage Staff Payroll", "Salary advance", 285000, "Paid"],
     ],
   },
 };
@@ -213,11 +213,11 @@ export default function Reports({ notify }: { notify: (m: string) => void }) {
           <span>Custom reporting period</span>
           <label>
             From
-            <input type="date" defaultValue="2024-05-01" />
+            <input type="date" defaultValue="2026-05-01" />
           </label>
           <label>
             To
-            <input type="date" defaultValue="2024-05-24" />
+            <input type="date" defaultValue="2026-05-24" />
           </label>
           <button
             onClick={() => {

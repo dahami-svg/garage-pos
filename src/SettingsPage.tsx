@@ -409,7 +409,7 @@ export default function SettingsPage({ notify }: { notify: (m: string) => void }
                 <Clock3 size={17} />
                 <div>
                   <span>Current local format</span>
-                  <b>24 May 2024 · 3:42 PM · LKR 125,000.00</b>
+                  <b>24 May 2026 · 3:42 PM · LKR 125,000.00</b>
                 </div>
               </div>
             </section>
@@ -630,7 +630,7 @@ export default function SettingsPage({ notify }: { notify: (m: string) => void }
                     <div>
                       <b>Download Backup</b>
                       <p>Create a complete backup of customers, jobs and transactions.</p>
-                      <small>Last backup: 24 May 2024, 2:00 AM</small>
+                      <small>Last backup: 24 May 2026, 2:00 AM</small>
                     </div>
                     <button type="button" onClick={() => notify("System backup download started")}>
                       Download

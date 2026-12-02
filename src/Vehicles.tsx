@@ -54,7 +54,7 @@ const vehicles: Vehicle[] = [
     fuel: "Hybrid",
     chassis: "ZVW30-5482190",
     engine: "2ZR-FXE-841902",
-    last: "24 May 2024",
+    last: "24 May 2026",
     jobs: 9,
   },
   {
@@ -69,7 +69,7 @@ const vehicles: Vehicle[] = [
     fuel: "Hybrid",
     chassis: "RU3-1218492",
     engine: "LEB-3201849",
-    last: "24 May 2024",
+    last: "24 May 2026",
     jobs: 6,
   },
   {
@@ -84,7 +84,7 @@ const vehicles: Vehicle[] = [
     fuel: "Diesel",
     chassis: "NKR85-7002184",
     engine: "4JJ1-892110",
-    last: "23 May 2024",
+    last: "23 May 2026",
     jobs: 14,
   },
   {
@@ -99,7 +99,7 @@ const vehicles: Vehicle[] = [
     fuel: "Petrol",
     chassis: "ME1RG4450L0012841",
     engine: "G3J8E-109284",
-    last: "22 May 2024",
+    last: "22 May 2026",
     jobs: 2,
   },
   {
@@ -114,7 +114,7 @@ const vehicles: Vehicle[] = [
     fuel: "Petrol",
     chassis: "MD2A25BZ8JWL44320",
     engine: "AZZWEJ44129",
-    last: "20 May 2024",
+    last: "20 May 2026",
     jobs: 7,
   },
   {
@@ -129,21 +129,21 @@ const vehicles: Vehicle[] = [
     fuel: "Diesel",
     chassis: "KDH201-0149208",
     engine: "1KD-2481920",
-    last: "21 May 2024",
+    last: "21 May 2026",
     jobs: 18,
   },
 ];
 const repairs = [
   {
     id: "JOB-1048",
-    date: "24 May 2024",
+    date: "24 May 2026",
     service: "Engine diagnostic & tune-up",
     status: "In Progress",
     cost: 42500,
   },
   {
     id: "JOB-1016",
-    date: "08 Apr 2024",
+    date: "08 Apr 2026",
     service: "Full service & oil change",
     status: "Completed",
     cost: 28500,
@@ -157,8 +157,8 @@ const repairs = [
   },
 ];
 const invoices = [
-  { id: "INV-2099", date: "24 May 2024", total: 40000, balance: 15000, status: "Partially Paid" },
-  { id: "INV-2012", date: "08 Apr 2024", total: 28500, balance: 0, status: "Paid" },
+  { id: "INV-2099", date: "24 May 2026", total: 40000, balance: 15000, status: "Partially Paid" },
+  { id: "INV-2012", date: "08 Apr 2026", total: 28500, balance: 0, status: "Paid" },
 ];
 const lkr = (n: number) => `LKR ${n.toLocaleString("en-LK")}`;
 

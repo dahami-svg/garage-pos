@@ -222,7 +222,7 @@ const initialParts: InventoryPart[] = [
 const initialHistory: Record<string, HistoryItem[]> = {
   "TYR-MC-090": [
     {
-      date: "24 May 2024, 10:18 AM",
+      date: "24 May 2026, 10:18 AM",
       type: "Direct Sale",
       reference: "INV-2099",
       condition: "New",
@@ -232,7 +232,7 @@ const initialHistory: Record<string, HistoryItem[]> = {
       by: "Dinuka W.",
     },
     {
-      date: "22 May 2024, 2:40 PM",
+      date: "22 May 2026, 2:40 PM",
       type: "Purchase",
       reference: "PO-0541",
       condition: "New",
@@ -242,7 +242,7 @@ const initialHistory: Record<string, HistoryItem[]> = {
       by: "Shalini P.",
     },
     {
-      date: "21 May 2024, 4:05 PM",
+      date: "21 May 2026, 4:05 PM",
       type: "Repair Usage",
       reference: "JOB-1039",
       condition: "Reconditioned",
@@ -252,7 +252,7 @@ const initialHistory: Record<string, HistoryItem[]> = {
       by: "Kasun S.",
     },
     {
-      date: "18 May 2024, 9:30 AM",
+      date: "18 May 2026, 9:30 AM",
       type: "Customer Return",
       reference: "INV-2078",
       condition: "New",
@@ -262,7 +262,7 @@ const initialHistory: Record<string, HistoryItem[]> = {
       by: "Dinuka W.",
     },
     {
-      date: "15 May 2024, 11:22 AM",
+      date: "15 May 2026, 11:22 AM",
       type: "Supplier Return",
       reference: "SR-0018",
       condition: "New",
@@ -272,7 +272,7 @@ const initialHistory: Record<string, HistoryItem[]> = {
       by: "Shalini P.",
     },
     {
-      date: "12 May 2024, 5:10 PM",
+      date: "12 May 2026, 5:10 PM",
       type: "Adjustment",
       reference: "ADJ-0094",
       condition: "Reconditioned",
@@ -468,14 +468,14 @@ export default function Inventory({ notify }: { notify: (message: string) => voi
         item.code !== selectedCode
           ? item
           : {
-              ...item,
-              newQty: stockCondition === "New" ? updatedBalance : item.newQty,
-              reconQty: stockCondition === "Reconditioned" ? updatedBalance : item.reconQty,
-            },
+            ...item,
+            newQty: stockCondition === "New" ? updatedBalance : item.newQty,
+            reconQty: stockCondition === "Reconditioned" ? updatedBalance : item.reconQty,
+          },
       ),
     );
     const entry: HistoryItem = {
-      date: "24 May 2024, 3:42 PM",
+      date: "24 May 2026, 3:42 PM",
       type: dialog === "purchase" ? "Purchase" : transactionType,
       reference: reference || "ADJ-0095",
       condition: stockCondition,
@@ -611,7 +611,7 @@ export default function Inventory({ notify }: { notify: (message: string) => voi
                   <option>Lorry</option>
                   <option>All Vehicles</option>
                 </Select>
-              </Field>*/}              
+              </Field>*/}
               <Field label="Description" wide>
                 <textarea
                   value={partDescription}
@@ -620,7 +620,7 @@ export default function Inventory({ notify }: { notify: (message: string) => voi
                 />
               </Field>
             </div>
-          </section>       
+          </section>
           <section className="form-card">
             <div className="form-card-title">
               <span>
@@ -690,7 +690,7 @@ export default function Inventory({ notify }: { notify: (message: string) => voi
                   onChange={(e) => setPartRackNo(e.target.value)}
                   placeholder="Enter Rack No"
                 />
-              </Field> 
+              </Field>
               <Field label="Supplier" required wide>
                 <Select
                   value={partSupplier}
@@ -738,7 +738,7 @@ export default function Inventory({ notify }: { notify: (message: string) => voi
                 <StockBadge total={total} minimum={selected.minimum} active={selected.active} />
               )}
             </h2>
-            <p>{selected.code} · Last updated 24 May 2024 at 3:42 PM</p>
+            <p>{selected.code} · Last updated 24 May 2026 at 3:42 PM</p>
           </div>
           <div className="detail-actions">
             {mode === "history" ? (
@@ -1097,9 +1097,9 @@ export default function Inventory({ notify }: { notify: (message: string) => voi
                   {Math.max(
                     0,
                     (stockCondition === "New" ? selected.newQty : selected.reconQty) +
-                      (dialog === "adjustment" && adjustmentDirection === "Remove"
-                        ? -stockAmount
-                        : stockAmount),
+                    (dialog === "adjustment" && adjustmentDirection === "Remove"
+                      ? -stockAmount
+                      : stockAmount),
                   )}{" "}
                   units
                 </strong>
@@ -1308,7 +1308,7 @@ export default function Inventory({ notify }: { notify: (message: string) => voi
         <div className="table-scroll">
           <table className="repair-table inventory-table">
             <thead>
-              <tr>               
+              <tr>
                 <th>Rack No</th>
                 <th>Part Code</th>
                 <th>Part Name</th>

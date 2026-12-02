@@ -65,7 +65,7 @@ const formatLkr = (value: number) => `LKR ${Math.round(value).toLocaleString("en
 const initialInvoices: Invoice[] = [
   {
     number: "INV-2099",
-    date: "24 May 2024",
+    date: "24 May 2026",
     customer: "Nimal Perera",
     phone: "077 234 8891",
     vehicle: "CAA-4587",
@@ -79,7 +79,7 @@ const initialInvoices: Invoice[] = [
   },
   {
     number: "INV-2098",
-    date: "24 May 2024",
+    date: "24 May 2026",
     customer: "Fathima Rizna",
     phone: "075 330 8677",
     vehicle: "KX-1945",
@@ -93,7 +93,7 @@ const initialInvoices: Invoice[] = [
   },
   {
     number: "INV-2097",
-    date: "24 May 2024",
+    date: "24 May 2026",
     customer: "Lanka Fresh Foods",
     phone: "011 278 4055",
     vehicle: "WP PV-8804",
@@ -107,7 +107,7 @@ const initialInvoices: Invoice[] = [
   },
   {
     number: "INV-2096",
-    date: "23 May 2024",
+    date: "23 May 2026",
     customer: "Chamika Dias",
     phone: "077 819 4432",
     vehicle: "—",
@@ -121,7 +121,7 @@ const initialInvoices: Invoice[] = [
   },
   {
     number: "INV-2095",
-    date: "23 May 2024",
+    date: "23 May 2026",
     customer: "S. M. Holdings",
     phone: "011 245 6680",
     vehicle: "WP CAE-1190",
@@ -135,7 +135,7 @@ const initialInvoices: Invoice[] = [
   },
   {
     number: "INV-2094",
-    date: "22 May 2024",
+    date: "22 May 2026",
     customer: "Tharindu Wijesinghe",
     phone: "076 445 1098",
     vehicle: "—",
@@ -189,7 +189,7 @@ const completedJobs = [
     phone: "077 234 8891",
     vehicle: "CAA-4587",
     model: "Toyota Prius 2015",
-    completed: "24 May 2024",
+    completed: "24 May 2026",
     lines: repairLines,
   },
   {
@@ -198,7 +198,7 @@ const completedJobs = [
     phone: "075 330 8677",
     vehicle: "KX-1945",
     model: "Nissan X-Trail 2016",
-    completed: "22 May 2024",
+    completed: "22 May 2026",
     lines: [
       {
         description: "Full engine service",
@@ -238,7 +238,7 @@ const completedJobs = [
     phone: "011 278 4055",
     vehicle: "WP PV-8804",
     model: "Toyota Hiace 2013",
-    completed: "21 May 2024",
+    completed: "21 May 2026",
     lines: [
       {
         description: "Commercial vehicle ",
@@ -423,7 +423,7 @@ export default function SalesInvoices({ notify }: { notify: (message: string) =>
         (typeFilter === "All Types" || invoice.type === typeFilter) &&
         (statusFilter === "All Statuses" || invoice.status === statusFilter) &&
         (methodFilter === "All Methods" || invoice.method === methodFilter) &&
-        (dateFilter !== "Today" || invoice.date === "24 May 2024")
+        (dateFilter !== "Today" || invoice.date === "24 May 2026")
       );
     });
   }, [invoices, search, typeFilter, statusFilter, methodFilter, dateFilter]);
@@ -550,7 +550,7 @@ export default function SalesInvoices({ notify }: { notify: (message: string) =>
     }
     const newInvoice: Invoice = {
       number: "INV-2100",
-      date: "24 May 2024",
+      date: "24 May 2026",
       customer: mode === "direct" ? "Sachini Fernando" : selectedRepair.customer,
       phone: mode === "direct" ? "071 680 2240" : selectedRepair.phone,
       vehicle: mode === "direct" ? "—" : selectedRepair.vehicle,
@@ -864,10 +864,10 @@ export default function SalesInvoices({ notify }: { notify: (message: string) =>
               </div>
               <div className="form-grid form-grid-3">
                 <Field label="Invoice Date" required>
-                  <input type="date" defaultValue="2024-05-24" />
+                  <input type="date" defaultValue="2026-05-24" />
                 </Field>
                 <Field label="Due Date" required>
-                  <input type="date" defaultValue="2024-06-07" />
+                  <input type="date" defaultValue="2026-06-07" />
                 </Field>
                 <Field label="Discount (LKR)">
                   <input
@@ -1027,7 +1027,7 @@ export default function SalesInvoices({ notify }: { notify: (message: string) =>
                 <span>Invoice Date</span>
                 <b>{selected.date}</b>
                 <span>Due Date</span>
-                <b>07 Jun 2024</b>
+                <b>07 Jun 2026</b>
               </div>
             </section>
             <section className="invoice-bill-grid">
@@ -1111,7 +1111,7 @@ export default function SalesInvoices({ notify }: { notify: (message: string) =>
               <h3>Payment History</h3>
               {selected.paid > 0 ? (
                 <div>
-                  <span>24 May 2024</span>
+                  <span>24 May 2026</span>
                   <b>{formatLkr(selected.paid)}</b>
                   <span>{selected.method}</span>
                   <span>PAY-0837</span>
@@ -1230,7 +1230,7 @@ export default function SalesInvoices({ notify }: { notify: (message: string) =>
                   />
                 </Field>
                 <Field label="Payment Date" required>
-                  <input type="date" defaultValue="2024-05-24" required />
+                  <input type="date" defaultValue="2026-05-24" required />
                 </Field>
                 <Field label="Payment Method" required>
                   <Select value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value)}>
@@ -1293,7 +1293,7 @@ export default function SalesInvoices({ notify }: { notify: (message: string) =>
       </div>
       <section className="inventory-summary sales-summary">
         {[
-          
+
           {
             label: "Paid Invoices",
             value: invoices.filter((item) => item.status === "Paid").length,

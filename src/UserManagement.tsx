@@ -130,7 +130,7 @@ const initial: AppUser[] = [
     username: "ajith.mechanic",
     role: "Mechanic",
     status: "Inactive",
-    lastLogin: "12 Apr 2024",
+    lastLogin: "12 Apr 2026",
     joined: "06 May 2020",
     color: "#64748b",
   },
@@ -253,7 +253,7 @@ export default function UserManagement({ notify }: { notify: (m: string) => void
         role: formRole,
         status: formStatus,
         lastLogin: "Never",
-        joined: "24 May 2024",
+        joined: "24 May 2026",
         initials: name
           .split(" ")
           .slice(0, 2)

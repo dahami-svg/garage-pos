@@ -143,9 +143,9 @@ const data: Supplier[] = [
   },
 ];
 const purchases = [
-  { po: "PO-0541", date: "22 May 2024", items: 8, total: 186500, paid: 100000, status: "Partial" },
-  { po: "PO-0518", date: "10 Apr 2024", items: 14, total: 328000, paid: 328000, status: "Paid" },
-  { po: "PO-0489", date: "18 Mar 2024", items: 6, total: 142500, paid: 142500, status: "Paid" },
+  { po: "PO-0541", date: "22 May 2026", items: 8, total: 186500, paid: 100000, status: "Partial" },
+  { po: "PO-0518", date: "10 Apr 2026", items: 14, total: 328000, paid: 328000, status: "Paid" },
+  { po: "PO-0489", date: "18 Mar 2026", items: 6, total: 142500, paid: 142500, status: "Paid" },
 ];
 const parts = [
   {
@@ -154,7 +154,7 @@ const parts = [
     category: "Engine Parts",
     condition: "New",
     price: 2900,
-    last: "22 May 2024",
+    last: "22 May 2026",
   },
   {
     code: "BPA-102",
@@ -162,7 +162,7 @@ const parts = [
     category: "Brakes",
     condition: "New",
     price: 7800,
-    last: "22 May 2024",
+    last: "22 May 2026",
   },
   {
     code: "TOF-041",
@@ -170,26 +170,26 @@ const parts = [
     category: "Filters",
     condition: "New",
     price: 2850,
-    last: "10 Apr 2024",
+    last: "10 Apr 2026",
   },
 ];
 const payments = [
   {
-    date: "22 May 2024",
+    date: "22 May 2026",
     reference: "PAY-S-0194",
     purchase: "PO-0541",
     method: "Bank Transfer",
     amount: 100000,
   },
   {
-    date: "10 Apr 2024",
+    date: "10 Apr 2026",
     reference: "PAY-S-0171",
     purchase: "PO-0518",
     method: "Cheque",
     amount: 328000,
   },
   {
-    date: "18 Mar 2024",
+    date: "18 Mar 2026",
     reference: "PAY-S-0154",
     purchase: "PO-0489",
     method: "Bank Transfer",
@@ -302,9 +302,9 @@ export default function Suppliers({ notify }: { notify: (m: string) => void }) {
                   defaultValue={editing ? selected.phone : ""}
                   placeholder="011 234 5678"
                 />
-              </Field>              
+              </Field>
               <Field label="Address" >
-                <input                  
+                <input
                   defaultValue={editing ? selected.address : ""}
                   placeholder="Street, city and district"
                 />
@@ -537,9 +537,9 @@ export default function Suppliers({ notify }: { notify: (m: string) => void }) {
             confirm={
               payment
                 ? () => {
-                    setPayment(false);
-                    notify(`Payment recorded for ${selected.company}`);
-                  }
+                  setPayment(false);
+                  notify(`Payment recorded for ${selected.company}`);
+                }
                 : markInactive
             }
           />
@@ -901,7 +901,7 @@ function SupplierModal({
                 />
               </Field>
               <Field label="Payment Date" required>
-                <input type="date" defaultValue="2024-05-24" />
+                <input type="date" defaultValue="2026-05-24" />
               </Field>
               <Field label="Method" required>
                 <Select defaultValue="Bank Transfer">

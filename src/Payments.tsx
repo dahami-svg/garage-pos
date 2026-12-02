@@ -36,7 +36,7 @@ type Mode = "list" | "form" | "details";
 const initial: Payment[] = [
   {
     id: "PAY-0842",
-    date: "24 May 2024",
+    date: "24 May 2026",
     customer: "Nimal Perera",
     phone: "077 234 8891",
     invoice: "INV-2099",
@@ -47,7 +47,7 @@ const initial: Payment[] = [
   },
   {
     id: "PAY-0841",
-    date: "24 May 2024",
+    date: "24 May 2026",
     customer: "Fathima Rizna",
     phone: "075 330 8677",
     invoice: "INV-2098",
@@ -58,7 +58,7 @@ const initial: Payment[] = [
   },
   {
     id: "PAY-0840",
-    date: "24 May 2024",
+    date: "24 May 2026",
     customer: "Lanka Fresh Foods",
     phone: "011 278 4055",
     invoice: "INV-2097",
@@ -69,7 +69,7 @@ const initial: Payment[] = [
   },
   {
     id: "PAY-0839",
-    date: "23 May 2024",
+    date: "23 May 2026",
     customer: "Chamika Dias",
     phone: "077 819 4432",
     invoice: "INV-2096",
@@ -80,7 +80,7 @@ const initial: Payment[] = [
   },
   {
     id: "PAY-0838",
-    date: "22 May 2024",
+    date: "22 May 2026",
     customer: "Sachini Fernando",
     phone: "071 680 2240",
     invoice: "INV-2088",
@@ -91,7 +91,7 @@ const initial: Payment[] = [
   },
   {
     id: "PAY-0837",
-    date: "21 May 2024",
+    date: "21 May 2026",
     customer: "M. A. Traders",
     phone: "011 284 9022",
     invoice: "INV-2085",
@@ -132,7 +132,7 @@ export default function Payments({ notify }: { notify: (m: string) => void }) {
           [x.id, x.customer, x.invoice, x.reference].some((v) =>
             v.toLowerCase().includes(search.toLowerCase()),
           ) &&
-          (date !== "Today" || x.date === "24 May 2024") &&
+          (date !== "Today" || x.date === "24 May 2026") &&
           (customer === "All Customers" || x.customer === customer) &&
           (method === "All Methods" || x.method === method) &&
           (status === "All Statuses" || x.status === status),
@@ -156,7 +156,7 @@ export default function Payments({ notify }: { notify: (m: string) => void }) {
   const save = () => {
     const p: Payment = {
       id: "PAY-0843",
-      date: "24 May 2024",
+      date: "24 May 2026",
       customer: invoice.customer,
       phone: "077 234 8891",
       invoice: invoice.id,
@@ -256,7 +256,7 @@ export default function Payments({ notify }: { notify: (m: string) => void }) {
             </div>
             <div className="form-grid form-grid-3">
               <Field label="Payment Date" required>
-                <input required type="date" defaultValue="2024-05-24" />
+                <input required type="date" defaultValue="2026-05-24" />
               </Field>
               <Field label="Amount Paid (LKR)" required>
                 <input

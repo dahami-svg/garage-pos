@@ -55,8 +55,8 @@ const initial: Purchase[] = [
     supplier: "Japan Auto Traders",
     phone: "077 730 2190",
     reference: "JAT-INV-8841",
-    date: "24 May 2024",
-    due: "23 Jun 2024",
+    date: "24 May 2026",
+    due: "23 Jun 2026",
     items: 12,
     subtotal: 226500,
     discount: 5000,
@@ -69,8 +69,8 @@ const initial: Purchase[] = [
     supplier: "Lanka Tyre House",
     phone: "011 268 7450",
     reference: "LTH-240522",
-    date: "22 May 2024",
-    due: "22 May 2024",
+    date: "22 May 2026",
+    due: "22 May 2026",
     items: 8,
     subtotal: 186500,
     discount: 0,
@@ -83,8 +83,8 @@ const initial: Purchase[] = [
     supplier: "United Motors Lanka",
     phone: "011 244 7111",
     reference: "UML-55192",
-    date: "20 May 2024",
-    due: "03 Jun 2024",
+    date: "20 May 2026",
+    due: "03 Jun 2026",
     items: 16,
     subtotal: 312000,
     discount: 12000,
@@ -97,8 +97,8 @@ const initial: Purchase[] = [
     supplier: "Kandy Japanese Spares",
     phone: "081 222 4698",
     reference: "KJS-1198",
-    date: "18 May 2024",
-    due: "17 Jun 2024",
+    date: "18 May 2026",
+    due: "17 Jun 2026",
     items: 4,
     subtotal: 137000,
     discount: 0,
@@ -111,8 +111,8 @@ const initial: Purchase[] = [
     supplier: "Diesel Motors Parts",
     phone: "011 287 6000",
     reference: "DMP-88421",
-    date: "16 May 2024",
-    due: "30 May 2024",
+    date: "16 May 2026",
+    due: "30 May 2026",
     items: 6,
     subtotal: 255000,
     discount: 10000,
@@ -191,7 +191,7 @@ export default function Purchases({ notify }: { notify: (m: string) => void }) {
             v.toLowerCase().includes(search.toLowerCase()),
           ) &&
           (supplier === "All Suppliers" || x.supplier === supplier) &&
-          (date !== "Today" || x.date === "24 May 2024"),
+          (date !== "Today" || x.date === "24 May 2026"),
       ),
     [purchases, search, supplier, date],
   );
@@ -306,10 +306,10 @@ export default function Purchases({ notify }: { notify: (m: string) => void }) {
                   />
                 </Field>
                 <Field label="Purchase Date" required>
-                  <input required type="date" defaultValue="2024-05-24" />
+                  <input required type="date" defaultValue="2026-05-24" />
                 </Field>
                 {/*<Field label="Due Date" required>
-                  <input required type="date" defaultValue="2024-06-23" />
+                  <input required type="date" defaultValue="2026-06-23" />
                 </Field> */}
               </div>
             </section>
@@ -708,7 +708,7 @@ export default function Purchases({ notify }: { notify: (m: string) => void }) {
             CheckCircle2,
             "green",
           ],
-          ["Total Purchase Value", lkr(totalValue), "May 2024", CircleDollarSign, "violet"],
+          ["Total Purchase Value", lkr(totalValue), "May 2026", CircleDollarSign, "violet"],
         ].map(([a, b, c, I, t]) => {
           const Icon = I as typeof ShoppingCart;
           return (

@@ -42,7 +42,7 @@ type PageMode = "list" | "create" | "details";
 const repairJobs = [
   {
     id: "JOB-1048",
-    date: "24 May 2024",
+    date: "24 May 2026",
     customer: "Nimal Perera",
     phone: "077 234 8891",
     reg: "CAA-4587",
@@ -56,7 +56,7 @@ const repairJobs = [
   },
   {
     id: "JOB-1047",
-    date: "24 May 2024",
+    date: "24 May 2026",
     customer: "Sachini Fernando",
     phone: "071 680 2240",
     reg: "WP CAB-9214",
@@ -70,7 +70,7 @@ const repairJobs = [
   },
   {
     id: "JOB-1046",
-    date: "23 May 2024",
+    date: "23 May 2026",
     customer: "M. A. Traders",
     phone: "011 284 9022",
     reg: "WP NC-6732",
@@ -84,7 +84,7 @@ const repairJobs = [
   },
   {
     id: "JOB-1045",
-    date: "23 May 2024",
+    date: "23 May 2026",
     customer: "Tharindu Wijesinghe",
     phone: "076 445 1098",
     reg: "BGL-8031",
@@ -98,7 +98,7 @@ const repairJobs = [
   },
   {
     id: "JOB-1044",
-    date: "22 May 2024",
+    date: "22 May 2026",
     customer: "Fathima Rizna",
     phone: "075 330 8677",
     reg: "KX-1945",
@@ -112,7 +112,7 @@ const repairJobs = [
   },
   {
     id: "JOB-1043",
-    date: "22 May 2024",
+    date: "22 May 2026",
     customer: "Chamika Dias",
     phone: "077 819 4432",
     reg: "BIK-7721",
@@ -126,7 +126,7 @@ const repairJobs = [
   },
   {
     id: "JOB-1042",
-    date: "21 May 2024",
+    date: "21 May 2026",
     customer: "Lanka Fresh Foods",
     phone: "011 278 4055",
     reg: "WP PV-8804",
@@ -140,7 +140,7 @@ const repairJobs = [
   },
   {
     id: "JOB-1041",
-    date: "20 May 2024",
+    date: "20 May 2026",
     customer: "Suresh Raj",
     phone: "072 442 9001",
     reg: "QY-3058",
@@ -457,10 +457,10 @@ export default function RepairJobs({ notify }: RepairJobsProps) {
                 <input value="JOB-1049" disabled />
               </Field>
               <Field label="Received Date" required>
-                <input required type="datetime-local" defaultValue="2024-05-24T14:30" />
+                <input required type="datetime-local" defaultValue="2026-05-24T14:30" />
               </Field>
               <Field label="Expected Completion" required>
-                <input required type="date" defaultValue="2024-05-27" />
+                <input required type="date" defaultValue="2026-05-27" />
               </Field>
               <Field label="Priority" required>
                 <SelectBox defaultValue="Medium">
@@ -813,7 +813,7 @@ export default function RepairJobs({ notify }: RepairJobsProps) {
                 </div>
                 <div>
                   <span>Expected Completion</span>
-                  <b>27 May 2024</b>
+                  <b>27 May 2026</b>
                 </div>
                 <div>
                   <span>Bay Assignment</span>

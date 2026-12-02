@@ -130,7 +130,7 @@ export default function LoginPage({ onLogin }: { onLogin: () => void }) {
             </form>
 
             <p className="login-footer">
-              &copy; 2024 Chamal Auto Parts · Colombo, Sri Lanka
+              &copy; 2026 Chamal Auto Parts · Colombo, Sri Lanka
             </p>
           </div>
         </div>

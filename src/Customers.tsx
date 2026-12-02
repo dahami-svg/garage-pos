@@ -169,7 +169,7 @@ const initialCustomers: Customer[] = [
     email: "tharinduw@gmail.com",
     address: "9, Station Lane",
     city: "Kottawa",
-    registered: "20 May 2024",
+    registered: "20 May 2026",
     type: "Individual",
     status: "Active",
     vehicles: 1,
@@ -188,7 +188,7 @@ const initialCustomers: Customer[] = [
     email: "chamika.dias@gmail.com",
     address: "82, Flower Road",
     city: "Colombo 07",
-    registered: "14 May 2024",
+    registered: "14 May 2026",
     type: "Individual",
     status: "Active",
     vehicles: 1,
@@ -228,7 +228,7 @@ const vehicles = [
     color: "Pearl White",
     mileage: "128,450 km",
     jobs: 9,
-    lastVisit: "24 May 2024",
+    lastVisit: "24 May 2026",
   },
   {
     reg: "WP KR-7741",
@@ -238,7 +238,7 @@ const vehicles = [
     color: "Silver",
     mileage: "74,280 km",
     jobs: 5,
-    lastVisit: "12 Apr 2024",
+    lastVisit: "12 Apr 2026",
   },
 ];
 
@@ -246,7 +246,7 @@ const repairHistory = [
   {
     id: "JOB-1048",
     vehicle: "CAA-4587",
-    date: "24 May 2024",
+    date: "24 May 2026",
     service: "Engine diagnostic & tune-up",
     status: "In Progress",
     cost: 42500,
@@ -254,7 +254,7 @@ const repairHistory = [
   {
     id: "JOB-1016",
     vehicle: "CAA-4587",
-    date: "08 Apr 2024",
+    date: "08 Apr 2026",
     service: "Full service & oil change",
     status: "Completed",
     cost: 28500,
@@ -262,7 +262,7 @@ const repairHistory = [
   {
     id: "JOB-0982",
     vehicle: "WP KR-7741",
-    date: "21 Feb 2024",
+    date: "21 Feb 2026",
     service: "Brake pad replacement",
     status: "Completed",
     cost: 24800,
@@ -278,29 +278,29 @@ const repairHistory = [
 ];
 
 const invoiceHistory = [
-  { number: "INV-2099", date: "24 May 2024", total: 40000, paid: 25000 },
-  { number: "INV-2012", date: "08 Apr 2024", total: 28500, paid: 28500 },
-  { number: "INV-1974", date: "21 Feb 2024", total: 24800, paid: 24800 },
+  { number: "INV-2099", date: "24 May 2026", total: 40000, paid: 25000 },
+  { number: "INV-2012", date: "08 Apr 2026", total: 28500, paid: 28500 },
+  { number: "INV-1974", date: "21 Feb 2026", total: 24800, paid: 24800 },
   { number: "INV-1848", date: "17 Nov 2023", total: 18000, paid: 18000 },
 ];
 
 const paymentHistory = [
   {
-    date: "24 May 2024",
+    date: "24 May 2026",
     invoice: "INV-2099",
     amount: 25000,
     method: "Cash",
     reference: "PAY-0837",
   },
   {
-    date: "08 Apr 2024",
+    date: "08 Apr 2026",
     invoice: "INV-2012",
     amount: 28500,
     method: "Card",
     reference: "PAY-0794",
   },
   {
-    date: "21 Feb 2024",
+    date: "21 Feb 2026",
     invoice: "INV-1974",
     amount: 24800,
     method: "Bank Transfer",
@@ -398,9 +398,9 @@ export default function Customers({ notify }: { notify: (message: string) => voi
       const statusMatch = statusFilter === "All Statuses" || customer.status === statusFilter;
       const dateMatch =
         dateFilter === "All Registration Dates" ||
-        (dateFilter === "This Month" && customer.registered.includes("May 2024")) ||
-        (dateFilter === "This Year" && customer.registered.includes("2024")) ||
-        (dateFilter === "Before 2024" && !customer.registered.includes("2024"));
+        (dateFilter === "This Month" && customer.registered.includes("May 2026")) ||
+        (dateFilter === "This Year" && customer.registered.includes("2026")) ||
+        (dateFilter === "Before 2026" && !customer.registered.includes("2026"));
       return searchMatch && statusMatch && dateMatch;
     });
   }, [customers, search, statusFilter, dateFilter]);
@@ -478,7 +478,7 @@ export default function Customers({ notify }: { notify: (message: string) => voi
       ...form,
       id,
       initials,
-      registered: "24 May 2024",
+      registered: "24 May 2026",
       status: "Active",
       vehicles: 0,
       jobs: 0,
@@ -817,8 +817,8 @@ export default function Customers({ notify }: { notify: (message: string) => voi
           },
           {
             label: "New This Month",
-            value: customers.filter((item) => item.registered.includes("May 2024")).length,
-            note: "May 2024 registrations",
+            value: customers.filter((item) => item.registered.includes("May 2026")).length,
+            note: "May 2026 registrations",
             icon: UserPlus,
             tone: "violet",
           },
@@ -873,7 +873,7 @@ export default function Customers({ notify }: { notify: (message: string) => voi
               <option>All Registration Dates</option>
               <option>This Month</option>
               <option>This Year</option>
-              <option>Before 2024</option>
+              <option>Before 2026</option>
             </select>
             <ChevronDown size={13} />
           </label>
@@ -1149,7 +1149,7 @@ function Overview({ customer, notify }: { customer: Customer; notify: (message: 
             <div>
               <b>Vehicle details updated</b>
               <p>Mileage updated for Toyota Prius</p>
-              <small>24 May 2024</small>
+              <small>24 May 2026</small>
             </div>
           </div>
           <div>
@@ -1159,7 +1159,7 @@ function Overview({ customer, notify }: { customer: Customer; notify: (message: 
             <div>
               <b>Invoice INV-2012 paid</b>
               <p>Full settlement of LKR 28,500</p>
-              <small>08 Apr 2024</small>
+              <small>08 Apr 2026</small>
             </div>
           </div>
         </div>
