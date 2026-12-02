@@ -606,6 +606,9 @@ export default function Inventory({ notify }: { notify: (message: string) => voi
                   <span>{formatLkr(Math.max(0, sellingPrice - purchasePrice))} profit</span>
                 </div>
               </Field> */}
+              <Field label="Rank No" required>
+                <input required placeholder="Enter Rank No" />
+              </Field> 
               <Field label="Supplier" required wide>
                 <Select>
                   <option>Japan Auto Traders</option>
@@ -1220,8 +1223,8 @@ export default function Inventory({ notify }: { notify: (message: string) => voi
         <div className="table-scroll">
           <table className="repair-table inventory-table">
             <thead>
-              <tr>
-                <th>Part</th>
+              <tr>               
+                <th>Rank No</th>
                 <th>Part Code</th>
                 <th>Part Name</th>
                 <th>Category</th>
