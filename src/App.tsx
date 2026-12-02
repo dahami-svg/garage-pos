@@ -197,28 +197,28 @@ const transactions = [
   {
     invoice: "INV-2098",
     customer: "Fathima Rizna",
-    date: "24 May 2024",
+    date: "24 May 2026",
     amount: "LKR 54,900",
     status: "Paid",
   },
   {
     invoice: "INV-2097",
     customer: "Lanka Fresh Foods",
-    date: "24 May 2024",
+    date: "24 May 2026",
     amount: "LKR 32,500",
     status: "Partial",
   },
   {
     invoice: "INV-2096",
     customer: "Chamika Dias",
-    date: "23 May 2024",
+    date: "23 May 2026",
     amount: "LKR 21,800",
     status: "Paid",
   },
   {
     invoice: "INV-2095",
     customer: "S. M. Holdings",
-    date: "23 May 2024",
+    date: "23 May 2026",
     amount: "LKR 68,000",
     status: "Pending",
   },
@@ -537,7 +537,7 @@ function App({ onLogout, theme, toggleTheme }: { onLogout: () => void; theme: 'l
               </div>
               <div className="welcome-actions">
                 <span className="date-display">
-                  <CalendarDays size={17} /> Friday, 24 May 2024
+                  <CalendarDays size={17} /> Friday, 24 May 2026
                 </span>
                 {/* <label className="select-control">
                   <select
@@ -811,7 +811,7 @@ function App({ onLogout, theme, toggleTheme }: { onLogout: () => void; theme: 'l
               </article>
             </section>
 
-            <section className="quick-section">
+            {/*<section className="quick-section">
               <div className="section-title">
                 <div>
                   <h3>Quick Actions</h3>
@@ -833,9 +833,9 @@ function App({ onLogout, theme, toggleTheme }: { onLogout: () => void; theme: 'l
                   </button>
                 ))}
               </div>
-            </section>
+            </section>*/}
             <footer>
-              © 2024 AutoCare Garage · Colombo, Sri Lanka{" "}
+              © 2026 AutoCare Garage · Colombo, Sri Lanka{" "}
               <span>
                 System status: <b>All systems operational</b>
               </span>
