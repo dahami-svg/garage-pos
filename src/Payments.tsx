@@ -268,7 +268,7 @@ export default function Payments({ notify }: { notify: (m: string) => void }) {
                   onChange={(e) => setAmount(Number(e.target.value))}
                 />
               </Field>
-              <Field label="Payment Method" required>
+              {/*<Field label="Payment Method" required>
                 <Select
                   value={paymentMethod}
                   change={(e) => setPaymentMethod(e.target.value as Payment["method"])}
@@ -278,7 +278,7 @@ export default function Payments({ notify }: { notify: (m: string) => void }) {
                   <option>Bank Transfer</option>
                   <option>Other</option>
                 </Select>
-              </Field>
+              </Field>*/}
               <Field label="Transaction Reference">
                 <input placeholder="Receipt, card or bank reference" />
               </Field>
@@ -302,9 +302,9 @@ export default function Payments({ notify }: { notify: (m: string) => void }) {
             <button type="button" onClick={() => setMode("list")}>
               Cancel
             </button>
-            <button className="primary-action" type="submit">
+            {/*<button className="primary-action" type="submit">
               <Banknote size={15} /> Record Payment
-            </button>
+            </button>*/}
           </div>
         </form>
         {confirm && (
@@ -382,11 +382,11 @@ export default function Payments({ notify }: { notify: (m: string) => void }) {
               <b>{selected.invoice}</b>
               <small>Customer invoice</small>
             </div>
-            <div>
+            {/*<div>
               <span>Payment Method</span>
               <b>{selected.method}</b>
               <small>{selected.reference}</small>
-            </div>
+            </div>*/}
           </section>
           <div className="receipt-summary">
             <div>
@@ -463,9 +463,9 @@ export default function Payments({ notify }: { notify: (m: string) => void }) {
           <h2>Payments Management</h2>
           <p>Record customer collections and review invoice payment history.</p>
         </div>
-        <button className="new-job-button" onClick={() => setMode("form")}>
+        {/*<button className="new-job-button" onClick={() => setMode("form")}>
           <Banknote size={16} /> Record Payment
-        </button>
+        </button>*/}
       </div>
       <section className="repair-summary">
         {[
@@ -511,12 +511,12 @@ export default function Payments({ notify }: { notify: (m: string) => void }) {
             set={setCustomer}
             options={["All Customers", ...new Set(payments.map((x) => x.customer))]}
           />
-          <FilterSelect
+          {/*<FilterSelect
             label="Payment Method"
             value={method}
             set={setMethod}
             options={["All Methods", "Cash", "Card", "Bank Transfer", "Other"]}
-          />
+          />*/}
           <FilterSelect
             label="Status"
             value={status}
@@ -550,7 +550,7 @@ export default function Payments({ notify }: { notify: (m: string) => void }) {
                 <th>Date</th>
                 <th>Customer</th>
                 <th>Invoice ID</th>
-                <th>Payment Method</th>
+                {/*<th>Payment Method</th>*/}
                 <th>Amount</th>
                 <th>Reference</th>
                 <th>Status</th>
@@ -573,7 +573,7 @@ export default function Payments({ notify }: { notify: (m: string) => void }) {
                   <td>
                     <button className="inventory-code">{p.invoice}</button>
                   </td>
-                  <td>
+                  {/*<td>
                     <span className="method-badge">
                       {p.method === "Bank Transfer" ? (
                         <Landmark size={13} />
@@ -582,7 +582,7 @@ export default function Payments({ notify }: { notify: (m: string) => void }) {
                       )}{" "}
                       {p.method}
                     </span>
-                  </td>
+                  </td>*/}
                   <td>
                     <b className="paid-copy">{lkr(p.amount)}</b>
                   </td>
