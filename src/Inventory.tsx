@@ -558,30 +558,7 @@ export default function Inventory({ notify }: { notify: (message: string) => voi
                 <textarea placeholder="Part specifications, warranty and notes..." />
               </Field>
             </div>
-          </section>
-          <section className="form-card">
-            <div className="form-card-title">
-              <span>
-                <ImagePlus size={19} />
-              </span>
-              <div>
-                <h3>Part Image</h3>
-                <p>Add a clear catalogue or product image.</p>
-              </div>
-            </div>
-            <label className="upload-zone">
-              <input
-                type="file"
-                accept="image/*"
-                onChange={(event) => setImageName(event.target.files?.[0]?.name ?? "")}
-              />
-              <span>
-                <ImagePlus size={23} />
-              </span>
-              <b>{imageName || "Drop an image here or click to browse"}</b>
-              <small>PNG or JPG up to 5 MB</small>
-            </label>
-          </section>
+          </section>       
           <section className="form-card">
             <div className="form-card-title">
               <span>
