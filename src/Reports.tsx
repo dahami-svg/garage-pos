@@ -324,7 +324,7 @@ export default function Reports({ notify }: { notify: (m: string) => void }) {
           </div>
           <TrendChart chart={chart} max={max} metric={metric} />
         </article>
-        <article className="panel profit-panel">
+        {/*<article className="panel profit-panel">
           <div className="panel-header">
             <div>
               <h3>Monthly Profit</h3>
@@ -351,7 +351,7 @@ export default function Reports({ notify }: { notify: (m: string) => void }) {
               </div>
             ))}
           </div>
-        </article>
+        </article>*/}
       </section>
       <section className="report-secondary-grid">
         <article className="panel status-chart">

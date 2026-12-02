@@ -605,7 +605,7 @@ export default function Inventory({ notify }: { notify: (message: string) => voi
                   <strong>{margin.toFixed(1)}%</strong>
                   <span>{formatLkr(Math.max(0, sellingPrice - purchasePrice))} profit</span>
                 </div>
-              </Field>*/}
+              </Field> */}
               <Field label="Supplier" required wide>
                 <Select>
                   <option>Japan Auto Traders</option>
