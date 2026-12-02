@@ -302,21 +302,9 @@ export default function Suppliers({ notify }: { notify: (m: string) => void }) {
                   defaultValue={editing ? selected.phone : ""}
                   placeholder="011 234 5678"
                 />
-              </Field>
-              <Field label="Email Address" required>
-                <input
-                  required
-                  type="email"
-                  defaultValue={editing ? selected.email : ""}
-                  placeholder="supplier@company.lk"
-                />
-              </Field>
-              <Field label="Business Registration No.">
-                <input defaultValue={editing ? selected.reg : ""} placeholder="e.g. PV-12345" />
-              </Field>
-              <Field label="Address" wide required>
-                <input
-                  required
+              </Field>              
+              <Field label="Address" >
+                <input                  
                   defaultValue={editing ? selected.address : ""}
                   placeholder="Street, city and district"
                 />
