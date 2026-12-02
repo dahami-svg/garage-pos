@@ -240,10 +240,10 @@ export default function Purchases({ notify }: { notify: (m: string) => void }) {
       x.map((p) =>
         p.id === selected.id
           ? {
-              ...p,
-              paid: Math.min(p.total, p.paid + amount),
-              status: p.paid + amount >= p.total ? "Paid" : "Partially Paid",
-            }
+            ...p,
+            paid: Math.min(p.total, p.paid + amount),
+            status: p.paid + amount >= p.total ? "Paid" : "Partially Paid",
+          }
           : p,
       ),
     );
@@ -308,9 +308,9 @@ export default function Purchases({ notify }: { notify: (m: string) => void }) {
                 <Field label="Purchase Date" required>
                   <input required type="date" defaultValue="2024-05-24" />
                 </Field>
-                <Field label="Due Date" required>
+                {/*<Field label="Due Date" required>
                   <input required type="date" defaultValue="2024-06-23" />
-                </Field>
+                </Field> */}
               </div>
             </section>
             <section className="form-card purchase-items">
@@ -862,7 +862,7 @@ export default function Purchases({ notify }: { notify: (m: string) => void }) {
           receive={false}
           purchase={selected}
           close={() => setPaymentOpen(false)}
-          receiveAction={() => {}}
+          receiveAction={() => { }}
           pay={recordPayment}
         />
       )}
