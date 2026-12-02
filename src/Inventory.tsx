@@ -1040,9 +1040,9 @@ export default function Inventory({ notify }: { notify: (message: string) => voi
           <button onClick={() => openStockDialog("adjustment")}>
             <Settings2 size={15} /> Stock Adjustment
           </button>
-          <button onClick={() => openStockDialog("purchase")}>
+          {/*<button onClick={() => openStockDialog("purchase")}>
             <ShoppingCart size={15} /> Record Purchase
-          </button>
+          </button>*/}
           <button className="new-job-button" onClick={() => setMode("create")}>
             <Plus size={16} /> Add New Part
           </button>
