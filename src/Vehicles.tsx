@@ -39,7 +39,7 @@ type Vehicle = {
   jobs: number;
 };
 type Mode = "list" | "form" | "details";
-type Tab = "Overview" | "Repair History" | "Estimates" | "Invoices";
+type Tab = "Overview" | "Repair History" | "Invoices";
 
 const vehicles: Vehicle[] = [
   {
@@ -155,10 +155,6 @@ const repairs = [
     status: "Completed",
     cost: 18000,
   },
-];
-const estimates = [
-  { id: "EST-0542", date: "24 May 2024", amount: 42500, status: "Approved" },
-  { id: "EST-0498", date: "08 Apr 2024", amount: 28500, status: "Converted" },
 ];
 const invoices = [
   { id: "INV-2099", date: "24 May 2024", total: 40000, balance: 15000, status: "Partially Paid" },
@@ -393,7 +389,7 @@ export default function Vehicles({ notify }: { notify: (message: string) => void
         </section>
         <section className="panel customer-tabs-card">
           <nav className="customer-tabs">
-            {(["Overview", "Repair History", "Estimates", "Invoices"] as Tab[]).map((x) => (
+            {(["Overview", "Repair History", "Invoices"] as Tab[]).map((x) => (
               <button className={tab === x ? "active" : ""} onClick={() => setTab(x)} key={x}>
                 {x}
               </button>
@@ -450,9 +446,6 @@ export default function Vehicles({ notify }: { notify: (message: string) => void
             )}
             {tab === "Repair History" && (
               <HistoryTable rows={repairs} type="repair" notify={notify} />
-            )}
-            {tab === "Estimates" && (
-              <HistoryTable rows={estimates} type="estimate" notify={notify} />
             )}
             {tab === "Invoices" && <HistoryTable rows={invoices} type="invoice" notify={notify} />}
           </div>
@@ -712,13 +705,6 @@ function HistoryTable({
     <div>
       <div className="customer-tab-heading">
         <div>
-          <h3>
-            {type === "repair"
-              ? "Repair History"
-              : type === "estimate"
-                ? "Vehicle Estimates"
-                : "Vehicle Invoices"}
-          </h3>
           <p>Complete records linked to this vehicle</p>
         </div>
       </div>

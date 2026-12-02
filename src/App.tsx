@@ -43,7 +43,7 @@ import Inventory from "./Inventory";
 import SalesInvoices from "./SalesInvoices";
 import Customers from "./Customers";
 import Vehicles from "./Vehicles";
-import Estimates from "./Estimates";
+
 import Suppliers from "./Suppliers";
 import Purchases from "./Purchases";
 import Payments from "./Payments";
@@ -59,7 +59,7 @@ const navItems: { label: string; icon: Icon }[] = [
   { label: "Customers", icon: Users },
   { label: "Vehicles", icon: Car },
   { label: "Repair Jobs", icon: Wrench },
-  { label: "Estimates", icon: FileText },
+
   { label: "Inventory", icon: Boxes },
   { label: "Suppliers", icon: Truck },
   { label: "Purchases", icon: ShoppingCart },
@@ -672,7 +672,7 @@ function App({ onLogout, theme, toggleTheme }: { onLogout: () => void; theme: 'l
                       <th>Mechanic</th>
                       <th>Status</th>
                       <th>Estimated Cost</th>
-                      
+
                     </tr>
                   </thead>
                   <tbody>
@@ -709,7 +709,7 @@ function App({ onLogout, theme, toggleTheme }: { onLogout: () => void; theme: 'l
                             aria-label={`Actions for ${job.id}`}
                             onClick={() => notify(`Actions opened for ${job.id}`)}
                           >
-                           {/* <MoreHorizontal size={18} />*/}
+                            {/* <MoreHorizontal size={18} />*/}
                           </button>
                         </td>
                       </tr>
@@ -830,7 +830,7 @@ function App({ onLogout, theme, toggleTheme }: { onLogout: () => void; theme: 'l
               </div>
             </section>
             <footer>
-              © 2024 AutoCare Garage · Colombo, Sri Lanka{" "}
+              © 2026 AutoCare Garage · Colombo, Sri Lanka{" "}
               <span>
                 System status: <b>All systems operational</b>
               </span>
@@ -842,8 +842,6 @@ function App({ onLogout, theme, toggleTheme }: { onLogout: () => void; theme: 'l
           <Customers notify={notify} />
         ) : activePage === "Vehicles" ? (
           <Vehicles notify={notify} />
-        ) : activePage === "Estimates" ? (
-          <Estimates notify={notify} />
         ) : activePage === "Inventory" ? (
           <Inventory notify={notify} />
         ) : activePage === "Suppliers" ? (
