@@ -58,7 +58,6 @@ const navItems: { label: string; icon: Icon }[] = [
   { label: "Customers", icon: Users },
   { label: "Vehicles", icon: Car },
   { label: "Repair Jobs", icon: Wrench },
-  { label: "Estimates", icon: FileText },
   { label: "Inventory", icon: Boxes },
   { label: "Suppliers", icon: Truck },
   { label: "Purchases", icon: ShoppingCart },
