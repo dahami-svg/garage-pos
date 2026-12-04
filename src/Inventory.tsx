@@ -28,6 +28,8 @@ import {
   X,
 } from "lucide-react";
 import { hydrateStock, setStockBalance } from "./stockStore";
+import { db, nextId, type Customer, type Supplier } from "./db";
+import SearchableSelect from "./SearchableSelect";
 
 type Condition = "New" | "Reconditioned";
 type InventoryPart = {
