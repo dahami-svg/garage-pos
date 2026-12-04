@@ -1,4 +1,5 @@
 import { FormEvent, useMemo, useState } from "react";
+import { nextId } from "./db";
 import {
   ArrowLeft,
   Bike,
@@ -24,6 +25,7 @@ import {
 } from "lucide-react";
 
 type Vehicle = {
+  id: string;
   reg: string;
   customer: string;
   phone: string;
@@ -43,6 +45,7 @@ type Tab = "Overview" | "Repair History" | "Invoices";
 
 const vehicles: Vehicle[] = [
   {
+    id: "VEH-0001",
     reg: "CAA-4587",
     customer: "Nimal Perera",
     phone: "077 234 8891",
@@ -58,6 +61,7 @@ const vehicles: Vehicle[] = [
     jobs: 9,
   },
   {
+    id: "VEH-0002",
     reg: "WP CAB-9214",
     customer: "Sachini Fernando",
     phone: "071 680 2240",
@@ -73,6 +77,7 @@ const vehicles: Vehicle[] = [
     jobs: 6,
   },
   {
+    id: "VEH-0003",
     reg: "WP NC-6732",
     customer: "M. A. Traders",
     phone: "011 284 9022",
@@ -88,6 +93,7 @@ const vehicles: Vehicle[] = [
     jobs: 14,
   },
   {
+    id: "VEH-0004",
     reg: "BIK-7721",
     customer: "Chamika Dias",
     phone: "077 819 4432",
@@ -103,6 +109,7 @@ const vehicles: Vehicle[] = [
     jobs: 2,
   },
   {
+    id: "VEH-0005",
     reg: "QY-3058",
     customer: "Suresh Raj",
     phone: "072 442 9001",
@@ -118,6 +125,7 @@ const vehicles: Vehicle[] = [
     jobs: 7,
   },
   {
+    id: "VEH-0006",
     reg: "WP PV-8804",
     customer: "Lanka Fresh Foods",
     phone: "011 278 4055",
