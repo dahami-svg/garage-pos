@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState } from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App'
 import LoadingScreen from './LoadingScreen'
@@ -15,22 +15,6 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
 
 function Router() {
   const [view, setView] = useState<View>('loading')
-  const [theme, setTheme] = useState<'light' | 'dark'>('light')
-
-  // Load saved theme preference and apply it to the document root.
-  useEffect(() => {
-    const saved = localStorage.getItem('garage-theme') as 'light' | 'dark' | null
-    const preferred = saved ?? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
-    setTheme(preferred)
-    document.documentElement.dataset.theme = preferred
-  }, [])
-
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme
-    localStorage.setItem('garage-theme', theme)
-  }, [theme])
-
-  const toggleTheme = () => setTheme((t) => (t === 'light' ? 'dark' : 'light'))
 
   return (
     <div className="app-root">
@@ -38,7 +22,7 @@ function Router() {
         <LoadingScreen onComplete={() => setView('login')} />
       )}
       {view === 'login' && <LoginPage onLogin={() => setView('app')} />}
-      {view === 'app' && <App onLogout={() => setView('login')} theme={theme} toggleTheme={toggleTheme} />}
+      {view === 'app' && <App onLogout={() => setView('login')} />}
     </div>
   )
 }

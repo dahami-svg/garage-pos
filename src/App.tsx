@@ -328,7 +328,7 @@ function RevenueChart({ period }: { period: keyof typeof chartData }) {
   );
 }
 
-function App({ onLogout, theme, toggleTheme }: { onLogout: () => void; theme: 'light' | 'dark'; toggleTheme: () => void }) {
+function App({ onLogout }: { onLogout: () => void }) {
   const [activePage, setActivePage] = useState("Dashboard");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [period, setPeriod] = useState<keyof typeof chartData>("Daily");
@@ -443,14 +443,7 @@ function App({ onLogout, theme, toggleTheme }: { onLogout: () => void; theme: 'l
                 </button>
               )}
             </label>
-            <button
-              className="icon-button theme-toggle"
-              onClick={toggleTheme}
-              aria-label={theme === 'light' ? 'Switch to dark theme' : 'Switch to light theme'}
-              title={theme === 'light' ? 'Dark mode' : 'Light mode'}
-            >
-              {theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}
-            </button>
+
             {/*<div className="menu-anchor">
               <button
                 className="icon-button notification-button"
