@@ -1,5 +1,6 @@
 import { FormEvent, useMemo, useState } from "react";
 import { nextId } from "./db";
+import { SearchableSelect } from "./SearchableSelect";
 import {
   ArrowLeft,
   Bike,
@@ -180,7 +181,7 @@ export default function Vehicles({ notify }: { notify: (message: string) => void
   const [customer, setCustomer] = useState("All Customers");
   const [menu, setMenu] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const [formCustomer, setFormCustomer] = useState("Nimal Perera");
 
   const filtered = useMemo(
     () =>
@@ -204,7 +205,12 @@ export default function Vehicles({ notify }: { notify: (message: string) => void
     window.scrollTo(0, 0);
   };
   const openForm = (v?: Vehicle) => {
-    if (v) setSelected(v);
+    if (v) {
+      setSelected(v);
+      setFormCustomer(v.customer);
+    } else {
+      setFormCustomer("Nimal Perera");
+    }
     setEditing(!!v);
     setMenu(null);
     setSaved(false);
@@ -245,13 +251,19 @@ export default function Vehicles({ notify }: { notify: (message: string) => void
             </div>
             <div className="form-grid form-grid-3">
               <Field label="Customer" required>
-                <Select defaultValue={editing ? selected.customer : "Nimal Perera"}>
-                  {["Nimal Perera", "Sachini Fernando", "Lanka Fresh Foods", "M. A. Traders"].map(
-                    (x) => (
-                      <option key={x}>{x}</option>
-                    ),
-                  )}
-                </Select>
+                <SearchableSelect
+                  value={formCustomer}
+                  onChange={(val) => setFormCustomer(val)}
+                  options={[
+                    { label: "Nimal Perera", value: "Nimal Perera", detail: "CUS-1028 · 077 234 8891" },
+                    { label: "Sachini Fernando", value: "Sachini Fernando", detail: "CUS-1027 · 071 680 2240" },
+                    { label: "Lanka Fresh Foods", value: "Lanka Fresh Foods", detail: "CUS-1026 · 011 278 4055" },
+                    { label: "M. A. Traders", value: "M. A. Traders", detail: "CUS-1024 · 011 284 9022" },
+                    { label: "Fathima Rizna", value: "Fathima Rizna", detail: "CUS-1025 · 075 330 8677" },
+                    { label: "Tharindu Wijesinghe", value: "Tharindu Wijesinghe", detail: "CUS-1023 · 076 445 1098" },
+                  ]}
+                  placeholder="Search customer by name or phone..."
+                />
               </Field>
               <Field label="Registration No." required>
                 <input
