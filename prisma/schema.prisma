@@ -1,0 +1,619 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+model audit_logs {
+  id          BigInt   @id @default(autoincrement())
+  user_id     BigInt?
+  action      String   @db.VarChar(100)
+  table_name  String?  @db.VarChar(100)
+  record_id   BigInt?
+  description String?  @db.Text
+  ip_address  String?  @db.VarChar(45)
+  created_at  DateTime @default(now()) @db.Timestamp(0)
+  users       users?   @relation(fields: [user_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "audit_logs_ibfk_1")
+
+  @@index([table_name, record_id], map: "idx_audit_table_record")
+  @@index([user_id], map: "user_id")
+}
+
+model customers {
+  id            BigInt     @id @default(autoincrement())
+  customer_code String     @unique(map: "customer_code") @db.VarChar(30)
+  full_name     String     @db.VarChar(150)
+  phone         String     @db.VarChar(30)
+  email         String?    @db.VarChar(150)
+  address       String?    @db.Text
+  notes         String?    @db.Text
+  created_at    DateTime   @default(now()) @db.Timestamp(0)
+  updated_at    DateTime   @default(now()) @db.Timestamp(0)
+  invoices      invoices[]
+  payments      payments[]
+  sales         sales[]
+  vehicles      vehicles[]
+
+  @@index([phone], map: "idx_customer_phone")
+}
+
+model expense_categories {
+  id            BigInt     @id @default(autoincrement())
+  category_name String     @unique(map: "category_name") @db.VarChar(100)
+  description   String?    @db.VarChar(255)
+  expenses      expenses[]
+}
+
+model expenses {
+  id                 BigInt                  @id @default(autoincrement())
+  expense_code       String                  @unique(map: "expense_code") @db.VarChar(30)
+  category_id        BigInt
+  expense_date       DateTime                @db.Date
+  description        String                  @db.VarChar(255)
+  amount             Decimal                 @db.Decimal(12, 2)
+  payment_method     expenses_payment_method @default(CASH)
+  reference_number   String?                 @db.VarChar(100)
+  notes              String?                 @db.Text
+  created_by         BigInt?
+  created_at         DateTime                @default(now()) @db.Timestamp(0)
+  expense_categories expense_categories      @relation(fields: [category_id], references: [id], onUpdate: Restrict, map: "expenses_ibfk_1")
+  users              users?                  @relation(fields: [created_by], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "expenses_ibfk_2")
+
+  @@index([category_id], map: "category_id")
+  @@index([created_by], map: "created_by")
+}
+
+model invoice_items {
+  id          BigInt                  @id @default(autoincrement())
+  invoice_id  BigInt
+  part_id     BigInt?
+  description String                  @db.VarChar(255)
+  item_type   invoice_items_item_type
+  quantity    Decimal                 @default(1.00) @db.Decimal(10, 2)
+  unit_price  Decimal                 @db.Decimal(12, 2)
+  subtotal    Decimal                 @db.Decimal(12, 2)
+  invoices    invoices                @relation(fields: [invoice_id], references: [id], onUpdate: Restrict, map: "invoice_items_ibfk_1")
+  parts       parts?                  @relation(fields: [part_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "invoice_items_ibfk_2")
+
+  @@index([invoice_id], map: "invoice_id")
+  @@index([part_id], map: "part_id")
+}
+
+model invoices {
+  id                  BigInt                  @id @default(autoincrement())
+  invoice_code        String                  @unique(map: "invoice_code") @db.VarChar(30)
+  customer_id         BigInt
+  repair_job_id       BigInt?
+  sale_id             BigInt?
+  invoice_date        DateTime                @db.DateTime(0)
+  due_date            DateTime?               @db.Date
+  subtotal            Decimal                 @default(0.00) @db.Decimal(12, 2)
+  discount            Decimal                 @default(0.00) @db.Decimal(12, 2)
+  additional_charges  Decimal                 @default(0.00) @db.Decimal(12, 2)
+  total_amount        Decimal                 @default(0.00) @db.Decimal(12, 2)
+  paid_amount         Decimal                 @default(0.00) @db.Decimal(12, 2)
+  balance_amount      Decimal                 @default(0.00) @db.Decimal(12, 2)
+  invoice_status      invoices_invoice_status @default(UNPAID)
+  notes               String?                 @db.Text
+  created_by          BigInt?
+  created_at          DateTime                @default(now()) @db.Timestamp(0)
+  invoice_items       invoice_items[]
+  customers           customers               @relation(fields: [customer_id], references: [id], onUpdate: Restrict, map: "invoices_ibfk_1")
+  repair_jobs         repair_jobs?            @relation(fields: [repair_job_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "invoices_ibfk_2")
+  sales               sales?                  @relation(fields: [sale_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "invoices_ibfk_3")
+  users               users?                  @relation(fields: [created_by], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "invoices_ibfk_4")
+  payment_allocations payment_allocations[]
+
+  @@index([created_by], map: "created_by")
+  @@index([customer_id], map: "customer_id")
+  @@index([invoice_date], map: "idx_invoice_date")
+  @@index([repair_job_id], map: "repair_job_id")
+  @@index([sale_id], map: "sale_id")
+}
+
+model login_attempts {
+  id                BigInt   @id @default(autoincrement())
+  username_or_email String   @db.VarChar(150)
+  successful        Boolean  @default(false)
+  attempted_at      DateTime @default(now()) @db.Timestamp(0)
+  ip_address        String?  @db.VarChar(45)
+}
+
+model part_stock {
+  id             BigInt                    @id @default(autoincrement())
+  part_id        BigInt
+  condition_type part_stock_condition_type
+  quantity       Int                       @default(0)
+  rack_number    String?                   @db.VarChar(50)
+  parts          parts                     @relation(fields: [part_id], references: [id], onUpdate: Restrict, map: "part_stock_ibfk_1")
+
+  @@unique([part_id, condition_type], map: "unique_part_condition")
+}
+
+model parts {
+  id                     BigInt                   @id @default(autoincrement())
+  part_code              String                   @unique(map: "part_code") @db.VarChar(30)
+  part_name              String                   @db.VarChar(150)
+  category               String?                  @db.VarChar(100)
+  brand                  String?                  @db.VarChar(100)
+  description            String?                  @db.Text
+  selling_price          Decimal                  @default(0.00) @db.Decimal(12, 2)
+  minimum_stock          Int                      @default(0)
+  created_at             DateTime                 @default(now()) @db.Timestamp(0)
+  updated_at             DateTime                 @default(now()) @db.Timestamp(0)
+  invoice_items          invoice_items[]
+  part_stock             part_stock[]
+  purchase_items         purchase_items[]
+  repair_job_parts       repair_job_parts[]
+  sale_items             sale_items[]
+  stock_adjustment_items stock_adjustment_items[]
+  stock_movements        stock_movements[]
+}
+
+model password_reset_tokens {
+  id         BigInt    @id @default(autoincrement())
+  user_id    BigInt
+  token_hash String    @unique(map: "token_hash") @db.VarChar(255)
+  expires_at DateTime  @db.DateTime(0)
+  used_at    DateTime? @db.DateTime(0)
+  created_at DateTime  @default(now()) @db.Timestamp(0)
+  users      users     @relation(fields: [user_id], references: [id], onUpdate: Restrict, map: "password_reset_tokens_ibfk_1")
+
+  @@index([user_id], map: "user_id")
+}
+
+model payment_allocations {
+  id               BigInt   @id @default(autoincrement())
+  payment_id       BigInt
+  invoice_id       BigInt
+  allocated_amount Decimal  @db.Decimal(12, 2)
+  created_at       DateTime @default(now()) @db.Timestamp(0)
+  payments         payments @relation(fields: [payment_id], references: [id], onUpdate: Restrict, map: "payment_allocations_ibfk_1")
+  invoices         invoices @relation(fields: [invoice_id], references: [id], onUpdate: Restrict, map: "payment_allocations_ibfk_2")
+
+  @@index([invoice_id], map: "invoice_id")
+  @@index([payment_id], map: "payment_id")
+}
+
+model payments {
+  id                  BigInt                  @id @default(autoincrement())
+  payment_code        String                  @unique(map: "payment_code") @db.VarChar(30)
+  customer_id         BigInt
+  payment_date        DateTime                @db.DateTime(0)
+  amount              Decimal                 @db.Decimal(12, 2)
+  payment_method      payments_payment_method @default(CASH)
+  reference_number    String?                 @db.VarChar(100)
+  notes               String?                 @db.Text
+  received_by         BigInt?
+  created_at          DateTime                @default(now()) @db.Timestamp(0)
+  payment_allocations payment_allocations[]
+  customers           customers               @relation(fields: [customer_id], references: [id], onUpdate: Restrict, map: "payments_ibfk_1")
+  users               users?                  @relation(fields: [received_by], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "payments_ibfk_2")
+
+  @@index([customer_id], map: "customer_id")
+  @@index([received_by], map: "received_by")
+}
+
+model purchase_items {
+  id             BigInt                        @id @default(autoincrement())
+  purchase_id    BigInt
+  part_id        BigInt
+  condition_type purchase_items_condition_type
+  quantity       Int
+  unit_cost      Decimal                       @db.Decimal(12, 2)
+  selling_price  Decimal                       @default(0.00) @db.Decimal(12, 2)
+  subtotal       Decimal                       @db.Decimal(12, 2)
+  created_at     DateTime                      @default(now()) @db.Timestamp(0)
+  purchases      purchases                     @relation(fields: [purchase_id], references: [id], onUpdate: Restrict, map: "purchase_items_ibfk_1")
+  parts          parts                         @relation(fields: [part_id], references: [id], onUpdate: Restrict, map: "purchase_items_ibfk_2")
+
+  @@index([part_id], map: "idx_purchase_item_part")
+  @@index([purchase_id], map: "purchase_id")
+}
+
+model purchase_payments {
+  id               BigInt                           @id @default(autoincrement())
+  payment_code     String                           @unique(map: "payment_code") @db.VarChar(30)
+  purchase_id      BigInt
+  amount           Decimal                          @db.Decimal(12, 2)
+  payment_method   purchase_payments_payment_method @default(CASH)
+  payment_date     DateTime                         @db.DateTime(0)
+  reference_number String?                          @db.VarChar(100)
+  notes            String?                          @db.Text
+  received_by      BigInt?
+  created_at       DateTime                         @default(now()) @db.Timestamp(0)
+  purchases        purchases                        @relation(fields: [purchase_id], references: [id], onUpdate: Restrict, map: "purchase_payments_ibfk_1")
+  users            users?                           @relation(fields: [received_by], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "purchase_payments_ibfk_2")
+
+  @@index([purchase_id], map: "purchase_id")
+  @@index([received_by], map: "received_by")
+}
+
+model purchases {
+  id                 BigInt                    @id @default(autoincrement())
+  purchase_code      String                    @unique(map: "purchase_code") @db.VarChar(30)
+  supplier_id        BigInt
+  invoice_number     String?                   @db.VarChar(100)
+  purchase_date      DateTime                  @db.Date
+  due_date           DateTime?                 @db.Date
+  subtotal           Decimal                   @default(0.00) @db.Decimal(12, 2)
+  discount           Decimal                   @default(0.00) @db.Decimal(12, 2)
+  additional_charges Decimal                   @default(0.00) @db.Decimal(12, 2)
+  total_amount       Decimal                   @default(0.00) @db.Decimal(12, 2)
+  paid_amount        Decimal                   @default(0.00) @db.Decimal(12, 2)
+  balance_amount     Decimal                   @default(0.00) @db.Decimal(12, 2)
+  payment_status     purchases_payment_status  @default(UNPAID)
+  purchase_status    purchases_purchase_status @default(RECEIVED)
+  notes              String?                   @db.Text
+  created_by         BigInt?
+  created_at         DateTime                  @default(now()) @db.Timestamp(0)
+  updated_at         DateTime                  @default(now()) @db.Timestamp(0)
+  purchase_items     purchase_items[]
+  purchase_payments  purchase_payments[]
+  suppliers          suppliers                 @relation(fields: [supplier_id], references: [id], onUpdate: Restrict, map: "purchases_ibfk_1")
+  users              users?                    @relation(fields: [created_by], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "purchases_ibfk_2")
+
+  @@index([created_by], map: "created_by")
+  @@index([purchase_date], map: "idx_purchase_date")
+  @@index([supplier_id], map: "idx_purchase_supplier")
+}
+
+model repair_job_labour {
+  id            BigInt      @id @default(autoincrement())
+  repair_job_id BigInt
+  description   String      @db.VarChar(255)
+  quantity      Decimal     @default(1.00) @db.Decimal(10, 2)
+  unit_price    Decimal     @db.Decimal(12, 2)
+  subtotal      Decimal     @db.Decimal(12, 2)
+  created_at    DateTime    @default(now()) @db.Timestamp(0)
+  repair_jobs   repair_jobs @relation(fields: [repair_job_id], references: [id], onUpdate: Restrict, map: "repair_job_labour_ibfk_1")
+
+  @@index([repair_job_id], map: "repair_job_id")
+}
+
+model repair_job_parts {
+  id             BigInt                          @id @default(autoincrement())
+  repair_job_id  BigInt
+  part_id        BigInt
+  condition_type repair_job_parts_condition_type
+  quantity       Int
+  unit_price     Decimal                         @db.Decimal(12, 2)
+  subtotal       Decimal                         @db.Decimal(12, 2)
+  stock_status   repair_job_parts_stock_status   @default(REQUESTED)
+  created_at     DateTime                        @default(now()) @db.Timestamp(0)
+  repair_jobs    repair_jobs                     @relation(fields: [repair_job_id], references: [id], onUpdate: Restrict, map: "fk_repair_job_parts_job")
+  parts          parts                           @relation(fields: [part_id], references: [id], onUpdate: Restrict, map: "fk_repair_job_parts_part")
+
+  @@index([part_id], map: "idx_part_id")
+  @@index([repair_job_id], map: "idx_repair_job_id")
+}
+
+model repair_job_status_history {
+  id            BigInt      @id @default(autoincrement())
+  repair_job_id BigInt
+  old_status    String?     @db.VarChar(50)
+  new_status    String      @db.VarChar(50)
+  notes         String?     @db.Text
+  changed_by    BigInt?
+  changed_at    DateTime    @default(now()) @db.Timestamp(0)
+  repair_jobs   repair_jobs @relation(fields: [repair_job_id], references: [id], onUpdate: Restrict, map: "repair_job_status_history_ibfk_1")
+  users         users?      @relation(fields: [changed_by], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "repair_job_status_history_ibfk_2")
+
+  @@index([changed_by], map: "changed_by")
+  @@index([repair_job_id], map: "repair_job_id")
+}
+
+model repair_jobs {
+  id                        BigInt                      @id @default(autoincrement())
+  job_code                  String                      @unique(map: "unique_job_code") @db.VarChar(30)
+  vehicle_number            String                      @db.VarChar(30)
+  job_status                String                      @default("RECEIVED") @db.VarChar(50)
+  description               String?                     @db.Text
+  created_at                DateTime                    @default(now()) @db.Timestamp(0)
+  updated_at                DateTime                    @default(now()) @db.Timestamp(0)
+  invoices                  invoices[]
+  repair_job_labour         repair_job_labour[]
+  repair_job_parts          repair_job_parts[]
+  repair_job_status_history repair_job_status_history[]
+}
+
+model roles {
+  id          BigInt       @id @default(autoincrement())
+  role_name   String       @unique(map: "role_name") @db.VarChar(50)
+  description String?      @db.VarChar(255)
+  created_at  DateTime     @default(now()) @db.Timestamp(0)
+  user_roles  user_roles[]
+}
+
+model sale_items {
+  id             BigInt                    @id @default(autoincrement())
+  sale_id        BigInt
+  part_id        BigInt
+  condition_type sale_items_condition_type
+  quantity       Int
+  unit_price     Decimal                   @db.Decimal(12, 2)
+  subtotal       Decimal                   @db.Decimal(12, 2)
+  sales          sales                     @relation(fields: [sale_id], references: [id], onUpdate: Restrict, map: "sale_items_ibfk_1")
+  parts          parts                     @relation(fields: [part_id], references: [id], onUpdate: Restrict, map: "sale_items_ibfk_2")
+
+  @@index([part_id], map: "part_id")
+  @@index([sale_id], map: "sale_id")
+}
+
+model sales {
+  id             BigInt            @id @default(autoincrement())
+  sale_code      String            @unique(map: "sale_code") @db.VarChar(30)
+  customer_id    BigInt?
+  sale_date      DateTime          @db.DateTime(0)
+  subtotal       Decimal           @default(0.00) @db.Decimal(12, 2)
+  discount       Decimal           @default(0.00) @db.Decimal(12, 2)
+  total_amount   Decimal           @default(0.00) @db.Decimal(12, 2)
+  paid_amount    Decimal           @default(0.00) @db.Decimal(12, 2)
+  balance_amount Decimal           @default(0.00) @db.Decimal(12, 2)
+  sale_status    sales_sale_status @default(COMPLETED)
+  notes          String?           @db.Text
+  created_by     BigInt?
+  created_at     DateTime          @default(now()) @db.Timestamp(0)
+  invoices       invoices[]
+  sale_items     sale_items[]
+  customers      customers?        @relation(fields: [customer_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "sales_ibfk_1")
+  users          users?            @relation(fields: [created_by], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "sales_ibfk_2")
+
+  @@index([created_by], map: "created_by")
+  @@index([customer_id], map: "customer_id")
+}
+
+model sessions {
+  id                 BigInt   @id @default(autoincrement())
+  user_id            BigInt
+  session_token_hash String   @unique(map: "session_token_hash") @db.VarChar(255)
+  expires_at         DateTime @db.DateTime(0)
+  created_at         DateTime @default(now()) @db.Timestamp(0)
+  users              users    @relation(fields: [user_id], references: [id], onUpdate: Restrict, map: "sessions_ibfk_1")
+
+  @@index([user_id], map: "user_id")
+}
+
+model stock_adjustment_items {
+  id                  BigInt                                 @id @default(autoincrement())
+  adjustment_id       BigInt
+  part_id             BigInt
+  condition_type      stock_adjustment_items_condition_type
+  previous_quantity   Int
+  adjustment_type     stock_adjustment_items_adjustment_type
+  adjustment_quantity Int
+  new_quantity        Int
+  stock_adjustments   stock_adjustments                      @relation(fields: [adjustment_id], references: [id], onUpdate: Restrict, map: "stock_adjustment_items_ibfk_1")
+  parts               parts                                  @relation(fields: [part_id], references: [id], onUpdate: Restrict, map: "stock_adjustment_items_ibfk_2")
+
+  @@index([adjustment_id], map: "adjustment_id")
+  @@index([part_id], map: "part_id")
+}
+
+model stock_adjustments {
+  id                     BigInt                   @id @default(autoincrement())
+  adjustment_code        String                   @unique(map: "adjustment_code") @db.VarChar(30)
+  adjustment_date        DateTime                 @db.DateTime(0)
+  reason                 String                   @db.VarChar(255)
+  notes                  String?                  @db.Text
+  created_by             BigInt?
+  created_at             DateTime                 @default(now()) @db.Timestamp(0)
+  stock_adjustment_items stock_adjustment_items[]
+  users                  users?                   @relation(fields: [created_by], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "stock_adjustments_ibfk_1")
+
+  @@index([created_by], map: "created_by")
+}
+
+model stock_movements {
+  id                BigInt                         @id @default(autoincrement())
+  movement_code     String                         @unique(map: "movement_code") @db.VarChar(30)
+  part_id           BigInt
+  condition_type    stock_movements_condition_type
+  movement_type     stock_movements_movement_type
+  quantity_change   Int
+  previous_quantity Int
+  new_quantity      Int
+  reference_type    String?                        @db.VarChar(50)
+  reference_id      BigInt?
+  reason            String?                        @db.Text
+  created_by        BigInt?
+  created_at        DateTime                       @default(now()) @db.Timestamp(0)
+  parts             parts                          @relation(fields: [part_id], references: [id], onUpdate: Restrict, map: "stock_movements_ibfk_1")
+  users             users?                         @relation(fields: [created_by], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "stock_movements_ibfk_2")
+
+  @@index([created_by], map: "created_by")
+  @@index([part_id, condition_type], map: "idx_stock_part_condition")
+  @@index([reference_type, reference_id], map: "idx_stock_reference")
+}
+
+model suppliers {
+  id              BigInt      @id @default(autoincrement())
+  supplier_code   String      @unique(map: "supplier_code") @db.VarChar(30)
+  supplier_name   String      @db.VarChar(150)
+  contact_person  String?     @db.VarChar(150)
+  phone           String?     @db.VarChar(30)
+  email           String?     @db.VarChar(150)
+  address         String?     @db.Text
+  tax_number      String?     @db.VarChar(80)
+  opening_balance Decimal     @default(0.00) @db.Decimal(12, 2)
+  notes           String?     @db.Text
+  is_active       Boolean     @default(true)
+  created_at      DateTime    @default(now()) @db.Timestamp(0)
+  updated_at      DateTime    @default(now()) @db.Timestamp(0)
+  purchases       purchases[]
+}
+
+model user_roles {
+  user_id BigInt
+  role_id BigInt
+  users   users  @relation(fields: [user_id], references: [id], onUpdate: Restrict, map: "user_roles_ibfk_1")
+  roles   roles  @relation(fields: [role_id], references: [id], onUpdate: Restrict, map: "user_roles_ibfk_2")
+
+  @@id([user_id, role_id])
+  @@index([role_id], map: "role_id")
+}
+
+model users {
+  id                        BigInt                      @id @default(autoincrement())
+  user_code                 String                      @unique(map: "user_code") @db.VarChar(30)
+  username                  String                      @unique(map: "username") @db.VarChar(100)
+  email                     String?                     @unique(map: "email") @db.VarChar(150)
+  password_hash             String                      @db.VarChar(255)
+  full_name                 String                      @db.VarChar(150)
+  phone                     String?                     @db.VarChar(30)
+  is_active                 Boolean                     @default(true)
+  last_login_at             DateTime?                   @db.DateTime(0)
+  created_at                DateTime                    @default(now()) @db.Timestamp(0)
+  updated_at                DateTime                    @default(now()) @db.Timestamp(0)
+  audit_logs                audit_logs[]
+  expenses                  expenses[]
+  invoices                  invoices[]
+  password_reset_tokens     password_reset_tokens[]
+  payments                  payments[]
+  purchase_payments         purchase_payments[]
+  purchases                 purchases[]
+  repair_job_status_history repair_job_status_history[]
+  sales                     sales[]
+  sessions                  sessions[]
+  stock_adjustments         stock_adjustments[]
+  stock_movements           stock_movements[]
+  user_roles                user_roles[]
+}
+
+model vehicle_types {
+  id        BigInt     @id @default(autoincrement())
+  type_name String     @unique(map: "type_name") @db.VarChar(80)
+  vehicles  vehicles[]
+}
+
+model vehicles {
+  id                  BigInt        @id @default(autoincrement())
+  vehicle_code        String        @unique(map: "vehicle_code") @db.VarChar(30)
+  customer_id         BigInt
+  vehicle_type_id     BigInt
+  registration_number String        @unique(map: "registration_number") @db.VarChar(30)
+  make                String?       @db.VarChar(100)
+  model               String?       @db.VarChar(100)
+  year                Int?
+  colour              String?       @db.VarChar(50)
+  chassis_number      String?       @db.VarChar(100)
+  engine_number       String?       @db.VarChar(100)
+  notes               String?       @db.Text
+  created_at          DateTime      @default(now()) @db.Timestamp(0)
+  updated_at          DateTime      @default(now()) @db.Timestamp(0)
+  customers           customers     @relation(fields: [customer_id], references: [id], onUpdate: Restrict, map: "vehicles_ibfk_1")
+  vehicle_types       vehicle_types @relation(fields: [vehicle_type_id], references: [id], onUpdate: Restrict, map: "vehicles_ibfk_2")
+
+  @@index([customer_id], map: "idx_vehicle_customer")
+  @@index([vehicle_type_id], map: "vehicle_type_id")
+}
+
+enum part_stock_condition_type {
+  BRAND_NEW
+  RECONDITIONED
+}
+
+enum purchase_items_condition_type {
+  BRAND_NEW
+  RECONDITIONED
+}
+
+enum repair_job_parts_condition_type {
+  BRAND_NEW
+  RECONDITIONED
+}
+
+enum sale_items_condition_type {
+  BRAND_NEW
+  RECONDITIONED
+}
+
+enum stock_adjustment_items_condition_type {
+  BRAND_NEW
+  RECONDITIONED
+}
+
+enum stock_movements_condition_type {
+  BRAND_NEW
+  RECONDITIONED
+}
+
+enum invoice_items_item_type {
+  PART
+  LABOUR
+  SERVICE
+  OTHER
+}
+
+enum purchase_payments_payment_method {
+  CASH
+  CARD
+  BANK_TRANSFER
+  CHEQUE
+  OTHER
+}
+
+enum stock_movements_movement_type {
+  PURCHASE
+  SALE
+  REPAIR_ISSUE
+  REPAIR_RETURN
+  ADJUSTMENT_IN
+  ADJUSTMENT_OUT
+  PURCHASE_RETURN
+  SALE_RETURN
+}
+
+enum payments_payment_method {
+  CASH
+  CARD
+  BANK_TRANSFER
+  CHEQUE
+  OTHER
+}
+
+enum stock_adjustment_items_adjustment_type {
+  INCREASE
+  DECREASE
+}
+
+enum expenses_payment_method {
+  CASH
+  CARD
+  BANK_TRANSFER
+  CHEQUE
+  OTHER
+}
+
+enum repair_job_parts_stock_status {
+  REQUESTED
+  ISSUED
+  RETURNED
+}
+
+enum sales_sale_status {
+  COMPLETED
+  CANCELLED
+}
+
+enum purchases_payment_status {
+  UNPAID
+  PARTIAL
+  PAID
+}
+
+enum invoices_invoice_status {
+  UNPAID
+  PARTIAL
+  PAID
+  CANCELLED
+}
+
+enum purchases_purchase_status {
+  DRAFT
+  RECEIVED
+  CANCELLED
+}
