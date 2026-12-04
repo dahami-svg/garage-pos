@@ -29,7 +29,7 @@ import {
 } from "lucide-react";
 import { hydrateStock, setStockBalance } from "./stockStore";
 import { db, nextId, type Customer, type Supplier } from "./db";
-import SearchableSelect from "./SearchableSelect";
+import { SearchableSelect } from "./SearchableSelect";
 
 type Condition = "New" | "Reconditioned";
 type InventoryPart = {
@@ -378,7 +378,10 @@ export default function Inventory({ notify }: { notify: (message: string) => voi
   const [stockAmount, setStockAmount] = useState(1);
   const [adjustmentDirection, setAdjustmentDirection] = useState<"Add" | "Remove">("Add");
   const [transactionType, setTransactionType] = useState("Purchase");
-  const [reference, setReference] = useState("");
+  const [adjustmentId, setAdjustmentId] = useState(() => nextId("stockAdjustments", "ADJ"));
+  const [adjustmentReason, setAdjustmentReason] = useState("Physical count correction");
+  const [adjustmentNotes, setAdjustmentNotes] = useState("");
+  const [adjustmentEmployee, setAdjustmentEmployee] = useState("Chamal Perera");
   const [partRankNo, setPartRankNo] = useState("");
   const [purchasePrice, setPurchasePrice] = useState(10500);
   const [sellingPrice, setSellingPrice] = useState(13500);
@@ -462,23 +465,31 @@ export default function Inventory({ notify }: { notify: (message: string) => voi
     setActionCode(null);
     setStockCondition(part.newQty === 0 && part.reconQty > 0 ? "Reconditioned" : "New");
     setStockAmount(1);
-    setReference(type === "purchase" ? "PO-0542" : type === "adjustment" ? "ADJ-0095" : "");
-    setTransactionType(type === "purchase" ? "Purchase" : "Adjustment");
+    setAdjustmentDirection("Add");
+    if (type === "adjustment") {
+      setAdjustmentId(nextId("stockAdjustments", "ADJ"));
+    }
   };
 
   const submitStock = (event: FormEvent) => {
     event.preventDefault();
-    const part = parts.find((item) => item.code === selectedCode)!;
-    const current = stockCondition === "New" ? part.newQty : part.reconQty;
-    const removing = dialog === "adjustment" && adjustmentDirection === "Remove";
-    if (removing && stockAmount > current) {
-      notify(
-        `Cannot remove ${stockAmount} units. Only ${current} ${stockCondition.toLowerCase()} units are available.`,
-      );
+    const part = parts.find((item) => item.code === selectedCode);
+    if (!part) {
+      notify("Please select a valid inventory part");
       return;
     }
-    const delta = removing ? -stockAmount : stockAmount;
+    if (stockAmount <= 0) {
+      notify("Adjustment quantity must be greater than zero");
+      return;
+    }
+    const current = stockCondition === "New" ? part.newQty : part.reconQty;
+    const isRemove = dialog === "adjustment" && adjustmentDirection === "Stock Decrease";
+    const delta = isRemove ? -stockAmount : stockAmount;
     const updatedBalance = current + delta;
+    if (updatedBalance < 0) {
+      notify(`Cannot reduce stock below 0. Only ${current} ${stockCondition.toLowerCase()} units available.`);
+      return;
+    }
     setStockBalance(
       selectedCode,
       stockCondition,
@@ -497,21 +508,27 @@ export default function Inventory({ notify }: { notify: (message: string) => voi
       ),
     );
     const entry: HistoryItem = {
-      date: "24 May 2026, 3:42 PM",
-      type: dialog === "purchase" ? "Purchase" : transactionType,
-      reference: reference || "ADJ-0095",
+      date: new Date().toLocaleString("en-LK", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      }),
+      type: dialog === "adjustment" ? "Adjustment" : "Purchase",
+      reference: dialog === "adjustment" ? adjustmentId : "PO-0542",
       condition: stockCondition,
       added: delta > 0 ? stockAmount : 0,
       removed: delta < 0 ? stockAmount : 0,
       balance: updatedBalance,
-      by: "Dinuka W.",
+      by: adjustmentEmployee,
     };
     setHistories((items) => ({
       ...items,
       [selectedCode]: [entry, ...(items[selectedCode] ?? [])],
     }));
     setDialog(null);
-    notify(`${stockCondition} stock updated successfully`);
+    notify(`Stock adjustment ${dialog === "adjustment" ? adjustmentId : ""} completed successfully`);
   };
 
   const markInactive = () => {
@@ -1080,6 +1097,29 @@ export default function Inventory({ notify }: { notify: (message: string) => voi
                 {selected.name} · {selected.code}
               </p>
               <div className="stock-modal-grid">
+                {dialog === "adjustment" && (
+                  <Field label="Adjustment ID (Automatic)">
+                    <input disabled value={adjustmentId} />
+                  </Field>
+                )}
+                <Field label="Select Part" required wide>
+                  <SearchableSelect
+                    value={selectedCode}
+                    onChange={(val) => setSelectedCode(val)}
+                    options={parts.map((p) => ({
+                      label: p.name,
+                      value: p.code,
+                      detail: `Rack: ${p.rackNo} | New: ${p.newQty}, Recon: ${p.reconQty}`,
+                    }))}
+                    placeholder="Search part by name or code..."
+                  />
+                </Field>
+                <Field label="Part Code">
+                  <input disabled value={selected.code} />
+                </Field>
+                <Field label="Part Name">
+                  <input disabled value={selected.name} />
+                </Field>
                 <Field label="Condition" required>
                   <Select
                     value={stockCondition}
@@ -1090,57 +1130,55 @@ export default function Inventory({ notify }: { notify: (message: string) => voi
                   </Select>
                 </Field>
                 {dialog === "adjustment" && (
-                  <Field label="Direction" required>
+                  <Field label="Adjustment Type" required>
                     <Select
                       value={adjustmentDirection}
-                      onChange={(e) => setAdjustmentDirection(e.target.value as "Add" | "Remove")}
+                      onChange={(e) => setAdjustmentDirection(e.target.value as any)}
                     >
-                      <option>Add</option>
-                      <option>Remove</option>
+                      <option>Stock Increase</option>
+                      <option>Stock Decrease</option>
                     </Select>
                   </Field>
                 )}
-                <Field label="Quantity" required>
+                <Field label="Adjustment Quantity" required>
                   <input
                     type="number"
                     min="1"
                     value={stockAmount}
                     onChange={(e) => setStockAmount(Math.max(1, Number(e.target.value)))}
+                    required
                   />
                 </Field>
                 {dialog === "adjustment" && (
-                  <Field label="Transaction Type" required>
-                    <Select
-                      value={transactionType}
-                      onChange={(e) => setTransactionType(e.target.value)}
-                    >
-                      <option>Adjustment</option>
-                      <option>Repair Usage</option>
-                      <option>Direct Sale</option>
-                      <option>Customer Return</option>
-                      <option>Supplier Return</option>
-                    </Select>
+                  <Field label="Reason for Adjustment" required wide>
+                    <input
+                      required
+                      value={adjustmentReason}
+                      onChange={(e) => setAdjustmentReason(e.target.value)}
+                      placeholder="e.g. Physical count discrepancy, damaged item"
+                    />
                   </Field>
                 )}
-                <Field label="Reference" required>
-                  <input
-                    required
-                    value={reference}
-                    onChange={(e) => setReference(e.target.value)}
-                    placeholder="PO, job or invoice number"
-                  />
-                </Field>
+                {dialog === "adjustment" && (
+                  <Field label="Notes" wide>
+                    <textarea
+                      value={adjustmentNotes}
+                      onChange={(e) => setAdjustmentNotes(e.target.value)}
+                      placeholder="Additional remarks or employee notes..."
+                    />
+                  </Field>
+                )}
               </div>
               <div className="stock-preview">
                 <span>Current {stockCondition.toLowerCase()} stock</span>
                 <b>{stockCondition === "New" ? selected.newQty : selected.reconQty} units</b>
                 <ArrowUp size={15} />
-                <span>New balance</span>
+                <span>New Stock Quantity</span>
                 <strong>
                   {Math.max(
                     0,
                     (stockCondition === "New" ? selected.newQty : selected.reconQty) +
-                    (dialog === "adjustment" && adjustmentDirection === "Remove"
+                    (dialog === "adjustment" && adjustmentDirection === "Stock Decrease"
                       ? -stockAmount
                       : stockAmount),
                   )}{" "}
@@ -1151,7 +1189,7 @@ export default function Inventory({ notify }: { notify: (message: string) => voi
                 <button type="button" onClick={() => setDialog(null)}>
                   Cancel
                 </button>
-                <button type="submit">Confirm Update</button>
+                <button type="submit">Confirm Adjustment</button>
               </div>
             </form>
           )}
