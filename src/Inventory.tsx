@@ -50,6 +50,7 @@ type InventoryPart = {
   active: boolean;
   color: string;
   rackNo: string;
+  rankNo?: string;
 };
 
 type HistoryItem = {
@@ -378,20 +379,39 @@ export default function Inventory({ notify }: { notify: (message: string) => voi
   const [adjustmentDirection, setAdjustmentDirection] = useState<"Add" | "Remove">("Add");
   const [transactionType, setTransactionType] = useState("Purchase");
   const [reference, setReference] = useState("");
+  const [partRankNo, setPartRankNo] = useState("");
   const [purchasePrice, setPurchasePrice] = useState(10500);
   const [sellingPrice, setSellingPrice] = useState(13500);
   const [imageName, setImageName] = useState("");
-  const [partCode, setPartCode] = useState("");
+  const [partCode, setPartCode] = useState(() => nextId("parts", "PRT"));
   const [partName, setPartName] = useState("");
-  const [partCategory, setPartCategory] = useState("");
+  const [partCategory, setPartCategory] = useState("Engine Parts");
   const [partBrand, setPartBrand] = useState("");
   const [partDescription, setPartDescription] = useState("");
   const [partCondition, setPartCondition] = useState("New");
-  const [partOpeningQty, setPartOpeningQty] = useState(0);
-  const [partMinimum, setPartMinimum] = useState(3);
-  const [partSupplier, setPartSupplier] = useState("");
-  const [partRackNo, setPartRackNo] = useState("");
-  const [partColor, setPartColor] = useState("#64748b");
+  const [partOpeningQty, setPartOpeningQty] = useState(10);
+  const [partMinimum, setPartMinimum] = useState(5);
+  const [partSupplier, setPartSupplier] = useState("Japan Auto Traders");
+  const [partRackNo, setPartRackNo] = useState("A-01");
+  const [partColor, setPartColor] = useState("#2563eb");
+
+  const openCreate = () => {
+    setPartCode(nextId("parts", "PRT"));
+    setPartName("");
+    setPartCategory("Engine Parts");
+    setPartBrand("");
+    setPartDescription("");
+    setPartCondition("New");
+    setPartOpeningQty(10);
+    setPartMinimum(5);
+    setPurchasePrice(5000);
+    setSellingPrice(7500);
+    setPartRackNo("A-01");
+    setPartRankNo("01");
+    setPartSupplier("Japan Auto Traders");
+    setMode("create");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
 
   const selected = parts.find((part) => part.code === selectedCode) ?? parts[0];
   const totalStock = parts.reduce((sum, part) => sum + part.newQty + part.reconQty, 0);
@@ -532,6 +552,14 @@ export default function Inventory({ notify }: { notify: (message: string) => voi
           className="job-form"
           onSubmit={(event) => {
             event.preventDefault();
+            if (!partName.trim()) {
+              notify("Part name is required");
+              return;
+            }
+            if (parts.some((p) => p.code === partCode)) {
+              notify(`Part code ${partCode} already exists. Please use a unique code.`);
+              return;
+            }
             const newPart: InventoryPart = {
               code: partCode,
               name: partName,
@@ -539,20 +567,27 @@ export default function Inventory({ notify }: { notify: (message: string) => voi
               brand: partBrand,
               vehicle: "All Vehicles",
               model: "",
-              newQty: partOpeningQty,
-              reconQty: 0,
+              newQty: partCondition === "New" ? partOpeningQty : 0,
+              reconQty: partCondition === "Reconditioned" ? partOpeningQty : 0,
               purchase: purchasePrice,
               selling: sellingPrice,
               minimum: partMinimum,
               supplier: partSupplier,
-              supplierPhone: "",
+              supplierPhone: "011 200 4000",
               description: partDescription,
               active: true,
-              color: partColor,
+              color: "#2563eb",
               rackNo: partRackNo,
+              rankNo: partRankNo,
             };
+            setStockBalance(
+              partCode,
+              partCondition === "Reconditioned" ? "Reconditioned" : "New",
+              partOpeningQty,
+              0,
+            );
             setParts((items) => [...items, newPart]);
-            notify("New spare part added successfully");
+            notify(`New spare part ${partCode} added successfully`);
             setMode("list");
           }}
         >
@@ -567,12 +602,11 @@ export default function Inventory({ notify }: { notify: (message: string) => voi
               </div>
             </div>
             <div className="form-grid form-grid-3">
-              <Field label="Part Code" required>
+              <Field label="Part Code (Automatic)">
                 <input
-                  required
+                  disabled
                   value={partCode}
-                  onChange={(e) => setPartCode(e.target.value)}
-                  placeholder="e.g. TOF-042"
+                  placeholder="e.g. PRT-0001"
                 />
               </Field>
               <Field label="Part Name" required>
@@ -691,6 +725,13 @@ export default function Inventory({ notify }: { notify: (message: string) => voi
                   value={partRackNo}
                   onChange={(e) => setPartRackNo(e.target.value)}
                   placeholder="Enter Rack No"
+                />
+              </Field>
+              <Field label="Rank No">
+                <input
+                  value={partRankNo}
+                  onChange={(e) => setPartRankNo(e.target.value)}
+                  placeholder="Enter Rank No (optional)"
                 />
               </Field>
               <Field label="Supplier" required wide>
@@ -1133,7 +1174,7 @@ export default function Inventory({ notify }: { notify: (message: string) => voi
           {/*<button onClick={() => openStockDialog("purchase")}>
             <ShoppingCart size={15} /> Record Purchase
           </button>*/}
-          <button className="new-job-button" onClick={() => setMode("create")}>
+          <button className="new-job-button" onClick={openCreate}>
             <Plus size={16} /> Add New Part
           </button>
         </div>
