@@ -433,12 +433,12 @@ export default function RepairJobs({ notify }: RepairJobsProps) {
                   placeholder="e.g. Prius"
                 />
               </Field>
-              <Field label="Current Mileage">
+              {/*<Field label="Current Mileage">
                 <div className="input-suffix">
                   <input type="number" defaultValue="128450" />
                   <span>km</span>
                 </div>
-              </Field>
+              </Field>*/}
             </div>
           </section>
 

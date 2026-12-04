@@ -438,8 +438,7 @@ export default function Vehicles({ notify }: { notify: (message: string) => void
                       value={String(selected.year)}
                     />
                     <Spec icon={Palette} label="Colour" value={selected.colour} />
-                    <Spec icon={Fuel} label="Fuel Type" value={selected.fuel} />
-                    <Spec icon={Gauge} label="Current Mileage" value="128,450 km" />
+                    <Spec icon={Fuel} label="Fuel Type" value={selected.fuel} />                    
                     <Spec icon={FileText} label="Chassis Number" value={selected.chassis} />
                     <Spec icon={Settings2} label="Engine Number" value={selected.engine} />
                   </dl>
