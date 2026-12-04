@@ -502,7 +502,7 @@ export default function RepairJobs({ notify }: RepairJobsProps) {
             </div>
           </section>
 
-          <section className="form-card">
+          {/*<section className="form-card">
             <div className="form-card-title">
               <span>
                 <ImagePlus size={19} />
@@ -545,7 +545,7 @@ export default function RepairJobs({ notify }: RepairJobsProps) {
                 ))}
               </div>
             )}
-          </section>
+          </section>*/}
 
           <div className="form-actions">
             <button type="button" onClick={() => setMode("list")}>
