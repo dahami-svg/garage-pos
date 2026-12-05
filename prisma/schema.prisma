@@ -22,6 +22,25 @@ model audit_logs {
   @@index([user_id], map: "user_id")
 }
 
+model attendances {
+  id             BigInt      @id @default(autoincrement())
+  attendance_code String     @unique(map: "attendance_code") @db.VarChar(30)
+  employee_id    String      @db.VarChar(30)
+  employee_name  String      @db.VarChar(150)
+  attendance_date DateTime   @db.DateTime(0)
+  time_in        DateTime?   @db.DateTime(0)
+  time_out       DateTime?   @db.DateTime(0)
+  remarks        String?     @db.Text
+  created_by     BigInt?     
+  created_at     DateTime    @default(now()) @db.Timestamp(0)
+  updated_at     DateTime    @default(now()) @db.Timestamp(0)
+  users          users?      @relation(fields: [created_by], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "attendances_ibfk_1")
+
+  @@unique([employee_id, attendance_date], map: "unique_employee_attendance_date")
+  @@index([employee_id], map: "idx_attendance_employee")
+  @@index([attendance_date], map: "idx_attendance_date")
+}
+
 model customers {
   id            BigInt     @id @default(autoincrement())
   customer_code String     @unique(map: "customer_code") @db.VarChar(30)
@@ -480,6 +499,7 @@ model users {
   sessions                  sessions[]
   stock_adjustments         stock_adjustments[]
   stock_movements           stock_movements[]
+  attendances               attendances[]
   user_roles                user_roles[]
 }
 

@@ -1,5 +1,7 @@
 import cookieParser from "cookie-parser";
 import authRoutes from "./routes/auth.routes";
+import attendanceRoutes from "./routes/attendance.routes";
+import { requireAuth } from "./middleware/auth.middleware";
 import "dotenv/config";
 import express from "express";
 import cors from "cors";
@@ -34,6 +36,7 @@ app.use(express.json());
 app.use(cookieParser());
 
 app.use("/api/auth", authRoutes);
+app.use("/api/attendances", requireAuth, attendanceRoutes);
 
 // Basic API route
 app.get("/", (_req, res) => {

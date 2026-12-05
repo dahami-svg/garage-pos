@@ -71,7 +71,7 @@ const navItems: { label: string; icon: Icon }[] = [
   { label: "Reports", icon: FileChartColumn },
   { label: "Users", icon: User },
   { label: "Employee Management", icon: UserCircle },
-  { label: "Attendance", icon: Clock3 },
+  { label: "Employee Attendance", icon: Clock3 },
   { label: "Settings", icon: Settings },
 ];
 
@@ -891,6 +891,8 @@ const primaryRole = user.roles?.[0] || "User";
           <UserManagement notify={notify} />
         ) : activePage === "Employee Management" ? (
           <EmployeeManagement notify={notify} />
+        ) : activePage === "Employee Attendance" ? (
+          <EmployeeAttendance />
         ) : activePage === "Settings" ? (
           <SettingsPage notify={notify} />
         ) : (
