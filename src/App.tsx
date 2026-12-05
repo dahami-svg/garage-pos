@@ -49,6 +49,7 @@ import Payments from "./Payments";
 import Expenses from "./Expenses";
 import Reports from "./Reports";
 import UserManagement from "./UserManagement";
+import EmployeeAttendance from "./EmployeeAttendance";
 import SettingsPage from "./SettingsPage";
 
 type Icon = typeof LayoutDashboard;
@@ -66,6 +67,7 @@ const navItems: { label: string; icon: Icon }[] = [
   { label: "Expenses", icon: WalletCards },
   { label: "Reports", icon: FileChartColumn },
   { label: "Users", icon: User },
+  { label: "Attendance", icon: Clock3 },
   { label: "Settings", icon: Settings },
 ];
 
