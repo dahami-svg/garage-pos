@@ -215,7 +215,7 @@ export async function createAttendance(input: CreateAttendanceInput): Promise<At
 
 export async function updateAttendance(
   id: bigint,
-  input: { timeOut?: string | null; remarks?: string | null },
+  input: { timeIn?: string | null; timeOut?: string | null; remarks?: string | null },
 ): Promise<AttendanceRecord> {
   const existing = await prisma.attendances.findUnique({ where: { id } });
   if (!existing) {
@@ -229,10 +229,18 @@ export async function updateAttendance(
     throw new Error("Unable to read existing Time In.");
   }
 
+  const dateStr = existingTimeIn.date;
+  let timeInDateTime = existing.time_in ? new Date(existing.time_in) : null;
+  if (input.timeIn !== undefined && input.timeIn !== null && input.timeIn !== "") {
+    const tiStr = toColomboDateTime(dateStr, input.timeIn);
+    timeInDateTime = new Date(tiStr);
+  }
+
   let timeOutDateTime: string | null = null;
   if (input.timeOut !== undefined && input.timeOut !== null && input.timeOut !== "") {
-    timeOutDateTime = toColomboDateTime(existingTimeIn.date, input.timeOut);
-    const inMs = new Date(toColomboDateTime(existingTimeIn.date, existingTimeIn.time)).getTime();
+    timeOutDateTime = toColomboDateTime(dateStr, input.timeOut);
+    const activeTimeInStr = input.timeIn ? toColomboDateTime(dateStr, input.timeIn) : (existing.time_in ? existing.time_in.toISOString() : "");
+    const inMs = new Date(activeTimeInStr).getTime();
     const outMs = new Date(timeOutDateTime).getTime();
     if (outMs < inMs) {
       throw new Error("Time Out cannot be earlier than Time In.");
@@ -240,6 +248,9 @@ export async function updateAttendance(
   }
 
   const updateData: any = {};
+  if (input.timeIn !== undefined && input.timeIn !== null && input.timeIn !== "") {
+    updateData.time_in = timeInDateTime;
+  }
   if (input.timeOut !== undefined) {
     updateData.time_out = timeOutDateTime ? new Date(timeOutDateTime) : null;
   }

@@ -8,10 +8,7 @@ import {
   getAttendanceById,
   getAttendanceByEmployeeAndDate,
 } from "../services/attendance.service";
-
-function bigintToId(value: bigint | number): string {
-  return String(value);
-}
+import { prisma } from "../config/prisma";
 
 export const listAttendancesHandler: RequestHandler = async (req, res) => {
   try {
@@ -55,6 +52,7 @@ export const getAttendanceHandler: RequestHandler = async (req, res) => {
   }
 };
 
+
 export const createAttendanceHandler: RequestHandler = async (req, res) => {
   try {
     const body = req.body as any;
@@ -64,6 +62,8 @@ export const createAttendanceHandler: RequestHandler = async (req, res) => {
     const timeIn = typeof body.time_in === "string" ? body.time_in : "";
     const timeOut = typeof body.time_out === "string" && body.time_out !== "" ? body.time_out : undefined;
     const remarks = typeof body.remarks === "string" && body.remarks !== "" ? body.remarks : undefined;
+    const authUser = res.locals.authUser;
+    const userId = authUser ? BigInt(authUser.id) : undefined;
 
     const record = await createAttendance({
       employeeId,
@@ -72,7 +72,26 @@ export const createAttendanceHandler: RequestHandler = async (req, res) => {
       timeIn,
       timeOut,
       remarks,
+      createdBy: userId,
     });
+
+    if (userId) {
+      try {
+        const ip = req.ip || req.socket.remoteAddress || null;
+        await prisma.audit_logs.create({
+          data: {
+            user_id: userId,
+            action: "CREATE_ATTENDANCE",
+            table_name: "attendances",
+            record_id: BigInt(record.id),
+            description: `Created attendance record ${record.attendanceCode} for employee ${employeeId} (${employeeName})`,
+            ip_address: ip ? String(ip) : null,
+          },
+        });
+      } catch (auditErr) {
+        console.error("Failed to write audit log for attendance creation:", auditErr);
+      }
+    }
 
     res.status(201).json({
       success: true,
@@ -90,12 +109,34 @@ export const updateAttendanceHandler: RequestHandler = async (req, res) => {
   try {
     const id = BigInt(String(req.params.id));
     const body = req.body as any;
+    const timeIn =
+      typeof body.time_in === "string" && body.time_in !== "" ? body.time_in : undefined;
     const timeOut =
       typeof body.time_out === "string" && body.time_out !== "" ? body.time_out : null;
     const remarks =
       typeof body.remarks === "string" && body.remarks !== "" ? body.remarks : null;
 
-    const record = await updateAttendance(id, { timeOut, remarks });
+    const record = await updateAttendance(id, { timeIn, timeOut, remarks });
+    const authUser = res.locals.authUser;
+    const userId = authUser ? BigInt(authUser.id) : undefined;
+
+    if (userId) {
+      try {
+        const ip = req.ip || req.socket.remoteAddress || null;
+        await prisma.audit_logs.create({
+          data: {
+            user_id: userId,
+            action: "UPDATE_ATTENDANCE",
+            table_name: "attendances",
+            record_id: id,
+            description: `Corrected attendance record ${record.attendanceCode} (Time In: ${record.timeIn}, Time Out: ${record.timeOut}, Remarks: ${record.remarks})`,
+            ip_address: ip ? String(ip) : null,
+          },
+        });
+      } catch (auditErr) {
+        console.error("Failed to write audit log for attendance update:", auditErr);
+      }
+    }
 
     res.status(200).json({
       success: true,
@@ -114,7 +155,29 @@ export const updateAttendanceHandler: RequestHandler = async (req, res) => {
 export const deleteAttendanceHandler: RequestHandler = async (req, res) => {
   try {
     const id = BigInt(String(req.params.id));
+    const existing = await getAttendanceById(id);
     await deleteAttendance(id);
+    const authUser = res.locals.authUser;
+    const userId = authUser ? BigInt(authUser.id) : undefined;
+
+    if (userId) {
+      try {
+        const ip = req.ip || req.socket.remoteAddress || null;
+        await prisma.audit_logs.create({
+          data: {
+            user_id: userId,
+            action: "DELETE_ATTENDANCE",
+            table_name: "attendances",
+            record_id: id,
+            description: `Deleted attendance record ${existing ? existing.attendanceCode : id}`,
+            ip_address: ip ? String(ip) : null,
+          },
+        });
+      } catch (auditErr) {
+        console.error("Failed to write audit log for attendance deletion:", auditErr);
+      }
+    }
+
     res.status(200).json({ success: true, message: "Attendance record deleted." });
   } catch (error) {
     res.status(500).json({

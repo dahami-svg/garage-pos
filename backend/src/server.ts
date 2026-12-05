@@ -36,7 +36,8 @@ app.use(express.json());
 app.use(cookieParser());
 
 app.use("/api/auth", authRoutes);
-app.use("/api/attendances", requireAuth, attendanceRoutes);
+app.use("/api/attendances", attendanceRoutes);
+
 
 // Basic API route
 app.get("/", (_req, res) => {
