@@ -149,6 +149,194 @@ export type AppUser = {
   joined: string;
   color: string;
 };
+export type EmployeeDesignation =
+  | "Administrator"
+  | "Manager"
+  | "Cashier"
+  | "Mechanic"
+  | "Storekeeper"
+  | "Other";
+export type EmployeeStatus = "Active" | "Inactive";
+export type Employee = {
+  id: string;
+  fullName: string;
+  phone: string;
+  designation: EmployeeDesignation;
+  status: EmployeeStatus;
+  /** Optional link to a system user account. Employees do not require one. */
+  userId: string | null;
+  createdDate: string;
+};
+export const appUsers: AppUser[] = [
+  {
+    id: "USR-001",
+    name: "Dinuka Wijeratne",
+    initials: "DW",
+    email: "dinuka@autocare.lk",
+    phone: "077 700 4501",
+    username: "dinuka.admin",
+    role: "Administrator",
+    status: "Active",
+    lastLogin: "Today, 8:12 AM",
+    joined: "10 Jan 2020",
+    color: "#2563eb",
+  },
+  {
+    id: "USR-002",
+    name: "Shalini Perera",
+    initials: "SP",
+    email: "shalini@autocare.lk",
+    phone: "071 882 1094",
+    username: "shalini.manager",
+    role: "Manager",
+    status: "Active",
+    lastLogin: "Today, 7:55 AM",
+    joined: "18 Mar 2020",
+    color: "#7c3aed",
+  },
+  {
+    id: "USR-003",
+    name: "Amaya Fernando",
+    initials: "AF",
+    email: "cashier@autocare.lk",
+    phone: "076 440 2388",
+    username: "amaya.cashier",
+    role: "Cashier",
+    status: "Active",
+    lastLogin: "Today, 9:03 AM",
+    joined: "02 Jun 2022",
+    color: "#db2777",
+  },
+  {
+    id: "USR-004",
+    name: "Kasun Silva",
+    initials: "KS",
+    email: "kasun@autocare.lk",
+    phone: "077 553 8810",
+    username: "kasun.mechanic",
+    role: "Mechanic",
+    status: "Active",
+    lastLogin: "Yesterday, 5:42 PM",
+    joined: "14 Aug 2020",
+    color: "#059669",
+  },
+  {
+    id: "USR-005",
+    name: "Ruwan Jayasuriya",
+    initials: "RJ",
+    email: "ruwan@autocare.lk",
+    phone: "071 330 9284",
+    username: "ruwan.mechanic",
+    role: "Mechanic",
+    status: "Active",
+    lastLogin: "24 May, 4:18 PM",
+    joined: "21 Feb 2021",
+    color: "#0891b2",
+  },
+  {
+    id: "USR-006",
+    name: "Sahan Gunawardena",
+    initials: "SG",
+    email: "stores@autocare.lk",
+    phone: "075 228 1190",
+    username: "sahan.store",
+    role: "Storekeeper",
+    status: "Active",
+    lastLogin: "Today, 8:30 AM",
+    joined: "11 Nov 2021",
+    color: "#ea580c",
+  },
+  {
+    id: "USR-007",
+    name: "Ajith Fernando",
+    initials: "AJ",
+    email: "ajith@autocare.lk",
+    phone: "072 889 4102",
+    username: "ajith.mechanic",
+    role: "Mechanic",
+    status: "Inactive",
+    lastLogin: "12 Apr 2026",
+    joined: "06 May 2020",
+    color: "#64748b",
+  },
+];
+export const employees: Employee[] = [
+  {
+    id: "EMP-0001",
+    fullName: "Dinuka Wijeratne",
+    phone: "077 700 4501",
+    designation: "Administrator",
+    status: "Active",
+    userId: "USR-001",
+    createdDate: "10 Jan 2020",
+  },
+  {
+    id: "EMP-0002",
+    fullName: "Shalini Perera",
+    phone: "071 882 1094",
+    designation: "Manager",
+    status: "Active",
+    userId: "USR-002",
+    createdDate: "18 Mar 2020",
+  },
+  {
+    id: "EMP-0003",
+    fullName: "Amaya Fernando",
+    phone: "076 440 2388",
+    designation: "Cashier",
+    status: "Active",
+    userId: "USR-003",
+    createdDate: "02 Jun 2022",
+  },
+  {
+    id: "EMP-0004",
+    fullName: "Kasun Silva",
+    phone: "077 553 8810",
+    designation: "Mechanic",
+    status: "Active",
+    userId: "USR-004",
+    createdDate: "14 Aug 2020",
+  },
+  {
+    id: "EMP-0005",
+    fullName: "Nimal Bandara",
+    phone: "077 112 2233",
+    designation: "Mechanic",
+    status: "Active",
+    userId: null,
+    createdDate: "05 Mar 2023",
+  },
+  {
+    id: "EMP-0006",
+    fullName: "Sahan Gunawardena",
+    phone: "075 228 1190",
+    designation: "Storekeeper",
+    status: "Active",
+    userId: "USR-006",
+    createdDate: "11 Nov 2021",
+  },
+  {
+    id: "EMP-0007",
+    fullName: "Ajith Fernando",
+    phone: "072 889 4102",
+    designation: "Mechanic",
+    status: "Inactive",
+    userId: "USR-007",
+    createdDate: "06 May 2020",
+  },
+  {
+    id: "EMP-0008",
+    fullName: "Priya Perera",
+    phone: "071 334 4455",
+    designation: "Other",
+    status: "Active",
+    userId: null,
+    createdDate: "20 Jan 2024",
+  },
+];
+export function nextEmployeeId(): string {
+  return nextId("employees", "EMP");
+}
 export type StockMovement = {
   id: string;
   partCode: string;

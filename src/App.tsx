@@ -32,11 +32,13 @@ import {
   Moon,
   Truck,
   User,
+  UserCircle,
   UserPlus,
   Users,
   WalletCards,
   Wrench,
   X,
+  Clock3,
 } from "lucide-react";
 import RepairJobs from "./RepairJobs";
 import Inventory from "./Inventory";
@@ -49,6 +51,7 @@ import Payments from "./Payments";
 import Expenses from "./Expenses";
 import Reports from "./Reports";
 import UserManagement from "./UserManagement";
+import EmployeeManagement from "./EmployeeManagement";
 import EmployeeAttendance from "./EmployeeAttendance";
 import SettingsPage from "./SettingsPage";
 
@@ -67,6 +70,7 @@ const navItems: { label: string; icon: Icon }[] = [
   { label: "Expenses", icon: WalletCards },
   { label: "Reports", icon: FileChartColumn },
   { label: "Users", icon: User },
+  { label: "Employee Management", icon: UserCircle },
   { label: "Attendance", icon: Clock3 },
   { label: "Settings", icon: Settings },
 ];
@@ -885,6 +889,8 @@ const primaryRole = user.roles?.[0] || "User";
           <Reports notify={notify} />
         ) : activePage === "Users" ? (
           <UserManagement notify={notify} />
+        ) : activePage === "Employee Management" ? (
+          <EmployeeManagement notify={notify} />
         ) : activePage === "Settings" ? (
           <SettingsPage notify={notify} />
         ) : (
