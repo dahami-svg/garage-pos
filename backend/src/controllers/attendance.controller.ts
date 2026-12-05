@@ -114,18 +114,24 @@ export const updateAttendanceHandler: RequestHandler = async (req, res) => {
     const isAdmin = roles.includes("Administrator");
 
     const timeOut =
-      typeof body.time_out === "string" && body.time_out !== "" ? body.time_out : null;
+      typeof body.time_out === "string"
+        ? (body.time_out !== "" ? body.time_out : null)
+        : undefined;
 
     // Cashiers may only record Time Out. Time In and Remarks corrections are
     // restricted to Administrators so saved records cannot be edited by cashiers.
     const timeIn = isAdmin && typeof body.time_in === "string" && body.time_in !== ""
       ? body.time_in
       : undefined;
-    const remarks = isAdmin
-      ? (typeof body.remarks === "string" && body.remarks !== "" ? body.remarks : null)
+    const remarks = isAdmin && typeof body.remarks === "string"
+      ? (body.remarks !== "" ? body.remarks : null)
       : undefined;
 
-    const record = await updateAttendance(id, { timeIn, timeOut, remarks });
+    const record = await updateAttendance(id, {
+      timeIn,
+      timeOut,
+      remarks,
+    });
     const userId = authUser ? BigInt(authUser.id) : undefined;
 
     if (userId) {

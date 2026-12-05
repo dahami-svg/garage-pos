@@ -227,23 +227,40 @@ export async function updateAttendance(
     throw new Error("Attendance record not found.");
   }
 
-  if (!existing.time_in && (input.timeIn === undefined || input.timeIn === null || input.timeIn === "")) {
-    throw new Error("Unable to read existing Time In.");
-  }
-
   const dateStr = formatColomboDate(new Date(existing.attendance_date));
+
+  // Determine effective timeIn
   let timeInDateTime = existing.time_in ? new Date(existing.time_in) : null;
-  if (input.timeIn !== undefined && input.timeIn !== null && input.timeIn !== "") {
+  let activeTimeInStr = existing.time_in ? formatColomboTime(new Date(existing.time_in)) : "";
+
+  if (input.timeIn !== undefined) {
+    if (input.timeIn === null || input.timeIn === "") {
+      throw new Error("Time In cannot be empty.");
+    }
     const tiStr = toColomboDateTime(dateStr, input.timeIn);
     timeInDateTime = new Date(tiStr);
+    activeTimeInStr = input.timeIn;
   }
 
-  let timeOutDateTime: string | null = null;
-  if (input.timeOut !== undefined && input.timeOut !== null && input.timeOut !== "") {
-    timeOutDateTime = toColomboDateTime(dateStr, input.timeOut);
-    const activeTimeInStr = input.timeIn ? toColomboDateTime(dateStr, input.timeIn) : (existing.time_in ? existing.time_in.toISOString() : "");
-    const inMs = new Date(activeTimeInStr).getTime();
-    const outMs = new Date(timeOutDateTime).getTime();
+  // Determine effective timeOut
+  let timeOutDateTime = existing.time_out ? new Date(existing.time_out) : null;
+  let activeTimeOutStr = existing.time_out ? formatColomboTime(new Date(existing.time_out)) : "";
+
+  if (input.timeOut !== undefined) {
+    if (input.timeOut === null || input.timeOut === "") {
+      timeOutDateTime = null;
+      activeTimeOutStr = "";
+    } else {
+      const toStr = toColomboDateTime(dateStr, input.timeOut);
+      timeOutDateTime = new Date(toStr);
+      activeTimeOutStr = input.timeOut;
+    }
+  }
+
+  // If both activeTimeInStr and activeTimeOutStr exist, validate order
+  if (activeTimeInStr && activeTimeOutStr) {
+    const inMs = new Date(toColomboDateTime(dateStr, activeTimeInStr)).getTime();
+    const outMs = new Date(toColomboDateTime(dateStr, activeTimeOutStr)).getTime();
     if (outMs < inMs) {
       throw new Error("Time Out cannot be earlier than Time In.");
     }
@@ -254,7 +271,7 @@ export async function updateAttendance(
     updateData.time_in = timeInDateTime;
   }
   if (input.timeOut !== undefined) {
-    updateData.time_out = timeOutDateTime ? new Date(timeOutDateTime) : null;
+    updateData.time_out = timeOutDateTime;
   }
   if (input.remarks !== undefined) {
     updateData.remarks = input.remarks === "" ? null : input.remarks;
