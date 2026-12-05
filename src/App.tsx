@@ -54,6 +54,7 @@ import UserManagement from "./UserManagement";
 import EmployeeManagement from "./EmployeeManagement";
 import EmployeeAttendance from "./EmployeeAttendance";
 import SettingsPage from "./SettingsPage";
+import AdminMonthlyAttendanceReport from "./AdminMonthlyAttendanceReport";
 
 type Icon = typeof LayoutDashboard;
 
@@ -72,6 +73,7 @@ const navItems: { label: string; icon: Icon }[] = [
   { label: "Users", icon: User },
   { label: "Employee Management", icon: UserCircle },
   { label: "Employee Attendance", icon: Clock3 },
+  { label: "Monthly Attendance Report", icon: ClipboardCheck },
   { label: "Settings", icon: Settings },
 ];
 
@@ -893,6 +895,8 @@ const primaryRole = user.roles?.[0] || "User";
           <EmployeeManagement notify={notify} />
         ) : activePage === "Employee Attendance" ? (
           <EmployeeAttendance />
+        ) : activePage === "Monthly Attendance Report" ? (
+          <AdminMonthlyAttendanceReport notify={notify} />
         ) : activePage === "Settings" ? (
           <SettingsPage notify={notify} />
         ) : (
