@@ -1,28 +1,78 @@
-import { useState } from "react";
-import { Mail, Lock, Eye, EyeOff, ChevronRight } from "lucide-react";
 
-export default function LoginPage({ onLogin }: { onLogin: () => void }) {
-  const [form, setForm] = useState({ username: "", password: "" });
+import { useState, type FormEvent } from "react";
+import {
+  Mail,
+  Lock,
+  Eye,
+  EyeOff,
+  ChevronRight,
+} from "lucide-react";
+
+const API_URL = "http://localhost:5000/api";
+
+export default function LoginPage({
+  onLogin,
+}: {
+  onLogin: () => void;
+}) {
+  const [form, setForm] = useState({
+    username: "",
+    password: "",
+  });
+
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError("");
 
-    if (!form.username || !form.password) {
+    if (!form.username.trim() || !form.password) {
       setError("Please enter both username and password.");
       return;
     }
 
     setLoading(true);
-    // Simulate authentication delay; replace with real auth logic here.
-    setTimeout(() => {
-      setLoading(false);
+
+    try {
+      const response = await fetch(`${API_URL}/auth/login`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        credentials: "include",
+        body: JSON.stringify({
+          username: form.username.trim(),
+          password: form.password,
+          rememberMe,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        setError(data.message || "Unable to sign in. Please try again.");
+        return;
+      }
+
+      // The backend has created the secure HTTP-only session cookie.
+      setForm({
+        username: "",
+        password: "",
+      });
+
       onLogin();
-    }, 1200);
+    } catch (err) {
+      console.error("Login request failed:", err);
+
+      setError(
+        "Unable to connect to the server. Please check that the backend is running.",
+      );
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -39,6 +89,7 @@ export default function LoginPage({ onLogin }: { onLogin: () => void }) {
             <div className="login-mark">
               <WrenchIcon size={24} strokeWidth={2.4} />
             </div>
+
             <div>
               <strong>CHAMAL AUTO PARTS</strong>
               <span>Garage Point of Sale</span>
@@ -46,7 +97,10 @@ export default function LoginPage({ onLogin }: { onLogin: () => void }) {
           </div>
 
           <div className="login-form-container">
-            <h2 className="login-heading">Sign in to your account</h2>
+            <h2 className="login-heading">
+              Sign in to your account
+            </h2>
+
             <p className="login-description">
               Enter your credentials to access the garage workshop system.
             </p>
@@ -57,43 +111,78 @@ export default function LoginPage({ onLogin }: { onLogin: () => void }) {
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="login-form" noValidate>
+            <form
+              onSubmit={handleSubmit}
+              className="login-form"
+              noValidate
+            >
               <div className="input-group">
-                <label className="input-label">Username or Email</label>
+                <label className="input-label">
+                  Username or Email
+                </label>
+
                 <div className="input-wrapper">
                   <Mail size={18} className="input-icon" />
+
                   <input
                     type="text"
                     className="input-field"
                     value={form.username}
-                    onChange={(e) => setForm({ ...form, username: e.target.value })}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        username: e.target.value,
+                      })
+                    }
                     placeholder="admin@chamalautoparts.lk"
                     autoComplete="username"
                     required
+                    disabled={loading}
                   />
                 </div>
               </div>
 
               <div className="input-group">
-                <label className="input-label">Password</label>
+                <label className="input-label">
+                  Password
+                </label>
+
                 <div className="input-wrapper">
                   <Lock size={18} className="input-icon" />
+
                   <input
                     type={showPassword ? "text" : "password"}
                     className="input-field"
                     value={form.password}
-                    onChange={(e) => setForm({ ...form, password: e.target.value })}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        password: e.target.value,
+                      })
+                    }
                     placeholder="••••••••"
                     autoComplete="current-password"
                     required
+                    disabled={loading}
                   />
+
                   <button
                     type="button"
                     className="input-toggle"
-                    onClick={() => setShowPassword(!showPassword)}
-                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    onClick={() =>
+                      setShowPassword(!showPassword)
+                    }
+                    aria-label={
+                      showPassword
+                        ? "Hide password"
+                        : "Show password"
+                    }
                   >
-                    {showPassword ? <EyeOff size={16} strokeWidth={1.6} /> : <Eye size={16} strokeWidth={1.6} />}
+                    {showPassword ? (
+                      <EyeOff size={16} strokeWidth={1.6} />
+                    ) : (
+                      <Eye size={16} strokeWidth={1.6} />
+                    )}
                   </button>
                 </div>
               </div>
@@ -103,10 +192,15 @@ export default function LoginPage({ onLogin }: { onLogin: () => void }) {
                   <input
                     type="checkbox"
                     checked={rememberMe}
-                    onChange={() => setRememberMe(!rememberMe)}
+                    onChange={(e) =>
+                      setRememberMe(e.target.checked)
+                    }
                     className="remember-checkbox"
+                    disabled={loading}
                   />
-                </label>                
+
+                  <span>Remember me</span>
+                </label>
               </div>
 
               <button
@@ -116,12 +210,13 @@ export default function LoginPage({ onLogin }: { onLogin: () => void }) {
               >
                 {loading ? (
                   <>
-                    <span className="btn-spinner"></span>
+                    <span className="btn-spinner" />
                     Signing in…
                   </>
                 ) : (
                   <>
-                    Sign in <ChevronRight size={16} />
+                    Sign in
+                    <ChevronRight size={16} />
                   </>
                 )}
               </button>
@@ -137,7 +232,13 @@ export default function LoginPage({ onLogin }: { onLogin: () => void }) {
   );
 }
 
-function WrenchIcon({ size, strokeWidth }: { size: number; strokeWidth: number }) {
+function WrenchIcon({
+  size,
+  strokeWidth,
+}: {
+  size: number;
+  strokeWidth: number;
+}) {
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
