@@ -84,7 +84,7 @@ export const createAttendanceHandler: RequestHandler = async (req, res) => {
             action: "CREATE_ATTENDANCE",
             table_name: "attendances",
             record_id: BigInt(record.id),
-            description: `Created attendance record ${record.attendanceCode} for employee ${employeeId} (${employeeName})`,
+            description: `Created attendance record ${record.attendance_code} for employee ${employeeId} (${employeeName})`,
             ip_address: ip ? String(ip) : null,
           },
         });
@@ -109,15 +109,23 @@ export const updateAttendanceHandler: RequestHandler = async (req, res) => {
   try {
     const id = BigInt(String(req.params.id));
     const body = req.body as any;
-    const timeIn =
-      typeof body.time_in === "string" && body.time_in !== "" ? body.time_in : undefined;
+    const authUser = res.locals.authUser;
+    const roles: string[] = authUser?.roles ?? [];
+    const isAdmin = roles.includes("Administrator");
+
     const timeOut =
       typeof body.time_out === "string" && body.time_out !== "" ? body.time_out : null;
-    const remarks =
-      typeof body.remarks === "string" && body.remarks !== "" ? body.remarks : null;
+
+    // Cashiers may only record Time Out. Time In and Remarks corrections are
+    // restricted to Administrators so saved records cannot be edited by cashiers.
+    const timeIn = isAdmin && typeof body.time_in === "string" && body.time_in !== ""
+      ? body.time_in
+      : undefined;
+    const remarks = isAdmin
+      ? (typeof body.remarks === "string" && body.remarks !== "" ? body.remarks : null)
+      : undefined;
 
     const record = await updateAttendance(id, { timeIn, timeOut, remarks });
-    const authUser = res.locals.authUser;
     const userId = authUser ? BigInt(authUser.id) : undefined;
 
     if (userId) {
@@ -129,7 +137,7 @@ export const updateAttendanceHandler: RequestHandler = async (req, res) => {
             action: "UPDATE_ATTENDANCE",
             table_name: "attendances",
             record_id: id,
-            description: `Corrected attendance record ${record.attendanceCode} (Time In: ${record.timeIn}, Time Out: ${record.timeOut}, Remarks: ${record.remarks})`,
+            description: `Corrected attendance record ${record.attendance_code} (Time In: ${record.time_in}, Time Out: ${record.time_out}, Remarks: ${record.remarks})`,
             ip_address: ip ? String(ip) : null,
           },
         });

@@ -22,21 +22,27 @@ export function getColomboNow() {
   return new Date(colomboMs);
 }
 
+function shiftToColombo(d: Date): Date {
+  return new Date(d.getTime() + COLOMBO_OFFSET_MINUTES * 60 * 1000);
+}
+
 function formatColomboDate(d: Date): string {
-  const y = d.getUTCFullYear();
-  const m = String(d.getUTCMonth() + 1).padStart(2, "0");
-  const day = String(d.getUTCDate()).padStart(2, "0");
+  const c = shiftToColombo(d);
+  const y = c.getUTCFullYear();
+  const m = String(c.getUTCMonth() + 1).padStart(2, "0");
+  const day = String(c.getUTCDate()).padStart(2, "0");
   return `${y}-${m}-${day}`;
 }
 
 function formatColomboTime(d: Date): string {
-  const h = String(d.getUTCHours()).padStart(2, "0");
-  const mi = String(d.getUTCMinutes()).padStart(2, "0");
+  const c = shiftToColombo(d);
+  const h = String(c.getUTCHours()).padStart(2, "0");
+  const mi = String(c.getUTCMinutes()).padStart(2, "0");
   return `${h}:${mi}`;
 }
 
 export function toColomboDateTime(dateStr: string, timeStr: string): string {
-  return `${dateStr}T${timeStr}:00`;
+  return `${dateStr}T${timeStr}:00+05:30`;
 }
 
 export function parseColomboDateTime(value: string | null): {
@@ -61,33 +67,33 @@ export type CreateAttendanceInput = {
 
 export type AttendanceRecord = {
   id: string;
-  attendanceCode: string;
-  employeeId: string;
-  employeeName: string;
-  attendanceDate: string;
-  timeIn: string | null;
-  timeOut: string | null;
+  attendance_code: string;
+  employee_id: string;
+  employee_name: string;
+  attendance_date: string;
+  time_in: string | null;
+  time_out: string | null;
   remarks: string | null;
-  createdBy: string | null;
-  createdAt: string;
-  updatedAt: string;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
 };
 
 function mapAttendance(row: any): AttendanceRecord {
   return {
     id: row.id.toString(),
-    attendanceCode: row.attendance_code,
-    employeeId: row.employee_id,
-    employeeName: row.employee_name,
-    attendanceDate: formatColomboDate(
+    attendance_code: row.attendance_code,
+    employee_id: row.employee_id.toString(),
+    employee_name: row.employee_name,
+    attendance_date: formatColomboDate(
       row.attendance_date ? new Date(row.attendance_date) : new Date(),
     ),
-    timeIn: row.time_in ? formatColomboTime(new Date(row.time_in)) : null,
-    timeOut: row.time_out ? formatColomboTime(new Date(row.time_out)) : null,
+    time_in: row.time_in ? formatColomboTime(new Date(row.time_in)) : null,
+    time_out: row.time_out ? formatColomboTime(new Date(row.time_out)) : null,
     remarks: row.remarks ?? null,
-    createdBy: row.created_by ? row.created_by.toString() : null,
-    createdAt: row.created_at ? new Date(row.created_at).toISOString() : "",
-    updatedAt: row.updated_at ? new Date(row.updated_at).toISOString() : "",
+    created_by: row.created_by ? row.created_by.toString() : null,
+    created_at: row.created_at ? new Date(row.created_at).toISOString() : "",
+    updated_at: row.updated_at ? new Date(row.updated_at).toISOString() : "",
   };
 }
 
@@ -107,21 +113,20 @@ export async function listAttendances({
   const where: any = {};
   if (employeeId) where.employee_id = employeeId;
   if (date) {
-    where.attendance_date = {
-      gte: new Date(`${date}T00:00:00`),
-      lt: new Date(`${date}T23:59:59`),
-    };
+    const start = new Date(`${date}T00:00:00+05:30`).getTime();
+    where.attendance_date = { gte: new Date(start), lt: new Date(start + 24 * 60 * 60 * 1000) };
   } else {
     if (from) {
       where.attendance_date = {
         ...where.attendance_date,
-        gte: new Date(`${from}T00:00:00`),
+        gte: new Date(`${from}T00:00:00+05:30`),
       };
     }
     if (to) {
+      const end = new Date(`${to}T00:00:00+05:30`).getTime();
       where.attendance_date = {
         ...where.attendance_date,
-        lt: new Date(`${to}T23:59:59`),
+        lt: new Date(end + 24 * 60 * 60 * 1000),
       };
     }
   }
@@ -149,8 +154,8 @@ export async function getAttendanceByEmployeeAndDate(
     where: {
       employee_id: employeeId,
       attendance_date: {
-        gte: new Date(`${date}T00:00:00`),
-        lt: new Date(`${date}T23:59:59`),
+        gte: new Date(`${date}T00:00:00+05:30`),
+        lt: new Date(new Date(`${date}T00:00:00+05:30`).getTime() + 24 * 60 * 60 * 1000),
       },
     },
   });
@@ -222,14 +227,11 @@ export async function updateAttendance(
     throw new Error("Attendance record not found.");
   }
 
-  const existingTimeIn = parseColomboDateTime(
-    existing.time_in ? existing.time_in.toISOString() : null,
-  );
-  if (!existingTimeIn) {
+  if (!existing.time_in && (input.timeIn === undefined || input.timeIn === null || input.timeIn === "")) {
     throw new Error("Unable to read existing Time In.");
   }
 
-  const dateStr = existingTimeIn.date;
+  const dateStr = formatColomboDate(new Date(existing.attendance_date));
   let timeInDateTime = existing.time_in ? new Date(existing.time_in) : null;
   if (input.timeIn !== undefined && input.timeIn !== null && input.timeIn !== "") {
     const tiStr = toColomboDateTime(dateStr, input.timeIn);

@@ -26,6 +26,7 @@ model attendances {
   id              BigInt      @id @default(autoincrement())
   attendance_code String      @unique(map: "attendance_code") @db.VarChar(30)
   employee_id     BigInt
+  employee_name   String      @db.VarChar(150)
   attendance_date DateTime    @db.DateTime(0)
   time_in         DateTime?   @db.DateTime(0)
   time_out        DateTime?   @db.DateTime(0)

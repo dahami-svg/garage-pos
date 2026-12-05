@@ -28,7 +28,7 @@ function requireRole(...roles: string[]) {
 router.get("/", requireAuth, requireRole("Administrator", "Manager", "Cashier"), listAttendancesHandler);
 router.get("/:id", requireAuth, requireRole("Administrator", "Manager", "Cashier"), getAttendanceHandler);
 router.post("/", requireAuth, requireRole("Administrator", "Cashier"), createAttendanceHandler);
-router.patch("/:id", requireAuth, requireRole("Administrator"), updateAttendanceHandler);
+router.patch("/:id", requireAuth, requireRole("Administrator", "Cashier"), updateAttendanceHandler);
 router.delete("/:id", requireAuth, requireRole("Administrator"), deleteAttendanceHandler);
 
 export default router;
