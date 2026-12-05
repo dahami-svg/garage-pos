@@ -47,6 +47,7 @@ export default function AdminMonthlyAttendanceReport({ notify }: { notify: (m: s
         }
       }
     } catch {}
+  }
   const months = [
     { value: 1, label: "January" },
     { value: 2, label: "February" },
@@ -64,9 +65,6 @@ export default function AdminMonthlyAttendanceReport({ notify }: { notify: (m: s
 
   const years = [2024, 2025, 2026, 2027];
 
-  const employeeOptions = useMemo(
-    () => [
-      { label: "All Employees", value: "all", detail: "View all active staff" },
   const employeeOptions = useMemo(
     () => [
       { label: "All Employees", value: "all", detail: "View all active staff" },
@@ -217,6 +215,44 @@ export default function AdminMonthlyAttendanceReport({ notify }: { notify: (m: s
         employeeName: emp.fullName,
         designation: emp.designation,
         totalWorkingDays: targetDays.length,
+        daysPresent,
+        daysAbsent,
+        incompleteRecords,
+        totalWorkingHours,
+      };
+    });
+  }, [activeEmployees, employeeRecordMap, targetDays, selectedEmployeeId]);
+
+  function handleExportCSV() {
+    setExportOpen(false);
+    const headers = ["Date", "Employee ID", "Employee Name", "Designation", "Time In", "Time Out", "Working Hours", "Status"];
+    const csvRows = [headers.join(",")];
+
+    dailyRows.forEach((r) => {
+      csvRows.push(
+        [
+          r.date,
+          r.employeeId,
+          `"${r.employeeName}"`,
+          `"${r.designation}"`,
+          r.timeIn || "-",
+          r.timeOut || "-",
+          r.workingHours,
+          r.status,
+        ].join(",")
+      );
+    });
+
+    const blob = new Blob([csvRows.join("\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `attendance_report_${selectedYear}_${selectedMonth}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    notify("Monthly attendance report exported to CSV successfully");
+  }
+
   return (
     <main className="dashboard repair-page reports-page">
       <div className="repair-header reports-header">
@@ -306,67 +342,6 @@ export default function AdminMonthlyAttendanceReport({ notify }: { notify: (m: s
           </select>
         </label>
       </section>
-
-
-        daysPresent,
-        daysAbsent,
-        incompleteRecords,
-        totalWorkingHours: Number(totalWorkingHours.toFixed(1)),
-      };
-    });
-  }, [targetDays, selectedEmployeeId, activeEmployees, employeeRecordMap]);
-
-  function handleExportCSV() {
-      <section className="report-summary" style={{ marginTop: "1.5rem" }}>
-        <div style={{ gridColumn: "1 / -1", marginBottom: "-0.5rem" }}>
-          <h3 style={{ fontSize: "1.1rem", fontWeight: 600 }}>Monthly Employee Summaries ({months.find(m => m.value === selectedMonth)?.label} {selectedYear})</h3>
-          <p style={{ fontSize: "0.85rem", color: "var(--muted)" }}>Aggregated totals across eligible working days ({targetDays.length} working days evaluated).</p>
-        </div>
-
-        {employeeSummaries.map((summary) => (
-          <div key={summary.employeeId} className="summary-card" style={{ background: "var(--card)", padding: "1.25rem", borderRadius: "10px", border: "1px solid var(--border)" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "0.75rem" }}>
-              <div>
-                <h4 style={{ fontSize: "1rem", fontWeight: 600 }}>{summary.employeeName}</h4>
-                <span style={{ fontSize: "0.8rem", color: "var(--muted)" }}>{summary.designation}</span>
-              </div>
-              <span className="badge" style={{ background: "var(--blue-bg)", color: "var(--blue)", padding: "0.2rem 0.6rem", borderRadius: "12px", fontSize: "0.75rem", fontWeight: 600 }}>
-                {summary.employeeId}
-              </span>
-            </div>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.5rem", fontSize: "0.85rem" }}>
-              <div>
-                <span style={{ color: "var(--muted)" }}>Working Days:</span> <b>{summary.totalWorkingDays}</b>
-              </div>
-              <div>
-                <span style={{ color: "var(--muted)" }}>Days Present:</span> <b style={{ color: "var(--success)" }}>{summary.daysPresent}</b>
-              </div>
-              <div>
-                <span style={{ color: "var(--muted)" }}>Days Absent:</span> <b style={{ color: "var(--danger)" }}>{summary.daysAbsent}</b>
-              </div>
-              <div>
-                <span style={{ color: "var(--muted)" }}>Incomplete:</span> <b style={{ color: "var(--warning)" }}>{summary.incompleteRecords}</b>
-              </div>
-              <div style={{ gridColumn: "1 / -1", marginTop: "0.25rem", borderTop: "1px solid var(--border)", paddingTop: "0.35rem" }}>
-                <span style={{ color: "var(--muted)" }}>Total Working Hours:</span> <b style={{ color: "var(--primary)" }}>{summary.totalWorkingHours} hrs</b>
-              </div>
-            </div>
-          </div>
-        ))}
-      </section>
-
-    setExportOpen(false);
-    const headers = ["Date", "Employee ID", "Employee Name", "Designation", "Time In", "Time Out", "Working Hours", "Status"];
-    const csvRows = [headers.join(",")];
-
-    dailyRows.forEach((r) => {
-      csvRows.push(
-        [
-          r.date,
-          r.employeeId,
-          `"${r.employeeName}"`,
-          `"${r.designation}"`,
-          r.timeIn || "-",
       <section className="panel report-detail" style={{ marginTop: "2rem", background: "var(--card)", borderRadius: "10px", border: "1px solid var(--border)", padding: "1.5rem" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem" }}>
           <div>
@@ -446,32 +421,7 @@ export default function AdminMonthlyAttendanceReport({ notify }: { notify: (m: s
   );
 }
 
-          r.timeOut || "-",
-          r.workingHours,
-          r.status,
-        ].join(",")
-      );
-    });
 
-    const blob = new Blob([csvRows.join("\n")], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `attendance_report_${selectedYear}_${selectedMonth}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-    notify("Monthly attendance report exported to CSV successfully");
-  }
-
-
-      ...activeEmployees.map((e) => ({
-        label: e.fullName,
-        value: e.id,
-        detail: `${e.designation} · ${e.phone}`,
-      })),
-    ],
-    [activeEmployees]
-  );
 
   const daysInMonth = new Date(selectedYear, selectedMonth, 0).getDate();
   const todayStr = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, "0")}-${String(
@@ -520,8 +470,6 @@ export default function AdminMonthlyAttendanceReport({ notify }: { notify: (m: s
     } catch {
       return 0;
     }
-  }
-
   }
 
   async function loadRecords() {
