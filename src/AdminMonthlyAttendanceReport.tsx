@@ -46,7 +46,7 @@ export default function AdminMonthlyAttendanceReport({ notify }: { notify: (m: s
           setEmployeesList(data.data);
         }
       }
-    } catch {}
+    } catch { }
   }
   const months = [
     { value: 1, label: "January" },
@@ -397,14 +397,14 @@ export default function AdminMonthlyAttendanceReport({ notify }: { notify: (m: s
                             row.status === "Present"
                               ? "var(--success-bg, #d1fae5)"
                               : row.status === "Incomplete"
-                              ? "var(--warning-bg, #fef3c7)"
-                              : "var(--danger-bg, #fee2e2)",
+                                ? "var(--warning-bg, #fef3c7)"
+                                : "var(--danger-bg, #fee2e2)",
                           color:
                             row.status === "Present"
                               ? "var(--success, #065f46)"
                               : row.status === "Incomplete"
-                              ? "var(--warning, #92400e)"
-                              : "var(--danger, #991b1b)",
+                                ? "var(--warning, #92400e)"
+                                : "var(--danger, #991b1b)",
                         }}
                       >
                         {row.status}
@@ -423,213 +423,213 @@ export default function AdminMonthlyAttendanceReport({ notify }: { notify: (m: s
 
 
 
-  const daysInMonth = new Date(selectedYear, selectedMonth, 0).getDate();
-  const todayStr = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, "0")}-${String(
-    currentDate.getDate()
-  )}`.slice(0, 10);
+const daysInMonth = new Date(selectedYear, selectedMonth, 0).getDate();
+const todayStr = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, "0")}-${String(
+  currentDate.getDate()
+)}`.slice(0, 10);
 
-  const targetDays = useMemo(() => {
-    const list: string[] = [];
-    for (let day = 1; day <= daysInMonth; day++) {
-      const dateObj = new Date(selectedYear, selectedMonth - 1, day);
-      const dateString = `${selectedYear}-${String(selectedMonth).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-      if (dateString > todayStr) continue;
+const targetDays = useMemo(() => {
+  const list: string[] = [];
+  for (let day = 1; day <= daysInMonth; day++) {
+    const dateObj = new Date(selectedYear, selectedMonth - 1, day);
+    const dateString = `${selectedYear}-${String(selectedMonth).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+    if (dateString > todayStr) continue;
 
-      const dayOfWeek = dateObj.getDay();
-      if (workingDayPolicy === "mon-fri" && (dayOfWeek === 0 || dayOfWeek === 6)) continue;
-      if (workingDayPolicy === "mon-sat" && dayOfWeek === 0) continue;
+    const dayOfWeek = dateObj.getDay();
+    if (workingDayPolicy === "mon-fri" && (dayOfWeek === 0 || dayOfWeek === 6)) continue;
+    if (workingDayPolicy === "mon-sat" && dayOfWeek === 0) continue;
 
-      list.push(dateString);
-    }
-    return list;
-  }, [selectedYear, selectedMonth, daysInMonth, workingDayPolicy, todayStr]);
-
-  const monthRecords = useMemo(() => {
-    const prefix = `${selectedYear}-${String(selectedMonth).padStart(2, "0")}`;
-    return records.filter((r) => r.attendance_date && r.attendance_date.startsWith(prefix));
-  }, [records, selectedYear, selectedMonth]);
-
-  const employeeRecordMap = useMemo(() => {
-    const map = new Map<string, Map<string, AttendanceRecord>>();
-    monthRecords.forEach((r) => {
-      if (!map.has(r.employee_id)) {
-        map.set(r.employee_id, new Map());
-      }
-      map.get(r.employee_id)!.set(r.attendance_date, r);
-    });
-    return map;
-  }, [monthRecords]);
-
-  function computeWorkingHours(timeIn: string | null, timeOut: string | null): number {
-    if (!timeIn || !timeOut) return 0;
-    try {
-      const [inH, inM] = timeIn.split(":").map(Number);
-      const [outH, outM] = timeOut.split(":").map(Number);
-      const diff = (outH * 60 + outM) - (inH * 60 + inM);
-      return diff > 0 ? Number((diff / 60).toFixed(1)) : 0;
-    } catch {
-      return 0;
-    }
+    list.push(dateString);
   }
+  return list;
+}, [selectedYear, selectedMonth, daysInMonth, workingDayPolicy, todayStr]);
 
-  async function loadRecords() {
-    try {
-  type DailyRow = {
-    date: string;
-    employeeId: string;
-    employeeName: string;
-    designation: string;
-    timeIn: string | null;
-    timeOut: string | null;
-    workingHours: number;
-    status: "Present" | "Incomplete" | "Absent";
-  };
+const monthRecords = useMemo(() => {
+  const prefix = `${selectedYear}-${String(selectedMonth).padStart(2, "0")}`;
+  return records.filter((r) => r.attendance_date && r.attendance_date.startsWith(prefix));
+}, [records, selectedYear, selectedMonth]);
 
-  const dailyRows = useMemo<DailyRow[]>(() => {
-    const rows: DailyRow[] = [];
-    const targetEmps = selectedEmployeeId === "all" ? activeEmployees : activeEmployees.filter((e) => e.id === selectedEmployeeId);
+const employeeRecordMap = useMemo(() => {
+  const map = new Map<string, Map<string, AttendanceRecord>>();
+  monthRecords.forEach((r) => {
+    if (!map.has(r.employee_id)) {
+      map.set(r.employee_id, new Map());
+    }
+    map.get(r.employee_id)!.set(r.attendance_date, r);
+  });
+  return map;
+}, [monthRecords]);
 
-    targetDays.forEach((dateStr) => {
-      targetEmps.forEach((emp) => {
-        const empMap = employeeRecordMap.get(emp.id);
-        const rec = empMap ? empMap.get(dateStr) : undefined;
+function computeWorkingHours(timeIn: string | null, timeOut: string | null): number {
+  if (!timeIn || !timeOut) return 0;
+  try {
+    const [inH, inM] = timeIn.split(":").map(Number);
+    const [outH, outM] = timeOut.split(":").map(Number);
+    const diff = (outH * 60 + outM) - (inH * 60 + inM);
+    return diff > 0 ? Number((diff / 60).toFixed(1)) : 0;
+  } catch {
+    return 0;
+  }
+}
 
-        let status: DailyRow["status"] = "Absent";
-        let timeIn: string | null = null;
-        let timeOut: string | null = null;
-        let workingHours = 0;
+async function loadRecords() {
+  try {
+    type DailyRow = {
+      date: string;
+      employeeId: string;
+      employeeName: string;
+      designation: string;
+      timeIn: string | null;
+      timeOut: string | null;
+      workingHours: number;
+      status: "Present" | "Incomplete" | "Absent";
+    };
 
-        if (rec) {
-          timeIn = rec.time_in;
-          timeOut = rec.time_out;
-          if (timeIn && timeOut) {
-            status = "Present";
-            workingHours = computeWorkingHours(timeIn, timeOut);
-          } else if (timeIn) {
-            status = "Incomplete";
+    const dailyRows = useMemo<DailyRow[]>(() => {
+      const rows: DailyRow[] = [];
+      const targetEmps = selectedEmployeeId === "all" ? activeEmployees : activeEmployees.filter((e) => e.id === selectedEmployeeId);
+
+      targetDays.forEach((dateStr) => {
+        targetEmps.forEach((emp) => {
+          const empMap = employeeRecordMap.get(emp.id);
+          const rec = empMap ? empMap.get(dateStr) : undefined;
+
+          let status: DailyRow["status"] = "Absent";
+          let timeIn: string | null = null;
+          let timeOut: string | null = null;
+          let workingHours = 0;
+
+          if (rec) {
+            timeIn = rec.time_in;
+            timeOut = rec.time_out;
+            if (timeIn && timeOut) {
+              status = "Present";
+              workingHours = computeWorkingHours(timeIn, timeOut);
+            } else if (timeIn) {
+              status = "Incomplete";
+            }
           }
-        }
 
-        rows.push({
-          date: dateStr,
+          rows.push({
+            date: dateStr,
+            employeeId: emp.id,
+            employeeName: emp.fullName,
+            designation: emp.designation,
+            timeIn,
+            timeOut,
+            workingHours,
+            status,
+          });
+        });
+      });
+
+      return rows.sort((a, b) => b.date.localeCompare(a.date) || a.employeeName.localeCompare(b.employeeName));
+    }, [targetDays, selectedEmployeeId, activeEmployees, employeeRecordMap]);
+
+    type EmployeeSummary = {
+      employeeId: string;
+      employeeName: string;
+      designation: string;
+      totalWorkingDays: number;
+      daysPresent: number;
+      daysAbsent: number;
+      incompleteRecords: number;
+      totalWorkingHours: number;
+    };
+
+    const employeeSummaries = useMemo<EmployeeSummary[]>(() => {
+      const targetEmps = selectedEmployeeId === "all" ? activeEmployees : activeEmployees.filter((e) => e.id === selectedEmployeeId);
+
+      return targetEmps.map((emp) => {
+        const empMap = employeeRecordMap.get(emp.id);
+        let daysPresent = 0;
+        let daysAbsent = 0;
+        let incompleteRecords = 0;
+        let totalWorkingHours = 0;
+
+        targetDays.forEach((dateStr) => {
+          const rec = empMap ? empMap.get(dateStr) : undefined;
+          if (rec && rec.time_in && rec.time_out) {
+            daysPresent++;
+            totalWorkingHours += computeWorkingHours(rec.time_in, rec.time_out);
+          } else if (rec && rec.time_in) {
+            incompleteRecords++;
+          } else {
+            daysAbsent++;
+          }
+        });
+
+        return {
           employeeId: emp.id,
           employeeName: emp.fullName,
           designation: emp.designation,
-          timeIn,
-          timeOut,
-          workingHours,
-          status,
-        });
+          totalWorkingDays: targetDays.length,
+          daysPresent,
+          daysAbsent,
+          incompleteRecords,
+          totalWorkingHours: Number(totalWorkingHours.toFixed(1)),
+        };
       });
-    });
+    }, [targetDays, selectedEmployeeId, activeEmployees, employeeRecordMap]);
 
-    return rows.sort((a, b) => b.date.localeCompare(a.date) || a.employeeName.localeCompare(b.employeeName));
-  }, [targetDays, selectedEmployeeId, activeEmployees, employeeRecordMap]);
+    function handleExportCSV() {
+      setExportOpen(false);
+      const headers = ["Date", "Employee ID", "Employee Name", "Designation", "Time In", "Time Out", "Working Hours", "Status"];
+      const csvRows = [headers.join(",")];
 
-  type EmployeeSummary = {
-    employeeId: string;
-    employeeName: string;
-    designation: string;
-    totalWorkingDays: number;
-    daysPresent: number;
-    daysAbsent: number;
-    incompleteRecords: number;
-    totalWorkingHours: number;
-  };
-
-  const employeeSummaries = useMemo<EmployeeSummary[]>(() => {
-    const targetEmps = selectedEmployeeId === "all" ? activeEmployees : activeEmployees.filter((e) => e.id === selectedEmployeeId);
-
-    return targetEmps.map((emp) => {
-      const empMap = employeeRecordMap.get(emp.id);
-      let daysPresent = 0;
-      let daysAbsent = 0;
-      let incompleteRecords = 0;
-      let totalWorkingHours = 0;
-
-      targetDays.forEach((dateStr) => {
-        const rec = empMap ? empMap.get(dateStr) : undefined;
-        if (rec && rec.time_in && rec.time_out) {
-          daysPresent++;
-          totalWorkingHours += computeWorkingHours(rec.time_in, rec.time_out);
-        } else if (rec && rec.time_in) {
-          incompleteRecords++;
-        } else {
-          daysAbsent++;
-        }
+      dailyRows.forEach((r) => {
+        csvRows.push(
+          [
+            r.date,
+            r.employeeId,
+            `"${r.employeeName}"`,
+            `"${r.designation}"`,
+            r.timeIn || "-",
+            r.timeOut || "-",
+            r.workingHours,
+            r.status,
+          ].join(",")
+        );
       });
 
-      return {
-        employeeId: emp.id,
-        employeeName: emp.fullName,
-        designation: emp.designation,
-        totalWorkingDays: targetDays.length,
-        daysPresent,
-        daysAbsent,
-        incompleteRecords,
-        totalWorkingHours: Number(totalWorkingHours.toFixed(1)),
-      };
-    });
-  }, [targetDays, selectedEmployeeId, activeEmployees, employeeRecordMap]);
+      const blob = new Blob([csvRows.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `attendance_report_${selectedYear}_${selectedMonth}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      notify("Monthly attendance report exported to CSV successfully");
+    }
 
-  function handleExportCSV() {
-    setExportOpen(false);
-    const headers = ["Date", "Employee ID", "Employee Name", "Designation", "Time In", "Time Out", "Working Hours", "Status"];
-    const csvRows = [headers.join(",")];
+    const months = [
+      { value: 1, label: "January" },
+      { value: 2, label: "February" },
+      { value: 3, label: "March" },
+      { value: 4, label: "April" },
+      { value: 5, label: "May" },
+      { value: 6, label: "June" },
+      { value: 7, label: "July" },
+      { value: 8, label: "August" },
+      { value: 9, label: "September" },
+      { value: 10, label: "October" },
+      { value: 11, label: "November" },
+      { value: 12, label: "December" },
+    ];
 
-    dailyRows.forEach((r) => {
-      csvRows.push(
-        [
-          r.date,
-          r.employeeId,
-          `"${r.employeeName}"`,
-          `"${r.designation}"`,
-          r.timeIn || "-",
-          r.timeOut || "-",
-          r.workingHours,
-          r.status,
-        ].join(",")
-      );
-    });
+    const years = [2024, 2025, 2026, 2027];
 
-    const blob = new Blob([csvRows.join("\n")], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `attendance_report_${selectedYear}_${selectedMonth}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-    notify("Monthly attendance report exported to CSV successfully");
-  }
-
-  const months = [
-    { value: 1, label: "January" },
-    { value: 2, label: "February" },
-    { value: 3, label: "March" },
-    { value: 4, label: "April" },
-    { value: 5, label: "May" },
-    { value: 6, label: "June" },
-    { value: 7, label: "July" },
-    { value: 8, label: "August" },
-    { value: 9, label: "September" },
-    { value: 10, label: "October" },
-    { value: 11, label: "November" },
-    { value: 12, label: "December" },
-  ];
-
-  const years = [2024, 2025, 2026, 2027];
-
-      const res = await fetch(`${API_URL}/attendances`, { credentials: "include" });
-      if (res.ok) {
-        const data = await res.json();
-        if (Array.isArray(data.data)) {
-          setRecords(data.data);
-        }
+    const res = await fetch(`${API_URL}/attendances`, { credentials: "include" });
+    if (res.ok) {
+      const data = await res.json();
+      if (Array.isArray(data.data)) {
+        setRecords(data.data);
       }
-    } catch {}
-  }
+    }
+  } catch { }
+}
 
-  const activeEmployees = useMemo(
-    () => employeesList.filter((e) => e.status === "Active").sort((a, b) => a.fullName.localeCompare(b.fullName)),
-    [employeesList]
-  );
+const activeEmployees = useMemo(
+  () => employeesList.filter((e) => e.status === "Active").sort((a, b) => a.fullName.localeCompare(b.fullName)),
+  [employeesList]
+);
