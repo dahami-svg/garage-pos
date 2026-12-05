@@ -106,9 +106,7 @@ export default function LoginPage({ onLogin }: { onLogin: () => void }) {
                     onChange={() => setRememberMe(!rememberMe)}
                     className="remember-checkbox"
                   />
-                  <span>Remember me</span>
-                </label>
-                <a href="#" className="forgot-link">Forgot password?</a>
+                </label>                
               </div>
 
               <button
