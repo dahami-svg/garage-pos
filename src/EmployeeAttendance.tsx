@@ -1,5 +1,5 @@
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { employees, appUsers, type Employee } from "./db";
 import { SearchableSelect } from "./SearchableSelect";
 import {
@@ -9,7 +9,6 @@ import {
   CheckCircle2,
   ChevronDown,
   Clock3,
-  Edit3,
   Filter,
   MoreHorizontal,
   Phone,
@@ -29,7 +28,6 @@ import {
 
 const API_URL = "http://localhost:5000/api";
 
-type AttendanceStatus = "Present" | "Absent" | "Leave";
 type AttendanceRecord = {
   id: string;
   attendance_code: string;
@@ -43,6 +41,7 @@ type AttendanceRecord = {
   created_at: string;
   updated_at: string;
 };
+type TodayStatus = "Present" | "Checked Out" | "Absent" | "Incomplete";
 type View = "record" | "list";
 type Message = { text: string; type: "success" | "error" } | null;
 
@@ -55,10 +54,11 @@ function initialsOf(name: string): string {
 }
 
 export default function EmployeeAttendance() {
-  const [view, setView] = useState<View>("record"),
+  const [view, setView] = useState<View>("list"),
     [employeesList, setEmployeesList] = useState<Employee[]>([]),
     [search, setSearch] = useState(""),
-    [statusFilter, setStatusFilter] = useState<"All" | AttendanceStatus>("All"),
+    [designationFilter, setDesignationFilter] = useState<string>("All"),
+    [statusFilter, setStatusFilter] = useState<TodayStatus | "All">("All"),
     [date, setDate] = useState(""),
     [timeIn, setTimeIn] = useState(""),
     [timeOut, setTimeOut] = useState(""),
@@ -79,6 +79,14 @@ export default function EmployeeAttendance() {
     [employeesList],
   );
 
+  const designationOptions = useMemo(
+    () =>
+      Array.from(
+        new Set(activeEmployees.map((e) => e.designation)),
+      ).sort(),
+    [activeEmployees],
+  );
+
   const selectedEmployee = activeEmployees.find((e) => e.id === selectedEmployeeId);
   const employeeOptions = useMemo(
     () =>
@@ -90,19 +98,104 @@ export default function EmployeeAttendance() {
     [activeEmployees],
   );
 
-  const filteredRecords = useMemo(() => {
-    const term = search.toLowerCase();
-    return records.filter((r) => {
-      const match =
-        r.employee_name.toLowerCase().includes(term) ||
-        r.employee_id.toLowerCase().includes(term);
-      const byStatus =
-        statusFilter === "All" ||
-        (r.time_in && !r.time_out ? "Present" : r.time_out ? "Present" : "Absent") ===
-          statusFilter;
-      return match && byStatus;
+  const today = useMemo(() => todayDate(), []);
+  const todayRecords = useMemo(
+    () => records.filter((r) => r.attendance_date === today),
+    [records, today],
+  );
+  const recordByEmployee = useMemo(() => {
+    const map = new Map<string, AttendanceRecord>();
+    todayRecords.forEach((r) => map.set(r.employee_id, r));
+    return map;
+  }, [todayRecords]);
+
+  type TodayRow = {
+    employeeId: string;
+    employeeName: string;
+    designation: string;
+    date: string;
+    timeIn: string | null;
+    timeOut: string | null;
+    status: TodayStatus;
+    recordId: string | null;
+  };
+
+  const todayRows = useMemo<TodayRow[]>(() => {
+    return activeEmployees.map((e) => {
+      const rec = recordByEmployee.get(e.id);
+      if (!rec) {
+        return {
+          employeeId: e.id,
+          employeeName: e.fullName,
+          designation: e.designation,
+          date: today,
+          timeIn: null,
+          timeOut: null,
+          status: "Absent" as TodayStatus,
+          recordId: null,
+        };
+      }
+      if (!rec.time_in) {
+        return {
+          employeeId: e.id,
+          employeeName: e.fullName,
+          designation: e.designation,
+          date: rec.attendance_date,
+          timeIn: null,
+          timeOut: rec.time_out,
+          status: "Incomplete" as TodayStatus,
+          recordId: rec.id,
+        };
+      }
+      if (rec.time_in && rec.time_out) {
+        return {
+          employeeId: e.id,
+          employeeName: e.fullName,
+          designation: e.designation,
+          date: rec.attendance_date,
+          timeIn: rec.time_in,
+          timeOut: rec.time_out,
+          status: "Checked Out" as TodayStatus,
+          recordId: rec.id,
+        };
+      }
+      return {
+        employeeId: e.id,
+        employeeName: e.fullName,
+        designation: e.designation,
+        date: rec.attendance_date,
+        timeIn: rec.time_in,
+        timeOut: null,
+        status: "Present" as TodayStatus,
+        recordId: rec.id,
+      };
     });
-  }, [records, search, statusFilter]);
+  }, [activeEmployees, recordByEmployee, today]);
+
+  const summary = useMemo(() => {
+    const totalActive = activeEmployees.length;
+    const presentToday = todayRows.filter(
+      (r) => r.status === "Present" || r.status === "Checked Out",
+    ).length;
+    const notCheckedOut = todayRows.filter((r) => r.status === "Present").length;
+    const absentToday = todayRows.filter((r) => r.status === "Absent").length;
+    return { totalActive, presentToday, notCheckedOut, absentToday };
+  }, [activeEmployees, todayRows]);
+
+  const filteredTodayRows = useMemo(() => {
+    const term = search.toLowerCase();
+    return todayRows.filter((r) => {
+      const match =
+        r.employeeName.toLowerCase().includes(term) ||
+        r.employeeId.toLowerCase().includes(term) ||
+        r.designation.toLowerCase().includes(term);
+      const byDesignation =
+        designationFilter === "All" || r.designation === designationFilter;
+      const byStatus =
+        statusFilter === "All" || r.status === statusFilter;
+      return match && byDesignation && byStatus;
+    });
+  }, [todayRows, search, designationFilter, statusFilter]);
 
   useEffect(() => {
     setDate(todayDate());
@@ -252,6 +345,23 @@ export default function EmployeeAttendance() {
     return appUsers.some((u) => u.id === employeeId && u.status === "Active");
   }
 
+  function statusChip(status: TodayStatus) {
+    const tone =
+      status === "Checked Out"
+        ? "success"
+        : status === "Present"
+          ? "info"
+          : status === "Absent"
+            ? "danger"
+            : "warning";
+    return (
+      <span className={`status-chip ${tone}`}>
+        <span />
+        {status}
+      </span>
+    );
+  }
+
   return (
     <main className="dashboard repair-page attendance-page">
       <div className="repair-header">
@@ -293,8 +403,208 @@ export default function EmployeeAttendance() {
         </div>
       )}
 
-      {view === "record" ? (
-        <section className="panel entity-panel">
+      <section className="panel entity-panel">
+        <div className="repair-summary">
+          {[
+            [
+              "Total Active Employees",
+              summary.totalActive,
+              "Eligible for attendance",
+              Users,
+              "blue",
+            ],
+            [
+              "Present Today",
+              summary.presentToday,
+              "Checked in today",
+              UserCheck,
+              "green",
+            ],
+            [
+              "Not Yet Checked Out",
+              summary.notCheckedOut,
+              "Still on shift",
+              Clock3,
+              "orange",
+            ],
+            [
+              "Absent Today",
+              summary.absentToday,
+              "No record today",
+              UserX,
+              "red",
+            ],
+          ].map(([a, b, c, I, t]) => {
+            const Icon = I as typeof Users;
+            return (
+              <article key={a as string}>
+                <span className={t as string}>
+                  <Icon size={20} />
+                </span>
+                <div>
+                  <small>{a as string}</small>
+                  <strong>{b as number}</strong>
+                  <p>{c as string}</p>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+
+        <div className="repair-table-heading">
+          <div>
+            <h3>Today&rsquo;s Attendance ({today})</h3>
+            <p>
+              {filteredTodayRows.length} of {activeEmployees.length} active employees
+            </p>
+          </div>
+          <div className="user-filters" style={{ marginTop: "10px" }}>
+            <label className="job-search">
+              <Search size={15} />
+              <input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search employee name, ID or designation..."
+              />
+            </label>
+            <FilterSelect
+              label="Designation"
+              value={designationFilter}
+              set={setDesignationFilter}
+              options={["All", ...designationOptions]}
+            />
+            <FilterSelect
+              label="Status"
+              value={statusFilter}
+              set={(v) => setStatusFilter(v as TodayStatus | "All")}
+              options={["All", "Present", "Checked Out", "Absent", "Incomplete"]}
+            />
+            <button
+              className="filter-button"
+              onClick={() => {
+                setSearch("");
+                setDesignationFilter("All");
+                setStatusFilter("All");
+              }}
+            >
+              <Filter size={15} />
+            </button>
+          </div>
+        </div>
+        <div className="table-scroll">
+          <table className="repair-table attendance-table">
+            <thead>
+              <tr>
+                <th>Employee ID</th>
+                <th>Employee Name</th>
+                <th>Designation</th>
+                <th>Date</th>
+                <th>Time In</th>
+                <th>Time Out</th>
+                <th>Attendance Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredTodayRows.map((r) => {
+                const isEditing = editingId === r.recordId;
+                return (
+                  <tr key={r.employeeId}>
+                    <td>
+                      <span className="customer-table-person">
+                        <i style={{ background: "#64748b15", color: "#64748b" }}>
+                          {initialsOf(r.employeeName)}
+                        </i>
+                        <span>
+                          <b>{r.employeeName}</b>
+                          <small>#{r.employeeId.replace("EMP-", "")}</small>
+                        </span>
+                      </span>
+                    </td>
+                    <td>{r.employeeName}</td>
+                    <td>{r.designation}</td>
+                    <td>{r.date}</td>
+                    <td>{r.timeIn || "—"}</td>
+                    <td>
+                      {isEditing ? (
+                        <input
+                          type="time"
+                          value={editTimeOut}
+                          onChange={(e) => setEditTimeOut(e.target.value)}
+                          autoFocus
+                        />
+                      ) : (
+                        r.timeOut || <em>Not recorded</em>
+                      )}
+                    </td>
+                    <td>{statusChip(r.status)}</td>
+                    <td className="action-cell">
+                      {r.status === "Absent" ? (
+                        <button
+                          onClick={() => {
+                            setSelectedEmployeeId(r.employeeId);
+                            setDate(r.date);
+                            setTimeIn(nowTime());
+                            setView("record");
+                          }}
+                        >
+                          <Plus size={14} /> Check In
+                        </button>
+                      ) : r.status === "Present" && !isEditing ? (
+                        <button
+                          onClick={() => {
+                            const rec = recordByEmployee.get(r.employeeId);
+                            setEditingId(r.recordId);
+                            setEditTimeOut(rec?.time_out || "");
+                            setEditRemarks(rec?.remarks || "");
+                          }}
+                        >
+                          <Clock3 size={14} /> Time Out
+                        </button>
+                      ) : isEditing ? (
+                        <>
+                          <button
+                            onClick={() => handleUpdateTimeOut(r.recordId!)}
+                            disabled={loading}
+                          >
+                            <Check size={13} /> Save
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingId(null);
+                              setEditTimeOut("");
+                              setEditRemarks("");
+                            }}
+                          >
+                            <X size={13} /> Cancel
+                          </button>
+                        </>
+                      ) : (
+                        <span>
+                          <Clock3 size={12} /> {r.timeOut}
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+              {!filteredTodayRows.length && (
+                <tr>
+                  <td colSpan={8} className="no-jobs">
+                    <Users size={24} />
+                    <b>No employees match</b>
+                    <span>Try changing the search or filters.</span>
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {view === "record" && (
+        <section className="panel entity-panel" style={{ marginTop: "20px" }}>
           <div className="repair-table-heading">
             <div>
               <h3>Record Attendance</h3>
@@ -386,7 +696,15 @@ export default function EmployeeAttendance() {
               </div>
             </section>
             <div className="form-actions">
-              <button type="button" className="outline-action" onClick={() => setView("list")}>
+              <button
+                type="button"
+                className="outline-action"
+                onClick={() => {
+                  setView("list");
+                  setEditingId(null);
+                  setMessage(null);
+                }}
+              >
                 Back to List
               </button>
               <button
@@ -407,140 +725,6 @@ export default function EmployeeAttendance() {
             </div>
           </form>
         </section>
-      ) : (
-        <>
-          <section className="panel entity-panel">
-            <div className="repair-table-heading">
-              <div>
-                <h3>Attendance Records</h3>
-                <p>Showing {filteredRecords.length} records</p>
-              </div>
-              <div className="user-filters" style={{ marginTop: "10px" }}>
-                <label className="job-search">
-                  <Search size={15} />
-                  <input
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    placeholder="Search employee name or ID..."
-                  />
-                </label>
-                <FilterSelect
-                  label="Status"
-                  value={statusFilter}
-                  set={(v) => setStatusFilter(v as "All" | AttendanceStatus)}
-                  options={["All", "Present", "Absent", "Leave"]}
-                />
-                <button
-                  className="filter-button"
-                  onClick={() => {
-                    setSearch("");
-                    setStatusFilter("All");
-                  }}
-                >
-                  <Filter size={15} />
-                </button>
-              </div>
-            </div>
-            <div className="table-scroll">
-              <table className="repair-table attendance-table">
-                <thead>
-                  <tr>
-                    <th>Employee</th>
-                    <th>ID</th>
-                    <th>Date</th>
-                    <th>Time In</th>
-                    <th>Time Out</th>
-                    <th>Remarks</th>
-                    <th>Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredRecords.map((r) => {
-                    const isEditing = editingId === r.id;
-                    return (
-                      <tr key={r.id}>
-                        <td>
-                          <span className="customer-table-person">
-                            <i style={{ background: "#64748b15", color: "#64748b" }}>
-                              {initialsOf(r.employee_name)}
-                            </i>
-                            <span>
-                              <b>{r.employee_name}</b>
-                              <small>#{r.attendance_code}</small>
-                            </span>
-                          </span>
-                        </td>
-                        <td>{r.employee_id}</td>
-                        <td>{r.attendance_date}</td>
-                        <td>{r.time_in || "—"}</td>
-                        <td>
-                          {isEditing ? (
-                            <input
-                              type="time"
-                              value={editTimeOut}
-                              onChange={(e) => setEditTimeOut(e.target.value)}
-                              autoFocus
-                            />
-                          ) : (
-                            r.time_out || <em>Not recorded</em>
-                          )}
-                        </td>
-                        <td>{r.remarks || "—"}</td>
-                        <td className="action-cell">
-                          {!r.time_out && !isEditing ? (
-                            <button
-                              onClick={() => {
-                                setEditingId(r.id);
-                                setEditTimeOut(r.time_out || "");
-                                setEditRemarks(r.remarks || "");
-                              }}
-                            >
-                              <Clock3 size={14} /> Time Out
-                            </button>
-                          ) : isEditing ? (
-                            <>
-                              <button
-                                onClick={() => handleUpdateTimeOut(r.id)}
-                                disabled={loading}
-                              >
-                                <Check size={13} /> Save
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setEditingId(null);
-                                  setEditTimeOut("");
-                                  setEditRemarks("");
-                                }}
-                              >
-                                <X size={13} /> Cancel
-                              </button>
-                            </>
-                          ) : (
-                            <span>
-                              <Clock3 size={12} /> {r.time_out}
-                            </span>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                  {!filteredRecords.length && (
-                    <tr>
-                      <td colSpan={7} className="no-jobs">
-                        <Users size={24} />
-                        <b>No attendance records found</b>
-                        <span>
-                          Record attendance above, or try adjusting the filters.
-                        </span>
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </section>
-        </>
       )}
     </main>
   );
