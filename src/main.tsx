@@ -8,7 +8,29 @@ import "./index.css";
 
 type View = "loading" | "login" | "app";
 
+export type AuthUser = {
+  id: string;
+  userCode: string;
+  username: string;
+  email: string | null;
+  fullName: string;
+  roles: string[];
+};
+
 const API_URL = "http://localhost:5000/api";
+
+async function fetchCurrentUser(): Promise<AuthUser | null> {
+  const response = await fetch(`${API_URL}/auth/me`, {
+    method: "GET",
+    credentials: "include",
+  });
+
+  if (!response.ok) return null;
+
+  const data = await response.json();
+
+  return data.success && data.user ? data.user as AuthUser : null;
+}
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
@@ -18,34 +40,43 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
 
 function Router() {
   const [view, setView] = useState<View>("loading");
+  const [user, setUser] = useState<AuthUser | null>(null);
 
-  // Check whether the user already has a valid session.
+  // Restore an existing login session.
   const handleLoadingComplete = async () => {
     try {
-      const response = await fetch(`${API_URL}/auth/me`, {
-        method: "GET",
-        credentials: "include",
-      });
+      const currentUser = await fetchCurrentUser();
 
-      if (!response.ok) {
-        setView("login");
-        return;
-      }
-
-      const data = await response.json();
-
-      if (data.success && data.user) {
-        setView("app");
-      } else {
-        setView("login");
-      }
+      setUser(currentUser);
+      setView(currentUser ? "app" : "login");
     } catch (error) {
       console.error("Session check failed:", error);
+      setUser(null);
       setView("login");
     }
   };
 
-  // Log out and remove the backend session.
+  // Load the authenticated user after login.
+  const handleLogin = async () => {
+    try {
+      const currentUser = await fetchCurrentUser();
+
+      if (!currentUser) {
+        setUser(null);
+        setView("login");
+        alert("Unable to retrieve your account information. Please sign in again.");
+        return;
+      }
+
+      setUser(currentUser);
+      setView("app");
+    } catch (error) {
+      console.error("Unable to load user information:", error);
+      setView("login");
+    }
+  };
+
+  // End the backend session.
   const handleLogout = async () => {
     try {
       const response = await fetch(`${API_URL}/auth/logout`, {
@@ -57,6 +88,7 @@ function Router() {
         throw new Error("Unable to log out from the server.");
       }
 
+      setUser(null);
       setView("login");
     } catch (error) {
       console.error("Logout failed:", error);
@@ -71,11 +103,11 @@ function Router() {
       )}
 
       {view === "login" && (
-        <LoginPage onLogin={() => setView("app")} />
+        <LoginPage onLogin={handleLogin} />
       )}
 
-      {view === "app" && (
-        <App onLogout={handleLogout} />
+      {view === "app" && user && (
+        <App user={user} onLogout={handleLogout} />
       )}
     </div>
   );

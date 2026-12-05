@@ -328,7 +328,22 @@ function RevenueChart({ period }: { period: keyof typeof chartData }) {
   );
 }
 
-function App({ onLogout }: { onLogout: () => void }) {
+type AuthUser = {
+  id: string;
+  userCode: string;
+  username: string;
+  email: string | null;
+  fullName: string;
+  roles: string[];
+};
+
+function App({
+  onLogout,
+  user,
+}: {
+  onLogout: () => void;
+  user: AuthUser;
+}) {
   const [activePage, setActivePage] = useState("Dashboard");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [period, setPeriod] = useState<keyof typeof chartData>("Daily");
@@ -339,6 +354,19 @@ function App({ onLogout }: { onLogout: () => void }) {
   const [modal, setModal] = useState<string | null>(null);
   const [toast, setToast] = useState("");
   const [refreshing, setRefreshing] = useState(false);
+
+  const displayName = user.fullName?.trim() || user.username;
+
+const firstName = displayName.split(/\s+/)[0];
+
+const userInitials =
+  displayName
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? "")
+    .join("") || "U";
+
+const primaryRole = user.roles?.[0] || "User";
 
   const filteredJobs = useMemo(() => {
     const term = search.toLowerCase();
@@ -401,10 +429,10 @@ function App({ onLogout }: { onLogout: () => void }) {
           ))}
         </nav>
         <div className="sidebar-user">
-          <div className="avatar">DW</div>
+          <div className="avatar">{userInitials}</div>
           <div>
-            <strong>Chamal</strong>
-            <span>Administrator</span>
+            <strong>{displayName}</strong>
+            <span>{primaryRole}</span>
           </div>
           <button aria-label="Log out" onClick={() => onLogout()}>
             <LogOut size={17} />
@@ -496,10 +524,10 @@ function App({ onLogout }: { onLogout: () => void }) {
                 className="profile-button"
                 onClick={() => setMenu(menu === "profile" ? null : "profile")}
               >
-                <span className="avatar">DW</span>
+                <span className="avatar">{userInitials}</span>
                 <span className="profile-copy">
-                  <b>Chamal</b>
-                  <small>Administrator</small>
+                  <b>{displayName}</b>
+                  <small>{primaryRole}</small>
                 </span>
                 <ChevronDown size={15} />
               </button>
@@ -524,7 +552,7 @@ function App({ onLogout }: { onLogout: () => void }) {
           <main className="dashboard">
             <section className="welcome-row">
               <div>
-                <h2>Hi, Chamal</h2>
+                <h2>Hi, {firstName}</h2>
                 {/*<p>Here’s what’s happening at your garage today.</p>*/}
               </div>
               <div className="welcome-actions">
