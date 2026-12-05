@@ -1,0 +1,155 @@
+
+import type { RequestHandler } from "express";
+import { compare } from "bcryptjs";
+import { prisma } from "../config/prisma";
+import {
+  createSession,
+  getSessionCookieName,
+  hashSessionToken,
+} from "../services/auth.service";
+
+function setSessionCookie(
+  res: Parameters<RequestHandler>[1],
+  token: string,
+  expiresAt: Date,
+) {
+  res.cookie(getSessionCookieName(), token, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    expires: expiresAt,
+  });
+}
+
+export const login: RequestHandler = async (req, res) => {
+  const identifier =
+    typeof req.body?.username === "string"
+      ? req.body.username.trim()
+      : "";
+
+  const submittedPassword =
+    typeof req.body?.password === "string"
+      ? req.body.password
+      : "";
+
+  const rememberMe = req.body?.rememberMe === true;
+
+  if (!identifier || !submittedPassword) {
+    res.status(400).json({
+      success: false,
+      message: "Please enter both username and password.",
+    });
+    return;
+  }
+
+  try {
+    const user = await prisma.users.findFirst({
+      where: {
+        OR: [
+          { username: identifier },
+          { email: identifier },
+        ],
+      },
+      include: {
+        user_roles: {
+          include: {
+            roles: true,
+          },
+        },
+      },
+    });
+
+    const passwordIsValid =
+      user && user.is_active
+        ? await compare(submittedPassword, user.password_hash)
+        : false;
+
+    await prisma.login_attempts.create({
+      data: {
+        username_or_email: identifier.slice(0, 150),
+        successful: Boolean(passwordIsValid),
+        ip_address: req.ip ?? null,
+      },
+    });
+
+    if (!user || !passwordIsValid) {
+      res.status(401).json({
+        success: false,
+        message: "Invalid username/email or password.",
+      });
+      return;
+    }
+
+    const session = await createSession(user.id, rememberMe);
+
+    await prisma.users.update({
+      where: { id: user.id },
+      data: { last_login_at: new Date() },
+    });
+
+    setSessionCookie(res, session.token, session.expiresAt);
+
+    res.status(200).json({
+      success: true,
+      message: "Login successful.",
+      user: {
+        id: user.id.toString(),
+        userCode: user.user_code,
+        username: user.username,
+        email: user.email,
+        fullName: user.full_name,
+        roles: user.user_roles.map(
+          (userRole) => userRole.roles.role_name,
+        ),
+      },
+    });
+  } catch (error) {
+    console.error("Login error:", error);
+
+    res.status(500).json({
+      success: false,
+      message: "Unable to sign in. Please try again.",
+    });
+  }
+};
+
+export const me: RequestHandler = (_req, res) => {
+  res.status(200).json({
+    success: true,
+    user: res.locals.authUser,
+  });
+};
+
+export const logout: RequestHandler = async (req, res) => {
+  try {
+    const token = req.cookies?.[getSessionCookieName()];
+
+    if (typeof token === "string" && token.length > 0) {
+      await prisma.sessions.deleteMany({
+        where: {
+          session_token_hash: hashSessionToken(token),
+        },
+      });
+    }
+
+    res.clearCookie(getSessionCookieName(), {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      path: "/",
+    });
+
+    res.status(200).json({
+      success: true,
+      message: "Logged out successfully.",
+    });
+  } catch (error) {
+    console.error("Logout error:", error);
+
+    res.status(500).json({
+      success: false,
+      message: "Unable to log out. Please try again.",
+    });
+  }
+};
