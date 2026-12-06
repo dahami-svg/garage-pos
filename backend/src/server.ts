@@ -37,10 +37,14 @@ app.use(cookieParser());
 
 app.use("/api/auth", authRoutes);
 app.use("/api/attendances", attendanceRoutes);
+import userRoutes from "./routes/user.routes";
+
 
 
 // Basic API route
 app.get("/", (_req, res) => {
+app.use("/api/users", userRoutes);
+
   res.json({
     success: true,
     message: "CHAMAL AUTO PARTS API is running",
