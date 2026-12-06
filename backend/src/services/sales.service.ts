@@ -140,6 +140,39 @@ export async function createSale(input: any, userId?: bigint) {
   });
 }
 
+export async function recordSalePayment(id: bigint, input: any, _userId?: bigint) {
+  const amount = toMoney(input.amount, "Payment amount");
+  if (amount <= 0) throw new Error("Payment amount must be greater than zero.");
+
+  return prisma.$transaction(async (tx) => {
+    const sale = await tx.sales.findUnique({ where: { id } });
+    if (!sale) throw new Error("Sale not found.");
+    if (sale.sale_status === "CANCELLED") {
+      throw new Error("Cancelled sales cannot receive payments.");
+    }
+
+    const total = Number(sale.total_amount);
+    const alreadyPaid = Number(sale.paid_amount);
+    const balance = Math.max(0, Math.round((total - alreadyPaid) * 100) / 100);
+    if (balance <= 0) throw new Error("This sale is already fully paid.");
+    if (amount > balance) {
+      throw new Error(`Payment exceeds the outstanding balance (${balance}).`);
+    }
+
+    const newPaid = Math.round((alreadyPaid + amount) * 100) / 100;
+    await tx.sales.update({
+      where: { id },
+      data: {
+        paid_amount: newPaid,
+        balance_amount: Math.round((total - newPaid) * 100) / 100,
+      },
+    });
+
+    const row = await tx.sales.findUnique({ where: { id }, include });
+    return mapSale(row);
+  });
+}
+
 export async function cancelSale(id: bigint, userId?: bigint) {
   return prisma.$transaction(async (tx) => {
     const sale = await tx.sales.findUnique({ where: { id }, include: { sale_items: true } });

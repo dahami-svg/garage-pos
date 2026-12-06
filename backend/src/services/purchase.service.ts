@@ -314,6 +314,78 @@ export async function updatePurchase(id: bigint, input: any, userId?: bigint) {
 }
 
 
+const PAYMENT_METHODS = ["CASH", "CARD", "BANK_TRANSFER", "CHEQUE", "OTHER"] as const;
+
+function normalizePaymentMethod(value: unknown): (typeof PAYMENT_METHODS)[number] {
+  const raw = String(value ?? "CASH")
+    .trim()
+    .toUpperCase()
+    .replace(/[\s-]+/g, "_");
+  return (PAYMENT_METHODS as readonly string[]).includes(raw)
+    ? (raw as (typeof PAYMENT_METHODS)[number])
+    : "OTHER";
+}
+
+export async function recordPurchasePayment(id: bigint, input: any, userId?: bigint) {
+  const amount = toMoney(input.amount, "Payment amount");
+  if (amount <= 0) throw new Error("Payment amount must be greater than zero.");
+  const method = normalizePaymentMethod(input.method ?? input.paymentMethod);
+
+  return prisma.$transaction(async (tx) => {
+    const purchase = await tx.purchases.findUnique({ where: { id } });
+    if (!purchase) throw new Error("Purchase not found.");
+    if (purchase.purchase_status === "CANCELLED") {
+      throw new Error("Cancelled purchases cannot receive payments.");
+    }
+
+    const total = Number(purchase.total_amount);
+    const alreadyPaid = Number(purchase.paid_amount);
+    const balance = Math.max(0, Math.round((total - alreadyPaid) * 100) / 100);
+    if (balance <= 0) throw new Error("This purchase is already fully paid.");
+    if (amount > balance) {
+      throw new Error(`Payment exceeds the outstanding balance (${balance}).`);
+    }
+
+    const newPaid = Math.round((alreadyPaid + amount) * 100) / 100;
+    const newBalance = Math.round((total - newPaid) * 100) / 100;
+    const paymentStatus = newPaid <= 0 ? "UNPAID" : newPaid < total ? "PARTIAL" : "PAID";
+
+    const max = await tx.purchase_payments.aggregate({ _max: { id: true } });
+    let n = Number(max?._max?.id ?? 0) + 1;
+    let code = `PPY-${String(n).padStart(4, "0")}`;
+    while (await tx.purchase_payments.findUnique({ where: { payment_code: code } })) {
+      n += 1;
+      code = `PPY-${String(n).padStart(4, "0")}`;
+    }
+
+    await tx.purchase_payments.create({
+      data: {
+        payment_code: code,
+        purchase_id: id,
+        amount,
+        payment_method: method as any,
+        payment_date: new Date(),
+        reference_number: String(input.reference ?? "").trim() || null,
+        notes: String(input.notes ?? "").trim() || null,
+        received_by: userId ?? null,
+      },
+    });
+
+    await tx.purchases.update({
+      where: { id },
+      data: {
+        paid_amount: newPaid,
+        balance_amount: newBalance,
+        payment_status: paymentStatus as any,
+        updated_at: new Date(),
+      },
+    });
+
+    const row = await tx.purchases.findUnique({ where: { id }, include });
+    return mapPurchase(row);
+  });
+}
+
 export async function listSuppliers() {
   const rows = await prisma.suppliers.findMany({ where: { is_active: true }, orderBy: { supplier_name: "asc" } });
   return rows.map((s) => ({ id: s.id.toString(), code: s.supplier_code, name: s.supplier_name, phone: s.phone ?? "" }));

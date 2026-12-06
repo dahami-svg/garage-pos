@@ -1,5 +1,5 @@
 import type { RequestHandler } from "express";
-import { cancelSale, createSale, getSaleById, listSales } from "../services/sales.service";
+import { cancelSale, createSale, getSaleById, listSales, recordSalePayment } from "../services/sales.service";
 import { parseId, sendError, writeAudit } from "../utils/http";
 
 export const listSalesHandler: RequestHandler = async (_req, res) => {
@@ -34,6 +34,18 @@ export const createSaleHandler: RequestHandler = async (req, res) => {
     res.status(201).json({ success: true, message: "Sale completed and inventory updated.", data });
   } catch (error) {
     sendError(res, error, "Unable to complete sale.");
+  }
+};
+
+export const recordSalePaymentHandler: RequestHandler = async (req, res) => {
+  try {
+    const id = parseId(req.params.id);
+    if (!id) { res.status(400).json({ success: false, message: "Invalid sale id." }); return; }
+    const data = await recordSalePayment(id, req.body ?? {});
+    await writeAudit(req, res, "SALE_PAYMENT", "sales", id, `Recorded customer payment for ${data.id}`);
+    res.status(201).json({ success: true, message: "Sale payment recorded successfully.", data });
+  } catch (error) {
+    sendError(res, error, "Unable to record sale payment.");
   }
 };
 

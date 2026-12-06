@@ -265,6 +265,19 @@ export async function adjustStock(input: any, userId?: bigint) {
   });
 }
 
+export async function listSupplierOptions() {
+  const rows = await prisma.suppliers.findMany({
+    where: { is_active: true },
+    orderBy: { supplier_name: "asc" },
+  });
+  return rows.map((s) => ({
+    id: s.id.toString(),
+    code: s.supplier_code,
+    name: s.supplier_name,
+    phone: s.phone ?? "",
+  }));
+}
+
 export async function listStockMovements(opts: { partId?: bigint; limit?: number } = {}) {
   const rows = await prisma.stock_movements.findMany({
     where: opts.partId ? { part_id: opts.partId } : undefined,

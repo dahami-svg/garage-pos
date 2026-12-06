@@ -1,5 +1,5 @@
 import type { RequestHandler } from "express";
-import { adjustStock, createPart, getPartById, listParts, listStockMovements, updatePart } from "../services/inventory.service";
+import { adjustStock, createPart, getPartById, listParts, listStockMovements, listSupplierOptions, updatePart } from "../services/inventory.service";
 import { parseId, sendError, writeAudit } from "../utils/http";
 
 export const listPartsHandler: RequestHandler = async (req, res) => {
@@ -61,6 +61,16 @@ export const adjustStockHandler: RequestHandler = async (req, res) => {
     res.status(201).json({ success: true, message: "Stock adjusted successfully.", data: result });
   } catch (error) {
     sendError(res, error, "Unable to adjust stock.");
+  }
+};
+
+export const listSupplierOptionsHandler: RequestHandler = async (_req, res) => {
+  try {
+    const data = await listSupplierOptions();
+    res.status(200).json({ success: true, data, count: data.length });
+  } catch (error) {
+    console.error("List inventory suppliers error:", error);
+    res.status(500).json({ success: false, message: "Unable to load suppliers." });
   }
 };
 

@@ -1,5 +1,5 @@
 import type { RequestHandler } from "express";
-import { cancelPurchase, createPurchase, getPurchaseById, listPurchases, listSuppliers, receivePurchase, updatePurchase } from "../services/purchase.service";
+import { cancelPurchase, createPurchase, getPurchaseById, listPurchases, listSuppliers, receivePurchase, recordPurchasePayment, updatePurchase } from "../services/purchase.service";
 import { parseId, sendError, writeAudit } from "../utils/http";
 
 export const listPurchasesHandler: RequestHandler = async (_req, res) => {
@@ -79,6 +79,20 @@ export const cancelPurchaseHandler: RequestHandler = async (req, res) => {
   }
 };
 
+
+export const recordPurchasePaymentHandler: RequestHandler = async (req, res) => {
+  try {
+    const id = parseId(req.params.id);
+    if (!id) { res.status(400).json({ success: false, message: "Invalid purchase id." }); return; }
+    const authUser = res.locals.authUser as { id: string } | undefined;
+    const userId = authUser ? BigInt(authUser.id) : undefined;
+    const data = await recordPurchasePayment(id, req.body ?? {}, userId);
+    await writeAudit(req, res, "PURCHASE_PAYMENT", "purchases", id, `Recorded supplier payment for ${data.id}`);
+    res.status(201).json({ success: true, message: "Purchase payment recorded successfully.", data });
+  } catch (error) {
+    sendError(res, error, "Unable to record purchase payment.");
+  }
+};
 
 export const listSuppliersHandler: RequestHandler = async (_req, res) => {
   try {

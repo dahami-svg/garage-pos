@@ -1,4 +1,4 @@
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   ArrowDown,
@@ -27,12 +27,13 @@ import {
   Truck,
   X,
 } from "lucide-react";
-import { hydrateStock, setStockBalance } from "./stockStore";
-import { nextId, type Customer, type Supplier } from "./db";
+import { apiRequest, conditionLabel, toConditionCode, type MovementApi, type PartApi, type SupplierApi } from "./api";
 import { SearchableSelect } from "./SearchableSelect";
 
 type Condition = "New" | "Reconditioned";
 type InventoryPart = {
+  numericId?: string;
+  supplierId?: string | null;
   code: string;
   name: string;
   category: string;
@@ -66,6 +67,61 @@ type HistoryItem = {
 
 type Mode = "list" | "create" | "details" | "history";
 type StockDialog = "purchase" | "adjustment" | "add" | null;
+
+const MOVEMENT_TYPE_LABELS: Record<string, string> = {
+  PURCHASE: "Purchase",
+  SALE: "Direct Sale",
+  REPAIR_ISSUE: "Repair Usage",
+  REPAIR_RETURN: "Repair Return",
+  ADJUSTMENT_IN: "Adjustment",
+  ADJUSTMENT_OUT: "Adjustment",
+  PURCHASE_RETURN: "Supplier Return",
+  SALE_RETURN: "Customer Return",
+};
+
+function mapApiPart(row: PartApi): InventoryPart {
+  return {
+    numericId: row.numericId,
+    supplierId: row.supplierId,
+    code: row.code,
+    name: row.name,
+    category: row.category || "Uncategorized",
+    brand: row.brand || "—",
+    vehicle: "All Vehicles",
+    model: "",
+    newQty: Number(row.newQty ?? 0),
+    reconQty: Number(row.reconQty ?? 0),
+    purchase: Number(row.purchasePrice ?? 0),
+    selling: Number(row.sellingPrice ?? 0),
+    minimum: Number(row.minimumStock ?? 0),
+    supplier: row.supplierName || "Unassigned",
+    supplierPhone: "",
+    description: row.description || "",
+    active: Boolean(row.active),
+    color: "#2563eb",
+    rackNo: row.newRack || row.reconRack || "—",
+  };
+}
+
+function mapMovement(row: MovementApi): HistoryItem {
+  const change = Number(row.quantityChange ?? 0);
+  return {
+    date: new Date(row.createdAt).toLocaleString("en-LK", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    }),
+    type: MOVEMENT_TYPE_LABELS[row.movementType] ?? row.movementType,
+    reference: row.code,
+    condition: conditionLabel(row.condition),
+    added: change > 0 ? change : 0,
+    removed: change < 0 ? Math.abs(change) : 0,
+    balance: Number(row.newQuantity ?? 0),
+    by: row.createdBy || "System",
+  };
+}
 
 const initialParts: InventoryPart[] = [
   {
@@ -361,10 +417,12 @@ function StockBadge({
 }
 
 export default function Inventory({ notify }: { notify: (message: string) => void }) {
-  const [parts, setParts] = useState(() => hydrateStock(initialParts));
-  const [histories, setHistories] = useState(initialHistory);
+  const [parts, setParts] = useState<InventoryPart[]>([]);
+  const [histories, setHistories] = useState<Record<string, HistoryItem[]>>({});
+  const [suppliers, setSuppliers] = useState<SupplierApi[]>([]);
+  const [loading, setLoading] = useState(true);
   const [mode, setMode] = useState<Mode>("list");
-  const [selectedCode, setSelectedCode] = useState(initialParts[0].code);
+  const [selectedCode, setSelectedCode] = useState("");
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All Categories");
   const [brand, setBrand] = useState("All Brands");
@@ -379,16 +437,13 @@ export default function Inventory({ notify }: { notify: (message: string) => voi
   const [adjustmentDirection, setAdjustmentDirection] = useState<"Stock Increase" | "Stock Decrease">(
     "Stock Increase",
   );
-  const [transactionType, setTransactionType] = useState("Purchase");
-  const [adjustmentId, setAdjustmentId] = useState(() => nextId("stockAdjustments", "ADJ"));
+  const [adjustmentId, setAdjustmentId] = useState("Auto-generated");
   const [adjustmentReason, setAdjustmentReason] = useState("Physical count correction");
   const [adjustmentNotes, setAdjustmentNotes] = useState("");
-  const [adjustmentEmployee, setAdjustmentEmployee] = useState("Chamal Perera");
   const [partRankNo, setPartRankNo] = useState("");
   const [purchasePrice, setPurchasePrice] = useState(10500);
   const [sellingPrice, setSellingPrice] = useState(13500);
-  const [imageName, setImageName] = useState("");
-  const [partCode, setPartCode] = useState(() => nextId("parts", "PRT"));
+  const [partCode, setPartCode] = useState("");
   const [partName, setPartName] = useState("");
   const [partCategory, setPartCategory] = useState("Engine Parts");
   const [partBrand, setPartBrand] = useState("");
@@ -396,12 +451,54 @@ export default function Inventory({ notify }: { notify: (message: string) => voi
   const [partCondition, setPartCondition] = useState("New");
   const [partOpeningQty, setPartOpeningQty] = useState(10);
   const [partMinimum, setPartMinimum] = useState(5);
-  const [partSupplier, setPartSupplier] = useState("Japan Auto Traders");
+  const [partSupplier, setPartSupplier] = useState("");
   const [partRackNo, setPartRackNo] = useState("A-01");
-  const [partColor, setPartColor] = useState("#2563eb");
+
+  const loadParts = async () => {
+    try {
+      const response = await apiRequest<{ data: PartApi[] }>("/inventory/parts");
+      const mapped = (response.data ?? []).map(mapApiPart);
+      setParts(mapped);
+      setSelectedCode((current) => current || mapped[0]?.code || "");
+    } catch (error) {
+      notify((error as Error).message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const loadSuppliers = async () => {
+    try {
+      const response = await apiRequest<{ data: SupplierApi[] }>("/inventory/suppliers");
+      setSuppliers(response.data ?? []);
+    } catch {
+      /* supplier list is optional; parts can be saved without one */
+    }
+  };
+
+  const loadHistory = async (part: InventoryPart) => {
+    if (!part.numericId) return;
+    try {
+      const response = await apiRequest<{ data: MovementApi[] }>(
+        `/inventory/movements?partId=${part.numericId}&limit=200`,
+      );
+      setHistories((previous) => ({
+        ...previous,
+        [part.code]: (response.data ?? []).map(mapMovement),
+      }));
+    } catch (error) {
+      notify((error as Error).message);
+    }
+  };
+
+  useEffect(() => {
+    void loadParts();
+    void loadSuppliers();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const openCreate = () => {
-    setPartCode(nextId("parts", "PRT"));
+    setPartCode("");
     setPartName("");
     setPartCategory("Engine Parts");
     setPartBrand("");
@@ -413,7 +510,7 @@ export default function Inventory({ notify }: { notify: (message: string) => voi
     setSellingPrice(7500);
     setPartRackNo("A-01");
     setPartRankNo("01");
-    setPartSupplier("Japan Auto Traders");
+    setPartSupplier(suppliers[0]?.name ?? "");
     setMode("create");
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
