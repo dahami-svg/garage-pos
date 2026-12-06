@@ -1,4 +1,4 @@
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
   CalendarDays,
@@ -16,7 +16,6 @@ import {
   FilePlus2,
   FileText,
   Filter,
-  ImagePlus,
   Mail,
   MapPin,
   MoreHorizontal,
@@ -28,10 +27,11 @@ import {
   Settings2,
   User,
   UserCheck,
-  Users,
   Wrench,
   X,
 } from "lucide-react";
+
+const API_URL = "http://localhost:5000/api";
 
 type RepairJobsProps = {
   notify: (message: string) => void;
@@ -39,150 +39,230 @@ type RepairJobsProps = {
 
 type PageMode = "list" | "create" | "details";
 
-const repairJobs = [
-  {
-    id: "JOB-1048",
-    date: "24 May 2026",
-    customer: "Nimal Perera",
-    phone: "077 234 8891",
-    reg: "CAA-4587",
-    type: "Car",
-    model: "Toyota Prius",
-    mechanic: "Kasun Silva",
-    initials: "KS",
-    priority: "High",
-    status: "In Progress",
-    cost: "LKR 42,500",
-  },
-  {
-    id: "JOB-1047",
-    date: "24 May 2026",
-    customer: "Sachini Fernando",
-    phone: "071 680 2240",
-    reg: "WP CAB-9214",
-    type: "Car",
-    model: "Honda Vezel",
-    mechanic: "Ruwan Jayasuriya",
-    initials: "RJ",
-    priority: "Medium",
-    status: "Inspection",
-    cost: "LKR 18,000",
-  },
-  {
-    id: "JOB-1046",
-    date: "23 May 2026",
-    customer: "M. A. Traders",
-    phone: "011 284 9022",
-    reg: "WP NC-6732",
-    type: "Lorry",
-    model: "Isuzu Elf",
-    mechanic: "Dinesh Kumara",
-    initials: "DK",
-    priority: "Urgent",
-    status: "Waiting for Parts",
-    cost: "LKR 86,750",
-  },
-  {
-    id: "JOB-1045",
-    date: "23 May 2026",
-    customer: "Tharindu Wijesinghe",
-    phone: "076 445 1098",
-    reg: "BGL-8031",
-    type: "Car",
-    model: "Suzuki Wagon R",
-    mechanic: "Kasun Silva",
-    initials: "KS",
-    priority: "Low",
-    status: "Waiting for Approval",
-    cost: "LKR 27,200",
-  },
-  {
-    id: "JOB-1044",
-    date: "22 May 2026",
-    customer: "Fathima Rizna",
-    phone: "075 330 8677",
-    reg: "KX-1945",
-    type: "Car",
-    model: "Nissan X-Trail",
-    mechanic: "Ajith Fernando",
-    initials: "AF",
-    priority: "Medium",
-    status: "Completed",
-    cost: "LKR 54,900",
-  },
-  {
-    id: "JOB-1043",
-    date: "22 May 2026",
-    customer: "Chamika Dias",
-    phone: "077 819 4432",
-    reg: "BIK-7721",
-    type: "Motorbike",
-    model: "Yamaha FZ-S",
-    mechanic: "Ruwan Jayasuriya",
-    initials: "RJ",
-    priority: "Low",
-    status: "Received",
-    cost: "LKR 12,400",
-  },
-  {
-    id: "JOB-1042",
-    date: "21 May 2026",
-    customer: "Lanka Fresh Foods",
-    phone: "011 278 4055",
-    reg: "WP PV-8804",
-    type: "Van",
-    model: "Toyota Hiace",
-    mechanic: "Dinesh Kumara",
-    initials: "DK",
-    priority: "High",
-    status: "Quality Check",
-    cost: "LKR 63,800",
-  },
-  {
-    id: "JOB-1041",
-    date: "20 May 2026",
-    customer: "Suresh Raj",
-    phone: "072 442 9001",
-    reg: "QY-3058",
-    type: "Three-Wheeler",
-    model: "Bajaj RE",
-    mechanic: "Ajith Fernando",
-    initials: "AF",
-    priority: "Medium",
-    status: "Delivered",
-    cost: "LKR 16,750",
-  },
+type Priority = "Low" | "Medium" | "High" | "Urgent";
+
+const STATUS_OPTIONS = [
+  "Received",
+  "Inspection",
+  "Waiting for Approval",
+  "In Progress",
+  "Waiting for Parts",
+  "Quality Check",
+  "Completed",
+  "Delivered",
 ];
 
-const summary = [
-  { label: "Total Jobs", value: "148", note: "This month", icon: ClipboardList, tone: "blue" },
-  { label: "Active Jobs", value: "18", note: "5 due today", icon: Wrench, tone: "violet" },
-  {
-    label: "Waiting for Approval",
-    value: "4",
-    note: "LKR 112,400 pending",
-    icon: Clock3,
-    tone: "orange",
-  },
-  {
-    label: "Completed Jobs",
-    value: "37",
-    note: "7 completed today",
-    icon: ClipboardCheck,
-    tone: "green",
-  },
+const PRIORITY_OPTIONS: Priority[] = ["Low", "Medium", "High", "Urgent"];
+
+const SERVICE_OPTIONS = [
+  "General Repair",
+  "Full Service",
+  "Engine Repair",
+  "Electrical Repair",
+  "Body Repair",
+  "Other",
 ];
 
-const timeline = [
-  { label: "Received", meta: "24 May, 8:35 AM", done: true },
-  { label: "Inspection", meta: "24 May, 9:20 AM", done: true },
-  { label: "Estimate", meta: "24 May, 10:15 AM", done: true },
-  { label: "Approval", meta: "24 May, 11:05 AM", done: true },
-  { label: "In Progress", meta: "Started at 11:30 AM", done: true, active: true },
-  { label: "Quality Check", meta: "Pending", done: false },
-  { label: "Completed", meta: "Pending", done: false },
-  { label: "Delivered", meta: "Pending", done: false },
+const TIMELINE_STAGES = [
+  "Received",
+  "Inspection",
+  "Waiting for Approval",
+  "In Progress",
+  "Quality Check",
+  "Completed",
+  "Delivered",
 ];
+
+type RepairJob = {
+  numericId: string;
+  id: string;
+  date: string;
+  receivedAt: string;
+  customerId: string | null;
+  customer: string;
+  phone: string;
+  vehicleId: string | null;
+  reg: string;
+  type: string;
+  model: string;
+  mechanicId: string | null;
+  mechanic: string;
+  initials: string;
+  priority: Priority;
+  status: string;
+  statusCode: string;
+  cost: number;
+  expectedCompletion: string | null;
+  createdAt: string;
+};
+
+type RepairJobPart = {
+  id: string;
+  code: string;
+  name: string;
+  condition: string;
+  quantity: number;
+  unitPrice: number;
+  subtotal: number;
+  stockStatus: string;
+};
+
+type RepairJobLabour = {
+  id: string;
+  description: string;
+  quantity: number;
+  unitPrice: number;
+  subtotal: number;
+};
+
+type RepairJobHistoryItem = {
+  id: string;
+  status: string;
+  oldStatus: string | null;
+  notes: string;
+  changedBy: string;
+  changedAt: string;
+};
+
+type RepairJobDetail = RepairJob & {
+  email: string;
+  address: string;
+  complaint: string;
+  inspectionNotes: string;
+  additionalNotes: string;
+  make: string;
+  year: number | null;
+  colour: string;
+  chassis: string;
+  engine: string;
+  services: string;
+  parts: RepairJobPart[];
+  labour: RepairJobLabour[];
+  history: RepairJobHistoryItem[];
+  partsTotal: number;
+  labourTotal: number;
+  estimatedTotal: number;
+};
+
+type CustomerOption = {
+  id: string;
+  name: string;
+  phone: string;
+  email: string;
+  address: string;
+};
+
+type VehicleOption = {
+  id: string;
+  reg: string;
+  model: string;
+  make: string;
+  type: string;
+  customerId: string;
+  customerName: string;
+};
+
+type MechanicOption = {
+  id: string;
+  name: string;
+  designation: string;
+};
+
+type Options = {
+  customers: CustomerOption[];
+  vehicles: VehicleOption[];
+  mechanics: MechanicOption[];
+  vehicleTypes: string[];
+};
+
+const EMPTY_OPTIONS: Options = {
+  customers: [],
+  vehicles: [],
+  mechanics: [],
+  vehicleTypes: [],
+};
+
+type JobForm = {
+  customerMode: "existing" | "new";
+  customerId: string;
+  customerName: string;
+  customerPhone: string;
+  customerEmail: string;
+  customerAddress: string;
+  vehicleMode: "existing" | "new";
+  vehicleId: string;
+  registration: string;
+  model: string;
+  make: string;
+  vehicleType: string;
+  year: string;
+  colour: string;
+  receivedDate: string;
+  expectedCompletion: string;
+  priority: Priority;
+  mechanicId: string;
+  services: string;
+  complaint: string;
+  inspectionNotes: string;
+  additionalNotes: string;
+  estimatedCost: string;
+};
+
+function pad(value: number) {
+  return String(value).padStart(2, "0");
+}
+
+function nowDateTimeLocal() {
+  const d = new Date();
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function dateInDays(days: number) {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+function emptyForm(): JobForm {
+  return {
+    customerMode: "new",
+    customerId: "",
+    customerName: "",
+    customerPhone: "",
+    customerEmail: "",
+    customerAddress: "",
+    vehicleMode: "new",
+    vehicleId: "",
+    registration: "",
+    model: "",
+    make: "",
+    vehicleType: "Car",
+    year: "",
+    colour: "",
+    receivedDate: nowDateTimeLocal(),
+    expectedCompletion: dateInDays(3),
+    priority: "Medium",
+    mechanicId: "",
+    services: "General Repair",
+    complaint: "",
+    inspectionNotes: "",
+    additionalNotes: "",
+    estimatedCost: "",
+  };
+}
+
+const lkr = (n: number) => `LKR ${Math.round(n).toLocaleString("en-LK")}`;
+
+function formatHistoryDate(iso: string) {
+  if (!iso) return "—";
+  return new Date(iso).toLocaleString("en-GB", {
+    day: "2-digit",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Asia/Colombo",
+  });
+}
 
 function JobBadge({ status }: { status: string }) {
   const tone =
@@ -224,16 +304,26 @@ function Field({
   );
 }
 
-function SelectBox({
-  defaultValue,
+function Select({
+  value,
+  onChange,
+  disabled,
   children,
 }: {
-  defaultValue?: string;
+  value: string;
+  onChange: (value: string) => void;
+  disabled?: boolean;
   children: React.ReactNode;
 }) {
   return (
     <span className="job-select-wrap">
-      <select defaultValue={defaultValue}>{children}</select>
+      <select
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        disabled={disabled}
+      >
+        {children}
+      </select>
       <ChevronDown size={14} />
     </span>
   );
@@ -241,51 +331,433 @@ function SelectBox({
 
 export default function RepairJobs({ notify }: RepairJobsProps) {
   const [mode, setMode] = useState<PageMode>("list");
+  const [jobs, setJobs] = useState<RepairJob[]>([]);
+  const [options, setOptions] = useState<Options>(EMPTY_OPTIONS);
+  const [detail, setDetail] = useState<RepairJobDetail | null>(null);
+  const [form, setForm] = useState<JobForm>(emptyForm);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [formError, setFormError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("All Statuses");
-  const [vehicleType, setVehicleType] = useState("All Vehicles");
   const [mechanic, setMechanic] = useState("All Mechanics");
   const [date, setDate] = useState("This Month");
-  const [page, setPage] = useState(1);
   const [actionJob, setActionJob] = useState<string | null>(null);
-  const [selectedJob, setSelectedJob] = useState(repairJobs[0]);
-  const [customerMode, setCustomerMode] = useState<"existing" | "new">("existing");
-  const [vehicleMode, setVehicleMode] = useState<"existing" | "new">("existing");
-  const [attachments, setAttachments] = useState<string[]>([]);
+  const [statusUpdate, setStatusUpdate] = useState("");
+  const [assignMechanicId, setAssignMechanicId] = useState("");
+  const [savingStatus, setSavingStatus] = useState(false);
+  const [savingMechanic, setSavingMechanic] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  async function loadJobs() {
+    try {
+      const res = await fetch(`${API_URL}/repair-jobs`, { credentials: "include" });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setJobs(Array.isArray(data.data) ? data.data : []);
+      } else if (res.status === 401) {
+        notify("Please sign in to view repair jobs.");
+      } else {
+        notify(data.message || "Unable to load repair jobs.");
+      }
+    } catch {
+      notify("Unable to reach the server. Please check the backend.");
+    } finally {
+      setLoaded(true);
+    }
+  }
+
+  async function loadOptions() {
+    try {
+      const res = await fetch(`${API_URL}/repair-jobs/options`, { credentials: "include" });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setOptions({
+          customers: data.data.customers ?? [],
+          vehicles: data.data.vehicles ?? [],
+          mechanics: data.data.mechanics ?? [],
+          vehicleTypes: data.data.vehicleTypes ?? [],
+        });
+      }
+    } catch {
+      /* options stay empty; user can still create new records */
+    }
+  }
+
+  useEffect(() => {
+    loadJobs();
+    loadOptions();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const filteredJobs = useMemo(() => {
-    const term = search.toLowerCase();
-    return repairJobs.filter((job) => {
-      const matchesSearch = [job.id, job.customer, job.reg].some((item) =>
-        item.toLowerCase().includes(term),
-      );
+    const term = search.trim().toLowerCase();
+    return jobs.filter((job) => {
+      const matchesSearch =
+        !term ||
+        [job.id, job.customer, job.reg, job.model, job.mechanic].some((value) =>
+          value?.toLowerCase().includes(term),
+        );
       const matchesStatus = status === "All Statuses" || job.status === status;
-      const matchesVehicle = vehicleType === "All Vehicles" || job.type === vehicleType;
       const matchesMechanic = mechanic === "All Mechanics" || job.mechanic === mechanic;
-      return matchesSearch && matchesStatus && matchesVehicle && matchesMechanic;
+      return matchesSearch && matchesStatus && matchesMechanic && matchesDate(job, date);
     });
-  }, [search, status, vehicleType, mechanic]);
+  }, [jobs, search, status, mechanic, date]);
 
-  const openDetails = (job = repairJobs[0]) => {
-    setSelectedJob(job);
+  const summary = useMemo(() => {
+    const total = jobs.length;
+    const active = jobs.filter((job) => job.status !== "Completed" && job.status !== "Delivered")
+      .length;
+    const waiting = jobs.filter((job) => job.status === "Waiting for Approval").length;
+    const completed = jobs.filter(
+      (job) => job.status === "Completed" || job.status === "Delivered",
+    ).length;
+
+    return [
+      {
+        label: "Total Jobs",
+        value: String(total),
+        note: "All recorded jobs",
+        icon: ClipboardList,
+        tone: "blue",
+      },
+      {
+        label: "Active Jobs",
+        value: String(active),
+        note: `${active} in workshop`,
+        icon: Wrench,
+        tone: "violet",
+      },
+      {
+        label: "Waiting for Approval",
+        value: String(waiting),
+        note: "Needs customer approval",
+        icon: Clock3,
+        tone: "orange",
+      },
+      {
+        label: "Completed Jobs",
+        value: String(completed),
+        note: "Completed or delivered",
+        icon: ClipboardCheck,
+        tone: "green",
+      },
+    ];
+  }, [jobs]);
+
+  const mechanicOptions = useMemo(
+    () => Array.from(new Set(jobs.map((job) => job.mechanic))).sort(),
+    [jobs],
+  );
+
+  function updateForm(patch: Partial<JobForm>) {
+    setForm((current) => ({ ...current, ...patch }));
+  }
+
+  function openForm() {
+    setForm(emptyForm());
+    setEditingId(null);
+    setFormError("");
+    setMode("create");
     setActionJob(null);
-    setMode("details");
     window.scrollTo({ top: 0, behavior: "smooth" });
-  };
+  }
 
-  const openForm = () => {
-    setActionJob(null);
+  function startEdit(job: RepairJobDetail) {
+    setForm({
+      customerMode: "existing",
+      customerId: job.customerId ?? "",
+      customerName: job.customer,
+      customerPhone: job.phone,
+      customerEmail: job.email,
+      customerAddress: job.address,
+      vehicleMode: "existing",
+      vehicleId: job.vehicleId ?? "",
+      registration: job.reg,
+      model: job.model,
+      make: job.make,
+      vehicleType: job.type,
+      year: job.year ? String(job.year) : "",
+      colour: job.colour,
+      receivedDate: job.receivedAt || nowDateTimeLocal(),
+      expectedCompletion: job.expectedCompletion ?? "",
+      priority: job.priority,
+      mechanicId: job.mechanicId ?? "",
+      services: job.services || "General Repair",
+      complaint: job.complaint,
+      inspectionNotes: job.inspectionNotes,
+      additionalNotes: job.additionalNotes,
+      estimatedCost: job.cost ? String(job.cost) : "",
+    });
+    setEditingId(job.numericId);
+    setFormError("");
     setMode("create");
     window.scrollTo({ top: 0, behavior: "smooth" });
-  };
+  }
 
-  const handleSubmit = (event: FormEvent, draft = false) => {
+  function selectCustomer(id: string) {
+    const customer = options.customers.find((item) => item.id === id);
+    updateForm({
+      customerId: id,
+      customerName: customer?.name ?? "",
+      customerPhone: customer?.phone ?? "",
+      customerEmail: customer?.email ?? "",
+      customerAddress: customer?.address ?? "",
+    });
+  }
+
+  function selectVehicle(id: string) {
+    const vehicle = options.vehicles.find((item) => item.id === id);
+    if (!vehicle) {
+      updateForm({ vehicleId: id });
+      return;
+    }
+    const customer = options.customers.find((item) => item.id === vehicle.customerId);
+    updateForm({
+      vehicleId: id,
+      registration: vehicle.reg,
+      model: vehicle.model,
+      make: vehicle.make,
+      vehicleType: vehicle.type,
+      customerMode: customer ? "existing" : form.customerMode,
+      customerId: customer ? customer.id : form.customerId,
+      customerName: customer ? customer.name : vehicle.customerName || form.customerName,
+      customerPhone: customer ? customer.phone : form.customerPhone,
+      customerEmail: customer ? customer.email : form.customerEmail,
+      customerAddress: customer ? customer.address : form.customerAddress,
+    });
+  }
+
+  async function handleSubmit(event: FormEvent, draft = false) {
     event.preventDefault();
-    notify(draft ? "Repair job saved as draft" : "JOB-1049 created successfully");
-    setMode("list");
-  };
+    setFormError("");
+
+    if (!editingId) {
+      if (form.customerMode === "existing") {
+        if (!form.customerId) {
+          setFormError("Please select a customer.");
+          return;
+        }
+      } else {
+        if (!form.customerName.trim()) {
+          setFormError("Customer name is required.");
+          return;
+        }
+        if (!form.customerPhone.trim()) {
+          setFormError("Customer phone number is required.");
+          return;
+        }
+      }
+
+      if (form.vehicleMode === "existing") {
+        if (!form.vehicleId) {
+          setFormError("Please select a vehicle.");
+          return;
+        }
+      } else if (!form.registration.trim()) {
+        setFormError("Vehicle registration number is required.");
+        return;
+      }
+
+      if (!draft && !form.complaint.trim()) {
+        setFormError("Customer complaint is required.");
+        return;
+      }
+    }
+
+    setLoading(true);
+
+    try {
+      const repairFields = {
+        expectedCompletion: form.expectedCompletion,
+        priority: form.priority,
+        mechanicId: form.mechanicId || undefined,
+        services: form.services,
+        complaint: form.complaint,
+        inspectionNotes: form.inspectionNotes,
+        additionalNotes: form.additionalNotes,
+        estimatedCost: form.estimatedCost ? Number(form.estimatedCost) : 0,
+      };
+
+      const body = editingId
+        ? repairFields
+        : {
+            customer:
+              form.customerMode === "existing"
+                ? { id: form.customerId }
+                : {
+                    fullName: form.customerName,
+                    phone: form.customerPhone,
+                    email: form.customerEmail,
+                    address: form.customerAddress,
+                  },
+            vehicle:
+              form.vehicleMode === "existing"
+                ? { id: form.vehicleId }
+                : {
+                    registrationNumber: form.registration,
+                    model: form.model,
+                    make: form.make,
+                    typeName: form.vehicleType,
+                    year: form.year ? Number(form.year) : null,
+                    colour: form.colour,
+                  },
+            receivedAt: form.receivedDate,
+            ...repairFields,
+          };
+
+      const res = await fetch(
+        editingId ? `${API_URL}/repair-jobs/${editingId}` : `${API_URL}/repair-jobs`,
+        {
+          method: editingId ? "PATCH" : "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify(body),
+        },
+      );
+
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        setFormError(data.message || "Unable to save the repair job.");
+        return;
+      }
+
+      notify(
+        editingId
+          ? `${data.data.id} updated successfully`
+          : draft
+            ? `${data.data.id} saved as draft`
+            : `${data.data.id} created successfully`,
+      );
+      await loadJobs();
+      await loadOptions();
+      setForm(emptyForm());
+      setEditingId(null);
+      setMode("list");
+    } catch {
+      setFormError("Unable to reach the server. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function openDetails(job: RepairJob, thenEdit = false) {
+    setActionJob(null);
+    setMode("details");
+    setDetail(null);
+    setLoading(true);
+    try {
+      const res = await fetch(`${API_URL}/repair-jobs/${job.numericId}`, {
+        credentials: "include",
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setDetail(data.data);
+        setStatusUpdate(data.data.status);
+        setAssignMechanicId(data.data.mechanicId ?? "");
+        if (thenEdit) startEdit(data.data);
+      } else {
+        notify(data.message || "Unable to load repair job.");
+        setMode("list");
+      }
+    } catch {
+      notify("Unable to reach the server.");
+      setMode("list");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function refreshDetail(id: string) {
+    const res = await fetch(`${API_URL}/repair-jobs/${id}`, { credentials: "include" });
+    const data = await res.json();
+    if (res.ok && data.success) {
+      setDetail(data.data);
+      setStatusUpdate(data.data.status);
+      setAssignMechanicId(data.data.mechanicId ?? "");
+    }
+  }
+
+  async function saveStatus() {
+    if (!detail) return;
+    setSavingStatus(true);
+    try {
+      const res = await fetch(`${API_URL}/repair-jobs/${detail.numericId}/status`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ status: statusUpdate }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        notify(data.message || "Unable to update status.");
+        return;
+      }
+      notify(`Status changed to ${data.data.status}`);
+      await refreshDetail(detail.numericId);
+      await loadJobs();
+    } catch {
+      notify("Unable to reach the server.");
+    } finally {
+      setSavingStatus(false);
+    }
+  }
+
+  async function saveMechanic() {
+    if (!detail) return;
+    setSavingMechanic(true);
+    try {
+      const res = await fetch(`${API_URL}/repair-jobs/${detail.numericId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ mechanicId: assignMechanicId || null }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        notify(data.message || "Unable to assign mechanic.");
+        return;
+      }
+      notify(`Mechanic assigned: ${data.data.mechanic}`);
+      await refreshDetail(detail.numericId);
+      await loadJobs();
+    } catch {
+      notify("Unable to reach the server.");
+    } finally {
+      setSavingMechanic(false);
+    }
+  }
+
+  async function deleteJob(id: string) {
+    if (!detail) return;
+    if (!window.confirm(`Delete repair job ${detail.id}? This cannot be undone.`)) return;
+    setDeleting(true);
+    try {
+      const res = await fetch(`${API_URL}/repair-jobs/${id}`, {
+        method: "DELETE",
+        credentials: "include",
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        notify(data.message || "Unable to delete repair job.");
+        return;
+      }
+      notify(`${detail.id} deleted`);
+      setDetail(null);
+      setMode("list");
+      await loadJobs();
+    } catch {
+      notify("Unable to reach the server.");
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  /* ----------------------------- Create / Edit ---------------------------- */
 
   if (mode === "create") {
+    const editing = Boolean(editingId);
     return (
       <main className="dashboard repair-page">
         <div className="repair-subheader">
@@ -293,79 +765,107 @@ export default function RepairJobs({ notify }: RepairJobsProps) {
             <ArrowLeft size={17} />
           </button>
           <div>
-            <span>Repair Jobs / New Job</span>
-            <h2>Create New Repair Job</h2>
-            <p>Register the vehicle and capture all service requirements.</p>
+            <span>Repair Jobs / {editing ? editingId : "New Job"}</span>
+            <h2>{editing ? `Edit Repair Job ${editingId}` : "Create New Repair Job"}</h2>
+            <p>
+              {editing
+                ? "Update the repair details for this job."
+                : "Register the vehicle and capture all service requirements."}
+            </p>
           </div>
-          <span className="draft-indicator">Draft · Auto-saved just now</span>
+          <span className="draft-indicator">
+            {editing ? "Editing saved job" : "Draft · Not saved yet"}
+          </span>
         </div>
 
         <form className="job-form" onSubmit={(event) => handleSubmit(event)}>
-          {/*  <section className="form-card">
+          {formError && (
+            <div className="login-error" role="alert">
+              <span>{formError}</span>
+            </div>
+          )}
+
+          <section className="form-card">
             <div className="form-card-title">
               <span>
-                <Users size={19} />
+                <User size={19} />
               </span>
               <div>
                 <h3>Customer Information</h3>
                 <p>Select an existing customer or register a new customer.</p>
               </div>
             </div>
-            <div className="mode-tabs">
-              <button
-                type="button"
-                className={customerMode === "existing" ? "active" : ""}
-                onClick={() => setCustomerMode("existing")}
-              >
-                Existing Customer
-              </button>
-              <button
-                type="button"
-                className={customerMode === "new" ? "active" : ""}
-                onClick={() => setCustomerMode("new")}
-              >
-                Register New Customer
-              </button>
-            </div>
+
+            {!editing && (
+              <div className="mode-tabs">
+                <button
+                  type="button"
+                  className={form.customerMode === "existing" ? "active" : ""}
+                  onClick={() => updateForm({ customerMode: "existing" })}
+                >
+                  Existing Customer
+                </button>
+                <button
+                  type="button"
+                  className={form.customerMode === "new" ? "active" : ""}
+                  onClick={() => updateForm({ customerMode: "new" })}
+                >
+                  Register New Customer
+                </button>
+              </div>
+            )}
+
             <div className="form-grid">
-              {customerMode === "existing" && (
+              {form.customerMode === "existing" && !editing && (
                 <Field label="Select Customer" required wide>
-                  <SelectBox defaultValue="Nimal Perera">
-                    <option>Nimal Perera — 077 234 8891</option>
-                    <option>Sachini Fernando — 071 680 2240</option>
-                    <option>Fathima Rizna — 075 330 8677</option>
-                  </SelectBox>
+                  <Select value={form.customerId} onChange={selectCustomer}>
+                    <option value="">Select a customer…</option>
+                    {options.customers.map((customer) => (
+                      <option key={customer.id} value={customer.id}>
+                        {customer.name} — {customer.phone}
+                      </option>
+                    ))}
+                  </Select>
                 </Field>
               )}
+
               <Field label="Customer Name" required>
                 <input
                   required
-                  defaultValue={customerMode === "existing" ? "Nimal Perera" : ""}
+                  value={form.customerName}
+                  disabled={editing}
+                  onChange={(event) => updateForm({ customerName: event.target.value })}
                   placeholder="Full name"
                 />
               </Field>
               <Field label="Phone Number" required>
                 <input
                   required
-                  defaultValue={customerMode === "existing" ? "077 234 8891" : ""}
+                  value={form.customerPhone}
+                  disabled={editing}
+                  onChange={(event) => updateForm({ customerPhone: event.target.value })}
                   placeholder="07X XXX XXXX"
                 />
               </Field>
               <Field label="Email Address">
                 <input
                   type="email"
-                  defaultValue={customerMode === "existing" ? "nimal.perera@gmail.com" : ""}
+                  value={form.customerEmail}
+                  disabled={editing}
+                  onChange={(event) => updateForm({ customerEmail: event.target.value })}
                   placeholder="customer@email.com"
                 />
               </Field>
               <Field label="Address" wide>
                 <input
-                  defaultValue={customerMode === "existing" ? "42/6, Temple Road, Nugegoda" : ""}
+                  value={form.customerAddress}
+                  disabled={editing}
+                  onChange={(event) => updateForm({ customerAddress: event.target.value })}
                   placeholder="Street, city and district"
                 />
               </Field>
             </div>
-          </section>*/}
+          </section>
 
           <section className="form-card">
             <div className="form-card-title">
@@ -377,68 +877,99 @@ export default function RepairJobs({ notify }: RepairJobsProps) {
                 <p>Select a registered vehicle or add a new one.</p>
               </div>
             </div>
-            <div className="mode-tabs">
-              <button
-                type="button"
-                className={vehicleMode === "existing" ? "active" : ""}
-                onClick={() => setVehicleMode("existing")}
-              >
-                Existing Vehicle
-              </button>
-              <button
-                type="button"
-                className={vehicleMode === "new" ? "active" : ""}
-                onClick={() => setVehicleMode("new")}
-              >
-                Register New Vehicle
-              </button>
-            </div>
+
+            {!editing && (
+              <div className="mode-tabs">
+                <button
+                  type="button"
+                  className={form.vehicleMode === "existing" ? "active" : ""}
+                  onClick={() => updateForm({ vehicleMode: "existing" })}
+                >
+                  Existing Vehicle
+                </button>
+                <button
+                  type="button"
+                  className={form.vehicleMode === "new" ? "active" : ""}
+                  onClick={() => updateForm({ vehicleMode: "new" })}
+                >
+                  Register New Vehicle
+                </button>
+              </div>
+            )}
+
             <div className="form-grid form-grid-3">
-              {vehicleMode === "existing" && (
+              {form.vehicleMode === "existing" && !editing && (
                 <Field label="Select Vehicle" required wide>
-                  <SelectBox defaultValue="CAA-4587">
-                    <option value="CAA-4587">CAA-4587 — Toyota Prius 2015</option>
-                    <option value="WP KR-7741">WP KR-7741 — Suzuki Alto 2018</option>
-                  </SelectBox>
+                  <Select value={form.vehicleId} onChange={selectVehicle}>
+                    <option value="">Select a vehicle…</option>
+                    {options.vehicles.map((vehicle) => (
+                      <option key={vehicle.id} value={vehicle.id}>
+                        {vehicle.reg} — {vehicle.make} {vehicle.model}
+                      </option>
+                    ))}
+                  </Select>
                 </Field>
               )}
+
               <Field label="Registration Number" required>
                 <input
                   required
-                  defaultValue={vehicleMode === "existing" ? "CAA-4587" : ""}
+                  value={form.registration}
+                  disabled={editing}
+                  onChange={(event) => updateForm({ registration: event.target.value })}
                   placeholder="e.g. CAA-4587"
                 />
               </Field>
-              {/*<Field label="Vehicle Type" required>
-                <SelectBox defaultValue="Car">
-                  <option>Motorbike</option>
-                  <option>Three-Wheeler</option>
-                  <option>Car</option>
-                  <option>Van</option>
-                  <option>Lorry</option>
-                  <option>Other</option>
-                </SelectBox>
+              <Field label="Vehicle Type">
+                <Select
+                  value={form.vehicleType}
+                  onChange={(value) => updateForm({ vehicleType: value })}
+                  disabled={editing}
+                >
+                  {(options.vehicleTypes.length
+                    ? options.vehicleTypes
+                    : ["Car", "Van", "Lorry", "Motorbike", "Three-Wheeler", "Other"]
+                  ).map((type) => (
+                    <option key={type} value={type}>
+                      {type}
+                    </option>
+                  ))}
+                </Select>
               </Field>
-              <Field label="Brand" required>
+              <Field label="Make">
                 <input
-                  required
-                  defaultValue={vehicleMode === "existing" ? "Toyota" : ""}
+                  value={form.make}
+                  disabled={editing}
+                  onChange={(event) => updateForm({ make: event.target.value })}
                   placeholder="e.g. Toyota"
                 />
-              </Field>*/}
+              </Field>
               <Field label="Model" required>
                 <input
                   required
-                  defaultValue={vehicleMode === "existing" ? "Prius" : ""}
+                  value={form.model}
+                  disabled={editing}
+                  onChange={(event) => updateForm({ model: event.target.value })}
                   placeholder="e.g. Prius"
                 />
               </Field>
-              {/*<Field label="Current Mileage">
-                <div className="input-suffix">
-                  <input type="number" defaultValue="128450" />
-                  <span>km</span>
-                </div>
-              </Field>*/}
+              <Field label="Year">
+                <input
+                  type="number"
+                  value={form.year}
+                  disabled={editing}
+                  onChange={(event) => updateForm({ year: event.target.value })}
+                  placeholder="e.g. 2018"
+                />
+              </Field>
+              <Field label="Colour">
+                <input
+                  value={form.colour}
+                  disabled={editing}
+                  onChange={(event) => updateForm({ colour: event.target.value })}
+                  placeholder="e.g. Pearl White"
+                />
+              </Field>
             </div>
           </section>
 
@@ -454,111 +985,111 @@ export default function RepairJobs({ notify }: RepairJobsProps) {
             </div>
             <div className="form-grid form-grid-3">
               <Field label="Job ID">
-                <input value="JOB-1049" disabled />
+                <input value={editing ? editingId ?? "" : "Auto-generated"} disabled />
               </Field>
               <Field label="Received Date" required>
-                <input required type="datetime-local" defaultValue="2026-05-24T14:30" />
+                <input
+                  required
+                  type="datetime-local"
+                  value={form.receivedDate}
+                  onChange={(event) => updateForm({ receivedDate: event.target.value })}
+                  disabled={editing}
+                />
               </Field>
-              <Field label="Expected Completion" required>
-                <input required type="date" defaultValue="2026-05-27" />
+              <Field label="Expected Completion">
+                <input
+                  type="date"
+                  value={form.expectedCompletion}
+                  onChange={(event) => updateForm({ expectedCompletion: event.target.value })}
+                />
               </Field>
               <Field label="Priority" required>
-                <SelectBox defaultValue="Medium">
-                  <option>Low</option>
-                  <option>Medium</option>
-                  <option>High</option>
-                  <option>Urgent</option>
-                </SelectBox>
+                <Select
+                  value={form.priority}
+                  onChange={(value) => updateForm({ priority: value as Priority })}
+                >
+                  {PRIORITY_OPTIONS.map((priority) => (
+                    <option key={priority}>{priority}</option>
+                  ))}
+                </Select>
               </Field>
               <Field label="Assign Mechanic">
-                <SelectBox defaultValue="Kasun Silva">
-                  <option>Kasun Silva</option>
-                  <option>Ruwan Jayasuriya</option>
-                  <option>Dinesh Kumara</option>
-                  <option>Ajith Fernando</option>
-                </SelectBox>
+                <Select
+                  value={form.mechanicId}
+                  onChange={(value) => updateForm({ mechanicId: value })}
+                >
+                  <option value="">Unassigned</option>
+                  {options.mechanics.map((mechanicOption) => (
+                    <option key={mechanicOption.id} value={mechanicOption.id}>
+                      {mechanicOption.name}
+                    </option>
+                  ))}
+                </Select>
               </Field>
               <Field label="Required Services">
-                <SelectBox defaultValue="General Repair">
-                  <option>General Repair</option>
-                  <option>Full Service</option>
-                  <option>Engine Repair</option>
-                  <option>Electrical Repair</option>
-                  <option>Body Repair</option>
-                </SelectBox>
+                <Select
+                  value={form.services}
+                  onChange={(value) => updateForm({ services: value })}
+                >
+                  {SERVICE_OPTIONS.map((service) => (
+                    <option key={service}>{service}</option>
+                  ))}
+                </Select>
               </Field>
-              <Field label="Customer Complaint" required wide>
+              <Field label="Estimated Cost" wide>
+                <div className="input-suffix">
+                  <input
+                    type="number"
+                    min="0"
+                    value={form.estimatedCost}
+                    onChange={(event) => updateForm({ estimatedCost: event.target.value })}
+                    placeholder="0"
+                  />
+                  <span>LKR</span>
+                </div>
+              </Field>
+              <Field label="Customer Complaint" required={!editing} wide>
                 <textarea
-                  required
-                  defaultValue="Engine warning light is on. Customer reports reduced power and unusual vibration when accelerating."
+                  required={!editing}
+                  value={form.complaint}
+                  onChange={(event) => updateForm({ complaint: event.target.value })}
+                  placeholder="Describe the reported issue…"
                 />
               </Field>
               <Field label="Initial Inspection Notes" wide>
-                <textarea placeholder="Record visible issues, diagnostic findings and condition at receipt..." />
+                <textarea
+                  value={form.inspectionNotes}
+                  onChange={(event) => updateForm({ inspectionNotes: event.target.value })}
+                  placeholder="Record visible issues, diagnostic findings and condition at receipt..."
+                />
               </Field>
               <Field label="Additional Notes" wide>
-                <textarea placeholder="Add internal notes or special customer requests..." />
+                <textarea
+                  value={form.additionalNotes}
+                  onChange={(event) => updateForm({ additionalNotes: event.target.value })}
+                  placeholder="Add internal notes or special customer requests..."
+                />
               </Field>
             </div>
           </section>
 
-          {/*<section className="form-card">
-            <div className="form-card-title">
-              <span>
-                <ImagePlus size={19} />
-              </span>
-              <div>
-                <h3>Vehicle Images & Attachments</h3>
-                <p>Upload inspection photos, documents or diagnostic reports.</p>
-              </div>
-            </div>
-            <label className="upload-zone">
-              <input
-                type="file"
-                multiple
-                accept="image/*,.pdf"
-                onChange={(event) =>
-                  setAttachments(Array.from(event.target.files ?? []).map((file) => file.name))
-                }
-              />
-              <span>
-                <ImagePlus size={23} />
-              </span>
-              <b>Drop files here or click to browse</b>
-              <small>PNG, JPG or PDF up to 10 MB each</small>
-            </label>
-            {!!attachments.length && (
-              <div className="attachment-list">
-                {attachments.map((file) => (
-                  <span key={file}>
-                    <FileText size={14} />
-                    {file}
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setAttachments((items) => items.filter((item) => item !== file))
-                      }
-                    >
-                      <X size={13} />
-                    </button>
-                  </span>
-                ))}
-              </div>
-            )}
-          </section>*/}
-
           <div className="form-actions">
-            <button type="button" onClick={() => setMode("list")}>
+            <button type="button" onClick={() => setMode("list")} disabled={loading}>
               Cancel
             </button>
-            <button
-              type="button"
-              onClick={(event) => handleSubmit(event as unknown as FormEvent, true)}
-            >
-              <Save size={16} /> Save Draft
-            </button>
-            <button type="submit" className="primary-action">
-              <Plus size={16} /> Create Job
+            {!editing && (
+              <button
+                type="button"
+                onClick={(event) =>
+                  handleSubmit(event as unknown as FormEvent, true)
+                }
+                disabled={loading}
+              >
+                <Save size={16} /> Save Draft
+              </button>
+            )}
+            <button type="submit" className="primary-action" disabled={loading}>
+              <Plus size={16} /> {loading ? "Saving…" : editing ? "Save Changes" : "Create Job"}
             </button>
           </div>
         </form>
@@ -566,7 +1097,31 @@ export default function RepairJobs({ notify }: RepairJobsProps) {
     );
   }
 
+  /* ------------------------------- Details -------------------------------- */
+
   if (mode === "details") {
+    if (!detail) {
+      return (
+        <main className="dashboard repair-page">
+          <div className="repair-subheader">
+            <button className="back-button" onClick={() => setMode("list")}>
+              <ArrowLeft size={17} />
+            </button>
+            <div>
+              <span>Repair Jobs</span>
+              <h2>Loading job…</h2>
+              <p>Fetching the latest details from the database.</p>
+            </div>
+          </div>
+        </main>
+      );
+    }
+
+    const statusIndex = (() => {
+      const effective = detail.status === "Waiting for Parts" ? "In Progress" : detail.status;
+      return TIMELINE_STAGES.indexOf(effective);
+    })();
+
     return (
       <main className="dashboard repair-page">
         <div className="repair-subheader detail-header">
@@ -574,18 +1129,25 @@ export default function RepairJobs({ notify }: RepairJobsProps) {
             <ArrowLeft size={17} />
           </button>
           <div>
-            <span>Repair Jobs / {selectedJob.id}</span>
+            <span>Repair Jobs / {detail.id}</span>
             <h2>
-              {selectedJob.id} <JobBadge status={selectedJob.status} />
+              {detail.id} <JobBadge status={detail.status} />
             </h2>
-            <p>Created on {selectedJob.date} at 8:35 AM by Chamal</p>
+            <p>Created on {detail.date}</p>
           </div>
           <div className="detail-actions">
             <button onClick={() => notify("Job card sent to printer")}>
               <Printer size={15} /> Print Job Card
             </button>
-            <button className="primary-action" onClick={openForm}>
+            <button className="primary-action" onClick={() => startEdit(detail)}>
               <Edit3 size={15} /> Edit Job
+            </button>
+            <button
+              onClick={() => deleteJob(detail.numericId)}
+              disabled={deleting}
+              title="Delete repair job"
+            >
+              <X size={15} /> {deleting ? "Deleting…" : "Delete"}
             </button>
           </div>
         </div>
@@ -594,20 +1156,47 @@ export default function RepairJobs({ notify }: RepairJobsProps) {
           <div className="detail-main">
             <article className="detail-card">
               <div className="detail-card-title">
-                <h3>Repair Progress</h3>
-                <p>Current stage and job history</p>
+                <div>
+                  <h3>Repair Progress</h3>
+                  <p>Current stage and job history</p>
+                </div>
+                <div className="detail-actions">
+                  <Select value={statusUpdate} onChange={setStatusUpdate}>
+                    {STATUS_OPTIONS.map((option) => (
+                      <option key={option}>{option}</option>
+                    ))}
+                  </Select>
+                  <button onClick={saveStatus} disabled={savingStatus || statusUpdate === detail.status}>
+                    {savingStatus ? "Saving…" : "Update Status"}
+                  </button>
+                </div>
               </div>
               <div className="repair-timeline">
-                {timeline.map((item, index) => (
-                  <div
-                    className={`${item.done ? "done" : ""} ${item.active ? "active" : ""}`}
-                    key={item.label}
-                  >
-                    <span>{item.done ? <Check size={14} /> : index + 1}</span>
-                    <b>{item.label}</b>
-                    <small>{item.meta}</small>
+                {TIMELINE_STAGES.map((stage, index) => {
+                  const done = statusIndex >= 0 && index <= statusIndex;
+                  const active = index === statusIndex;
+                  const historyItem = [...detail.history]
+                    .reverse()
+                    .find((item) => item.status === stage);
+                  return (
+                    <div className={`${done ? "done" : ""} ${active ? "active" : ""}`} key={stage}>
+                      <span>{done ? <Check size={14} /> : index + 1}</span>
+                      <b>{stage}</b>
+                      <small>
+                        {historyItem ? formatHistoryDate(historyItem.changedAt) : done ? "Done" : "Pending"}
+                      </small>
+                    </div>
+                  );
+                })}
+                {detail.status === "Waiting for Parts" && (
+                  <div className="active">
+                    <span>
+                      <Clock3 size={14} />
+                    </span>
+                    <b>Waiting for Parts</b>
+                    <small>Current status</small>
                   </div>
-                ))}
+                )}
               </div>
             </article>
 
@@ -615,13 +1204,18 @@ export default function RepairJobs({ notify }: RepairJobsProps) {
               <article className="detail-card info-card">
                 <div className="detail-card-title">
                   <h3>Customer Information</h3>
-                  <button onClick={() => notify("Customer profile opened")}>View profile</button>
                 </div>
                 <div className="person-heading">
-                  <span>NP</span>
+                  <span>
+                    {detail.customer
+                      .split(" ")
+                      .slice(0, 2)
+                      .map((part) => part[0]?.toUpperCase() ?? "")
+                      .join("") || "C"}
+                  </span>
                   <div>
-                    <b>{selectedJob.customer}</b>
-                    <small>Customer since January 2021</small>
+                    <b>{detail.customer}</b>
+                    <small>Customer record</small>
                   </div>
                 </div>
                 <dl>
@@ -629,52 +1223,52 @@ export default function RepairJobs({ notify }: RepairJobsProps) {
                     <dt>
                       <Phone size={14} /> Phone
                     </dt>
-                    <dd>{selectedJob.phone}</dd>
+                    <dd>{detail.phone || "—"}</dd>
                   </div>
                   <div>
                     <dt>
                       <Mail size={14} /> Email
                     </dt>
-                    <dd>nimal.perera@gmail.com</dd>
+                    <dd>{detail.email || "—"}</dd>
                   </div>
                   <div>
                     <dt>
                       <MapPin size={14} /> Address
                     </dt>
-                    <dd>42/6, Temple Road, Nugegoda</dd>
+                    <dd>{detail.address || "—"}</dd>
                   </div>
                 </dl>
               </article>
+
               <article className="detail-card info-card">
                 <div className="detail-card-title">
                   <h3>Vehicle Information</h3>
-                  <button onClick={() => notify("Vehicle history opened")}>Vehicle history</button>
                 </div>
                 <div className="vehicle-heading">
                   <span>
                     <Car size={22} />
                   </span>
                   <div>
-                    <b>{selectedJob.model}</b>
-                    <small>{selectedJob.reg}</small>
+                    <b>{detail.model || detail.make || "Vehicle"}</b>
+                    <small>{detail.reg}</small>
                   </div>
                 </div>
                 <dl className="vehicle-specs">
                   <div>
                     <dt>Type</dt>
-                    <dd>{selectedJob.type}</dd>
+                    <dd>{detail.type || "—"}</dd>
                   </div>
                   <div>
                     <dt>Year</dt>
-                    <dd>2015</dd>
+                    <dd>{detail.year ?? "—"}</dd>
                   </div>
                   <div>
                     <dt>Colour</dt>
-                    <dd>Pearl White</dd>
+                    <dd>{detail.colour || "—"}</dd>
                   </div>
                   <div>
-                    <dt>Mileage</dt>
-                    <dd>128,450 km</dd>
+                    <dt>Make</dt>
+                    <dd>{detail.make || "—"}</dd>
                   </div>
                 </dl>
               </article>
@@ -686,37 +1280,24 @@ export default function RepairJobs({ notify }: RepairJobsProps) {
               </div>
               <div>
                 <span>Customer Complaint</span>
-                <p>
-                  Engine warning light is on. Customer reports reduced power and unusual vibration
-                  when accelerating, particularly above 60 km/h.
-                </p>
+                <p>{detail.complaint || "No complaint recorded."}</p>
               </div>
               <div>
                 <span>Inspection Findings</span>
-                <p>
-                  Diagnostic scan indicates ignition misfire on cylinder 3. Spark plugs show
-                  excessive wear. Engine oil level is below the recommended minimum and the air
-                  filter requires replacement.
-                </p>
+                <p>{detail.inspectionNotes || "No inspection notes recorded."}</p>
               </div>
               <div>
                 <span>Additional Notes</span>
-                <p>
-                  Customer requested a call before any additional work exceeding LKR 5,000 is
-                  performed.
-                </p>
+                <p>{detail.additionalNotes || "No additional notes."}</p>
               </div>
             </article>
 
             <article className="detail-card services-card">
               <div className="detail-card-title">
                 <div>
-                  <h3>Services & Parts</h3>
+                  <h3>Services &amp; Parts</h3>
                   <p>Labour and inventory allocated to this job</p>
                 </div>
-                <button onClick={() => notify("Add service panel opened")}>
-                  <Plus size={14} /> Add Item
-                </button>
               </div>
               <table>
                 <thead>
@@ -729,62 +1310,47 @@ export default function RepairJobs({ notify }: RepairJobsProps) {
                   </tr>
                 </thead>
                 <tbody>
-                  <tr>
-                    <td>
-                      <b>Engine diagnostic & tune-up</b>
-                      <small>SRV-ENG-04</small>
-                    </td>
-                    <td>
-                      <span className="item-type service">Service</span>
-                    </td>
-                    <td>1</td>
-                    <td>LKR 8,500</td>
-                    <td>
-                      <b>LKR 8,500</b>
-                    </td>
-                  </tr>
-                  <tr>
-                    <td>
-                      <b>NGK Iridium Spark Plug</b>
-                      <small>NGK-IFR5T11</small>
-                    </td>
-                    <td>
-                      <span className="item-type part">Part</span>
-                    </td>
-                    <td>4</td>
-                    <td>LKR 4,250</td>
-                    <td>
-                      <b>LKR 17,000</b>
-                    </td>
-                  </tr>
-                  <tr>
-                    <td>
-                      <b>Toyota Genuine Engine Oil 5W-30</b>
-                      <small>TGO-5W30-4L</small>
-                    </td>
-                    <td>
-                      <span className="item-type part">Part</span>
-                    </td>
-                    <td>1</td>
-                    <td>LKR 12,500</td>
-                    <td>
-                      <b>LKR 12,500</b>
-                    </td>
-                  </tr>
-                  <tr>
-                    <td>
-                      <b>Engine oil & filter replacement</b>
-                      <small>SRV-OIL-01</small>
-                    </td>
-                    <td>
-                      <span className="item-type service">Service</span>
-                    </td>
-                    <td>1</td>
-                    <td>LKR 4,500</td>
-                    <td>
-                      <b>LKR 4,500</b>
-                    </td>
-                  </tr>
+                  {detail.labour.map((item) => (
+                    <tr key={`labour-${item.id}`}>
+                      <td>
+                        <b>{item.description}</b>
+                        <small>Labour</small>
+                      </td>
+                      <td>
+                        <span className="item-type service">Service</span>
+                      </td>
+                      <td>{item.quantity}</td>
+                      <td>{lkr(item.unitPrice)}</td>
+                      <td>
+                        <b>{lkr(item.subtotal)}</b>
+                      </td>
+                    </tr>
+                  ))}
+                  {detail.parts.map((item) => (
+                    <tr key={`part-${item.id}`}>
+                      <td>
+                        <b>{item.name}</b>
+                        <small>{item.code}</small>
+                      </td>
+                      <td>
+                        <span className="item-type part">Part</span>
+                      </td>
+                      <td>{item.quantity}</td>
+                      <td>{lkr(item.unitPrice)}</td>
+                      <td>
+                        <b>{lkr(item.subtotal)}</b>
+                      </td>
+                    </tr>
+                  ))}
+                  {!detail.labour.length && !detail.parts.length && (
+                    <tr>
+                      <td colSpan={5} className="no-jobs">
+                        <FileText size={20} />
+                        <b>No parts or services added yet</b>
+                        <span>Parts and labour will appear here once recorded.</span>
+                      </td>
+                    </tr>
+                  )}
                 </tbody>
               </table>
             </article>
@@ -794,31 +1360,41 @@ export default function RepairJobs({ notify }: RepairJobsProps) {
             <article className="detail-card assignment-card">
               <div className="detail-card-title">
                 <h3>Assigned Mechanic</h3>
-                <button onClick={() => notify("Mechanic assignment opened")}>
-                  <Edit3 size={14} />
-                </button>
               </div>
               <div className="assigned-person">
-                <span>{selectedJob.initials}</span>
+                <span>{detail.initials}</span>
                 <div>
-                  <b>{selectedJob.mechanic}</b>
-                  <small>Senior Technician</small>
+                  <b>{detail.mechanic}</b>
+                  <small>{detail.mechanicId ? "Technician" : "Not assigned"}</small>
                 </div>
-                <i>Available</i>
+                <i>{detail.mechanicId ? "Available" : "Unassigned"}</i>
               </div>
               <div className="job-meta">
                 <div>
                   <span>Priority</span>
-                  <b className="priority high">{selectedJob.priority}</b>
+                  <b className={`priority ${detail.priority.toLowerCase()}`}>{detail.priority}</b>
                 </div>
                 <div>
                   <span>Expected Completion</span>
-                  <b>27 May 2026</b>
+                  <b>{detail.expectedCompletion || "—"}</b>
                 </div>
                 <div>
-                  <span>Bay Assignment</span>
-                  <b>Service Bay 03</b>
+                  <span>Current Status</span>
+                  <b>{detail.status}</b>
                 </div>
+              </div>
+              <div className="form-actions" style={{ marginTop: 16 }}>
+                <Select value={assignMechanicId} onChange={setAssignMechanicId}>
+                  <option value="">Unassigned</option>
+                  {options.mechanics.map((mechanicOption) => (
+                    <option key={mechanicOption.id} value={mechanicOption.id}>
+                      {mechanicOption.name}
+                    </option>
+                  ))}
+                </Select>
+                <button onClick={saveMechanic} disabled={savingMechanic}>
+                  {savingMechanic ? "Saving…" : "Assign"}
+                </button>
               </div>
             </article>
 
@@ -828,11 +1404,11 @@ export default function RepairJobs({ notify }: RepairJobsProps) {
               </div>
               <div>
                 <span>Parts total</span>
-                <b>LKR 29,500</b>
+                <b>{lkr(detail.partsTotal)}</b>
               </div>
               <div>
                 <span>Labour total</span>
-                <b>LKR 13,000</b>
+                <b>{lkr(detail.labourTotal)}</b>
               </div>
               <div>
                 <span>Discount</span>
@@ -844,50 +1420,54 @@ export default function RepairJobs({ notify }: RepairJobsProps) {
               </div>
               <div className="cost-total">
                 <span>Estimated Total</span>
-                <strong>LKR 42,500</strong>
+                <strong>{lkr(detail.estimatedTotal)}</strong>
               </div>
-              <button onClick={() => notify("Estimate EST-0872 opened")}>
-                <FileText size={15} /> View Estimate EST-0872
-              </button>
             </article>
 
             <article className="detail-card activity-card">
               <div className="detail-card-title">
                 <h3>Recent Activity</h3>
               </div>
-              <div>
-                <span>
-                  <UserCheck size={14} />
-                </span>
+              {detail.history.length ? (
+                [...detail.history]
+                  .reverse()
+                  .slice(0, 6)
+                  .map((item) => (
+                    <div key={item.id}>
+                      <span>
+                        {item.status === "Completed" || item.status === "Delivered" ? (
+                          <ClipboardCheck size={14} />
+                        ) : item.status === "In Progress" ? (
+                          <Wrench size={14} />
+                        ) : (
+                          <FileText size={14} />
+                        )}
+                      </span>
+                      <p>
+                        <b>
+                          {item.oldStatus
+                            ? `${item.oldStatus} → ${item.status}`
+                            : `Status set to ${item.status}`}
+                        </b>
+                        <small>
+                          {item.changedBy} · {formatHistoryDate(item.changedAt)}
+                        </small>
+                      </p>
+                    </div>
+                  ))
+              ) : (
                 <p>
-                  <b>Job assigned to Kasun Silva</b>
-                  <small>Today at 11:25 AM</small>
+                  <small>No activity recorded yet.</small>
                 </p>
-              </div>
-              <div>
-                <span>
-                  <ClipboardCheck size={14} />
-                </span>
-                <p>
-                  <b>Estimate approved by customer</b>
-                  <small>Today at 11:05 AM</small>
-                </p>
-              </div>
-              <div>
-                <span>
-                  <FileText size={14} />
-                </span>
-                <p>
-                  <b>Estimate EST-0872 created</b>
-                  <small>Today at 10:15 AM</small>
-                </p>
-              </div>
+              )}
             </article>
           </aside>
         </section>
       </main>
     );
   }
+
+  /* -------------------------------- List ---------------------------------- */
 
   return (
     <main className="dashboard repair-page">
@@ -935,37 +1515,19 @@ export default function RepairJobs({ notify }: RepairJobsProps) {
             <span>Status</span>
             <select value={status} onChange={(event) => setStatus(event.target.value)}>
               <option>All Statuses</option>
-              <option>Received</option>
-              <option>Inspection</option>
-              <option>Waiting for Approval</option>
-              <option>In Progress</option>
-              <option>Waiting for Parts</option>
-              <option>Quality Check</option>
-              <option>Completed</option>
-              <option>Delivered</option>
+              {STATUS_OPTIONS.map((option) => (
+                <option key={option}>{option}</option>
+              ))}
             </select>
             <ChevronDown size={13} />
           </label>
-          {/*<label>
-            <span>Vehicle Type</span>
-            <select value={vehicleType} onChange={(event) => setVehicleType(event.target.value)}>
-              <option>All Vehicles</option>
-              <option>Motorbike</option>
-              <option>Three-Wheeler</option>
-              <option>Car</option>
-              <option>Van</option>
-              <option>Lorry</option>
-            </select>
-            <ChevronDown size={13} />
-          </label>*/}
           <label>
             <span>Mechanic</span>
             <select value={mechanic} onChange={(event) => setMechanic(event.target.value)}>
               <option>All Mechanics</option>
-              <option>Kasun Silva</option>
-              <option>Ruwan Jayasuriya</option>
-              <option>Dinesh Kumara</option>
-              <option>Ajith Fernando</option>
+              {mechanicOptions.map((name) => (
+                <option key={name}>{name}</option>
+              ))}
             </select>
             <ChevronDown size={13} />
           </label>
@@ -975,11 +1537,11 @@ export default function RepairJobs({ notify }: RepairJobsProps) {
               <option>Today</option>
               <option>This Week</option>
               <option>This Month</option>
-              <option>Custom Range</option>
+              <option>All Time</option>
             </select>
             <CalendarDays size={13} />
           </label>
-          <button className="filter-button" onClick={() => notify("Advanced filters opened")}>
+          <button className="filter-button" onClick={loadJobs} title="Refresh">
             <Filter size={16} />
           </button>
         </div>
@@ -987,7 +1549,11 @@ export default function RepairJobs({ notify }: RepairJobsProps) {
         <div className="repair-table-heading">
           <div>
             <h3>All Repair Jobs</h3>
-            <p>{filteredJobs.length} jobs found · Updated just now</p>
+            <p>
+              {loaded
+                ? `${filteredJobs.length} jobs found · Updated just now`
+                : "Loading jobs…"}
+            </p>
           </div>
           <button onClick={() => notify("Table settings opened")}>
             <Settings2 size={15} /> Columns
@@ -1013,7 +1579,7 @@ export default function RepairJobs({ notify }: RepairJobsProps) {
             </thead>
             <tbody>
               {filteredJobs.map((job) => (
-                <tr key={job.id}>
+                <tr key={job.numericId}>
                   <td>
                     <input type="checkbox" aria-label={`Select ${job.id}`} />
                   </td>
@@ -1041,34 +1607,37 @@ export default function RepairJobs({ notify }: RepairJobsProps) {
                     </span>
                   </td>
                   <td>
-                    <span className={`priority ${job.priority.toLowerCase()}`}>{job.priority}</span>
+                    <span className={`priority ${job.priority.toLowerCase()}`}>
+                      {job.priority}
+                    </span>
                   </td>
                   <td>
                     <JobBadge status={job.status} />
                   </td>
                   <td>
-                    <b>{job.cost}</b>
+                    <b>{lkr(job.cost)}</b>
                   </td>
                   <td className="action-cell">
                     <button
                       className="row-menu"
-                      onClick={() => setActionJob(actionJob === job.id ? null : job.id)}
+                      onClick={() => setActionJob(actionJob === job.numericId ? null : job.numericId)}
                       aria-label={`Actions for ${job.id}`}
                     >
                       <MoreHorizontal size={18} />
                     </button>
-                    {actionJob === job.id && (
+                    {actionJob === job.numericId && (
                       <div className="job-actions-menu">
                         <button onClick={() => openDetails(job)}>
                           <Eye size={14} /> View Job Details
                         </button>
-                        <button onClick={openForm}>
+                        <button onClick={() => openDetails(job, true)}>
                           <Edit3 size={14} /> Edit Job
                         </button>
                         <button
                           onClick={() => {
                             setActionJob(null);
-                            notify(`Assign mechanic for ${job.id}`);
+                            openDetails(job);
+                            notify(`Assign a mechanic for ${job.id} from the job details.`);
                           }}
                         >
                           <UserCheck size={14} /> Assign Mechanic
@@ -1076,7 +1645,8 @@ export default function RepairJobs({ notify }: RepairJobsProps) {
                         <button
                           onClick={() => {
                             setActionJob(null);
-                            notify(`Update status for ${job.id}`);
+                            openDetails(job);
+                            notify(`Update the status for ${job.id} from the job details.`);
                           }}
                         >
                           <Settings2 size={14} /> Update Status
@@ -1106,8 +1676,12 @@ export default function RepairJobs({ notify }: RepairJobsProps) {
                 <tr>
                   <td className="no-jobs" colSpan={10}>
                     <Search size={22} />
-                    <b>No repair jobs found</b>
-                    <span>Try changing your search or filters.</span>
+                    <b>{loaded ? "No repair jobs found" : "Loading repair jobs…"}</b>
+                    <span>
+                      {loaded
+                        ? "Create a new job or change your search and filters."
+                        : "Fetching records from the database."}
+                    </span>
                   </td>
                 </tr>
               )}
@@ -1116,30 +1690,14 @@ export default function RepairJobs({ notify }: RepairJobsProps) {
         </div>
         <div className="repair-pagination">
           <span>
-            Showing 1–{filteredJobs.length} of {filteredJobs.length || 0} jobs
+            Showing 1–{filteredJobs.length} of {filteredJobs.length} jobs
           </span>
           <div>
-            <button
-              disabled={page === 1}
-              onClick={() => setPage((value) => Math.max(1, value - 1))}
-            >
+            <button disabled>
               <ChevronLeft size={14} />
             </button>
-            {[1, 2, 3].map((item) => (
-              <button
-                className={page === item ? "active" : ""}
-                onClick={() => setPage(item)}
-                key={item}
-              >
-                {item}
-              </button>
-            ))}
-            <span>…</span>
-            <button onClick={() => setPage(8)}>8</button>
-            <button
-              disabled={page === 8}
-              onClick={() => setPage((value) => Math.min(8, value + 1))}
-            >
+            <button className="active">1</button>
+            <button disabled>
               <ChevronRight size={14} />
             </button>
           </div>
@@ -1147,4 +1705,30 @@ export default function RepairJobs({ notify }: RepairJobsProps) {
       </section>
     </main>
   );
+}
+
+function matchesDate(job: RepairJob, range: string): boolean {
+  if (range === "All Time" || !job.createdAt) return true;
+  const created = new Date(job.createdAt);
+  const now = new Date();
+  if (Number.isNaN(created.getTime())) return true;
+
+  if (range === "Today") {
+    return (
+      created.getFullYear() === now.getFullYear() &&
+      created.getMonth() === now.getMonth() &&
+      created.getDate() === now.getDate()
+    );
+  }
+  if (range === "This Week") {
+    const weekAgo = new Date(now);
+    weekAgo.setDate(now.getDate() - 7);
+    return created >= weekAgo;
+  }
+  if (range === "This Month") {
+    return (
+      created.getFullYear() === now.getFullYear() && created.getMonth() === now.getMonth()
+    );
+  }
+  return true;
 }

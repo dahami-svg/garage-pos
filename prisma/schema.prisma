@@ -61,6 +61,7 @@ model employees {
   updated_at    DateTime      @default(now()) @db.Timestamp(0)
   users         users?        @relation(fields: [user_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "employees_user_ibfk")
   attendances   attendances[]
+  repair_jobs   repair_jobs[] @relation("repair_job_mechanic")
 
   @@index([user_id], map: "idx_employee_user")
   @@index([phone], map: "idx_employee_phone")
@@ -71,8 +72,12 @@ model customers {
   customer_code String     @unique(map: "customer_code") @db.VarChar(30)
   full_name     String     @db.VarChar(150)
   phone         String     @db.VarChar(30)
+  alt_phone     String?    @db.VarChar(30)
   email         String?    @db.VarChar(150)
   address       String?    @db.Text
+  city          String?    @db.VarChar(100)
+  customer_type String     @default("Individual") @db.VarChar(20)
+  is_active     Boolean    @default(true)
   notes         String?    @db.Text
   created_at    DateTime   @default(now()) @db.Timestamp(0)
   updated_at    DateTime   @default(now()) @db.Timestamp(0)
@@ -80,6 +85,7 @@ model customers {
   payments      payments[]
   sales         sales[]
   vehicles      vehicles[]
+  repair_jobs   repair_jobs[]
 
   @@index([phone], map: "idx_customer_phone")
 }
@@ -99,6 +105,9 @@ model expenses {
   description        String                  @db.VarChar(255)
   amount             Decimal                 @db.Decimal(12, 2)
   payment_method     expenses_payment_method @default(CASH)
+  paid_to            String?                 @db.VarChar(150)
+  expense_status     String                  @default("PAID") @db.VarChar(20)
+  receipt            String?                 @db.VarChar(255)
   reference_number   String?                 @db.VarChar(100)
   notes              String?                 @db.Text
   created_by         BigInt?
@@ -132,6 +141,9 @@ model invoices {
   customer_id         BigInt
   repair_job_id       BigInt?
   sale_id             BigInt?
+  invoice_type        String                  @default("Repair Invoice") @db.VarChar(30)
+  vehicle_number      String?                 @db.VarChar(30)
+  payment_method      String?                 @db.VarChar(30)
   invoice_date        DateTime                @db.DateTime(0)
   due_date            DateTime?               @db.Date
   subtotal            Decimal                 @default(0.00) @db.Decimal(12, 2)
@@ -184,10 +196,16 @@ model parts {
   category               String?                  @db.VarChar(100)
   brand                  String?                  @db.VarChar(100)
   description            String?                  @db.Text
+  vehicle_compatibility  String?                  @db.VarChar(150)
+  compatible_models      String?                  @db.VarChar(255)
+  purchase_price         Decimal                  @default(0.00) @db.Decimal(12, 2)
   selling_price          Decimal                  @default(0.00) @db.Decimal(12, 2)
   minimum_stock          Int                      @default(0)
+  supplier_id            BigInt?
+  is_active              Boolean                  @default(true)
   created_at             DateTime                 @default(now()) @db.Timestamp(0)
   updated_at             DateTime                 @default(now()) @db.Timestamp(0)
+  supplier               suppliers?               @relation(fields: [supplier_id], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "parts_supplier_fk")
   invoice_items          invoice_items[]
   part_stock             part_stock[]
   purchase_items         purchase_items[]
@@ -195,6 +213,8 @@ model parts {
   sale_items             sale_items[]
   stock_adjustment_items stock_adjustment_items[]
   stock_movements        stock_movements[]
+
+  @@index([supplier_id], map: "idx_part_supplier")
 }
 
 model password_reset_tokens {
@@ -229,6 +249,7 @@ model payments {
   payment_date        DateTime                @db.DateTime(0)
   amount              Decimal                 @db.Decimal(12, 2)
   payment_method      payments_payment_method @default(CASH)
+  payment_status      String                  @default("COMPLETED") @db.VarChar(20)
   reference_number    String?                 @db.VarChar(100)
   notes               String?                 @db.Text
   received_by         BigInt?
@@ -356,12 +377,29 @@ model repair_jobs {
   vehicle_number            String                      @db.VarChar(30)
   job_status                String                      @default("RECEIVED") @db.VarChar(50)
   description               String?                     @db.Text
+  customer_id               BigInt?
+  vehicle_id                BigInt?
+  mechanic_id               BigInt?
+  priority                  String                      @default("MEDIUM") @db.VarChar(20)
+  complaint                 String?                     @db.Text
+  inspection_notes          String?                     @db.Text
+  additional_notes          String?                     @db.Text
+  estimated_completion      DateTime?                   @db.Date
+  estimated_cost            Decimal                     @default(0.00) @db.Decimal(12, 2)
   created_at                DateTime                    @default(now()) @db.Timestamp(0)
   updated_at                DateTime                    @default(now()) @db.Timestamp(0)
+  customers                 customers?                  @relation(fields: [customer_id], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "repair_jobs_customer_fk")
+  vehicles                  vehicles?                   @relation(fields: [vehicle_id], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "repair_jobs_vehicle_fk")
+  mechanic                  employees?                  @relation("repair_job_mechanic", fields: [mechanic_id], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "repair_jobs_mechanic_fk")
   invoices                  invoices[]
   repair_job_labour         repair_job_labour[]
   repair_job_parts          repair_job_parts[]
   repair_job_status_history repair_job_status_history[]
+
+  @@index([customer_id], map: "idx_repair_job_customer")
+  @@index([vehicle_id], map: "idx_repair_job_vehicle")
+  @@index([mechanic_id], map: "idx_repair_job_mechanic")
+  @@index([job_status], map: "idx_repair_job_status")
 }
 
 model roles {
@@ -482,6 +520,9 @@ model suppliers {
   phone           String?     @db.VarChar(30)
   email           String?     @db.VarChar(150)
   address         String?     @db.Text
+  registration_number String? @db.VarChar(80)
+  categories      String?     @db.Text
+  payment_terms   String?     @db.VarChar(100)
   tax_number      String?     @db.VarChar(80)
   opening_balance Decimal     @default(0.00) @db.Decimal(12, 2)
   notes           String?     @db.Text
@@ -489,6 +530,7 @@ model suppliers {
   created_at      DateTime    @default(now()) @db.Timestamp(0)
   updated_at      DateTime    @default(now()) @db.Timestamp(0)
   purchases       purchases[]
+  parts           parts[]
 }
 
 model user_roles {
@@ -549,6 +591,8 @@ model vehicles {
   model               String?       @db.VarChar(100)
   year                Int?
   colour              String?       @db.VarChar(50)
+  fuel_type           String?       @db.VarChar(30)
+  mileage             Int?
   chassis_number      String?       @db.VarChar(100)
   engine_number       String?       @db.VarChar(100)
   notes               String?       @db.Text
@@ -556,6 +600,7 @@ model vehicles {
   updated_at          DateTime      @default(now()) @db.Timestamp(0)
   customers           customers     @relation(fields: [customer_id], references: [id], onUpdate: Restrict, map: "vehicles_ibfk_1")
   vehicle_types       vehicle_types @relation(fields: [vehicle_type_id], references: [id], onUpdate: Restrict, map: "vehicles_ibfk_2")
+  repair_jobs         repair_jobs[]
 
   @@index([customer_id], map: "idx_vehicle_customer")
   @@index([vehicle_type_id], map: "vehicle_type_id")

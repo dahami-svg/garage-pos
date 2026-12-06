@@ -1,0 +1,655 @@
+import { prisma } from "../config/prisma";
+
+export type RepairJobPriority = "Low" | "Medium" | "High" | "Urgent";
+
+type RepairJobStatusLabel =
+  | "Received"
+  | "Inspection"
+  | "Waiting for Approval"
+  | "In Progress"
+  | "Waiting for Parts"
+  | "Quality Check"
+  | "Completed"
+  | "Delivered";
+
+const STATUS_LABELS: Record<string, RepairJobStatusLabel> = {
+  RECEIVED: "Received",
+  INSPECTION: "Inspection",
+  WAITING_FOR_APPROVAL: "Waiting for Approval",
+  IN_PROGRESS: "In Progress",
+  WAITING_FOR_PARTS: "Waiting for Parts",
+  QUALITY_CHECK: "Quality Check",
+  COMPLETED: "Completed",
+  DELIVERED: "Delivered",
+};
+
+const STATUS_CODES: Record<string, string> = Object.entries(STATUS_LABELS).reduce(
+  (acc, [code, label]) => ({ ...acc, [label]: code }),
+  {} as Record<string, string>,
+);
+
+const PRIORITY_LABELS: Record<string, RepairJobPriority> = {
+  LOW: "Low",
+  MEDIUM: "Medium",
+  HIGH: "High",
+  URGENT: "Urgent",
+};
+
+const PRIORITY_CODES: Record<string, string> = {
+  Low: "LOW",
+  Medium: "MEDIUM",
+  High: "HIGH",
+  Urgent: "URGENT",
+};
+
+const repairJobInclude = {
+  customers: true,
+  vehicles: { include: { vehicle_types: true } },
+  mechanic: true,
+  repair_job_parts: { include: { parts: true } },
+  repair_job_labour: true,
+  repair_job_status_history: {
+    include: { users: { select: { full_name: true } } },
+    orderBy: { changed_at: "asc" as const },
+  },
+};
+
+export function statusLabel(code: string | null | undefined): RepairJobStatusLabel {
+  if (!code) return "Received";
+  return STATUS_LABELS[code] ?? (code as RepairJobStatusLabel);
+}
+
+export function normalizeStatus(status: string | null | undefined): string {
+  if (!status) return "RECEIVED";
+  const trimmed = String(status).trim();
+  if (STATUS_CODES[trimmed]) return STATUS_CODES[trimmed];
+  const upper = trimmed.toUpperCase().replace(/\s+/g, "_");
+  if (STATUS_LABELS[upper]) return upper;
+  return upper || "RECEIVED";
+}
+
+function priorityLabel(code: string | null | undefined): RepairJobPriority {
+  if (!code) return "Medium";
+  return PRIORITY_LABELS[code] ?? (code as RepairJobPriority);
+}
+
+function normalizePriority(priority: string | null | undefined): string {
+  if (!priority) return "MEDIUM";
+  if (PRIORITY_CODES[priority]) return PRIORITY_CODES[priority];
+  const upper = priority.trim().toUpperCase();
+  return PRIORITY_LABELS[upper] ? upper : "MEDIUM";
+}
+
+function toBigIntOrNull(value: unknown): bigint | null {
+  if (value === null || value === undefined || value === "") return null;
+  try {
+    return BigInt(String(value));
+  } catch {
+    return null;
+  }
+}
+
+function initialsOf(name: string): string {
+  return (
+    name
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase() ?? "")
+      .join("") || "??"
+  );
+}
+
+function toDisplayDate(value: Date | string | null): string {
+  if (!value) return "";
+  return new Date(value).toLocaleDateString("en-GB", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    timeZone: "Asia/Colombo",
+  });
+}
+
+function toDateInput(value: Date | string | null): string {
+  if (!value) return "";
+  const d = new Date(value);
+  const shifted = new Date(d.getTime() + 5.5 * 60 * 60 * 1000);
+  return `${shifted.getUTCFullYear()}-${String(shifted.getUTCMonth() + 1).padStart(2, "0")}-${String(
+    shifted.getUTCDate(),
+  ).padStart(2, "0")}`;
+}
+
+function toDateTimeInput(value: Date | string | null): string {
+  if (!value) return "";
+  const d = new Date(value);
+  const shifted = new Date(d.getTime() + 5.5 * 60 * 60 * 1000);
+  return `${shifted.getUTCFullYear()}-${String(shifted.getUTCMonth() + 1).padStart(2, "0")}-${String(
+    shifted.getUTCDate(),
+  ).padStart(2, "0")}T${String(shifted.getUTCHours()).padStart(2, "0")}:${String(
+    shifted.getUTCMinutes(),
+  ).padStart(2, "0")}`;
+}
+
+function toIsoString(value: Date | string | null): string {
+  if (!value) return "";
+  return new Date(value).toISOString();
+}
+
+export type RepairJobSummary = {
+  numericId: string;
+  id: string;
+  date: string;
+  receivedAt: string;
+  customerId: string | null;
+  customer: string;
+  phone: string;
+  vehicleId: string | null;
+  reg: string;
+  type: string;
+  model: string;
+  mechanicId: string | null;
+  mechanic: string;
+  initials: string;
+  priority: RepairJobPriority;
+  status: string;
+  statusCode: string;
+  cost: number;
+  expectedCompletion: string | null;
+  createdAt: string;
+};
+
+export type RepairJobPart = {
+  id: string;
+  code: string;
+  name: string;
+  condition: string;
+  quantity: number;
+  unitPrice: number;
+  subtotal: number;
+  stockStatus: string;
+};
+
+export type RepairJobLabour = {
+  id: string;
+  description: string;
+  quantity: number;
+  unitPrice: number;
+  subtotal: number;
+};
+
+export type RepairJobHistoryItem = {
+  id: string;
+  status: string;
+  oldStatus: string | null;
+  notes: string;
+  changedBy: string;
+  changedAt: string;
+};
+
+export type RepairJobDetail = RepairJobSummary & {
+  email: string;
+  address: string;
+  complaint: string;
+  inspectionNotes: string;
+  additionalNotes: string;
+  make: string;
+  year: number | null;
+  colour: string;
+  chassis: string;
+  engine: string;
+  services: string;
+  parts: RepairJobPart[];
+  labour: RepairJobLabour[];
+  history: RepairJobHistoryItem[];
+  partsTotal: number;
+  labourTotal: number;
+  estimatedTotal: number;
+};
+
+function mapSummary(row: any): RepairJobSummary {
+  const customer = row.customers;
+  const vehicle = row.vehicles;
+  const parts = row.repair_job_parts ?? [];
+  const labour = row.repair_job_labour ?? [];
+  const partsTotal = parts.reduce((sum: number, p: any) => sum + Number(p.subtotal ?? 0), 0);
+  const labourTotal = labour.reduce((sum: number, l: any) => sum + Number(l.subtotal ?? 0), 0);
+  const estimated = Number(row.estimated_cost ?? 0);
+  const cost = estimated > 0 ? estimated : partsTotal + labourTotal;
+  const customerName = customer?.full_name ?? "Walk-in Customer";
+  const mechanicName = row.mechanic?.full_name ?? "Unassigned";
+
+  return {
+    numericId: row.id.toString(),
+    id: row.job_code,
+    date: toDisplayDate(row.created_at),
+    receivedAt: toDateTimeInput(row.created_at),
+    customerId: row.customer_id ? row.customer_id.toString() : null,
+    customer: customerName,
+    phone: customer?.phone ?? "",
+    vehicleId: row.vehicle_id ? row.vehicle_id.toString() : null,
+    reg: row.vehicle_number ?? vehicle?.registration_number ?? "",
+    type: vehicle?.vehicle_types?.type_name ?? vehicle?.make ?? "Vehicle",
+    model: vehicle?.model ?? vehicle?.make ?? "",
+    mechanicId: row.mechanic_id ? row.mechanic_id.toString() : null,
+    mechanic: mechanicName,
+    initials: row.mechanic ? initialsOf(mechanicName) : "--",
+    priority: priorityLabel(row.priority),
+    status: statusLabel(row.job_status),
+    statusCode: row.job_status,
+    cost,
+    expectedCompletion: row.estimated_completion ? toDateInput(row.estimated_completion) : null,
+    createdAt: toIsoString(row.created_at),
+  };
+}
+
+function mapDetail(row: any): RepairJobDetail {
+  const summary = mapSummary(row);
+  const customer = row.customers;
+  const vehicle = row.vehicles;
+
+  const parts: RepairJobPart[] = (row.repair_job_parts ?? []).map((p: any) => ({
+    id: p.id.toString(),
+    code: p.parts?.part_code ?? "",
+    name: p.parts?.part_name ?? "Part",
+    condition: p.condition_type === "RECONDITIONED" ? "Reconditioned" : "Brand New",
+    quantity: Number(p.quantity ?? 0),
+    unitPrice: Number(p.unit_price ?? 0),
+    subtotal: Number(p.subtotal ?? 0),
+    stockStatus: p.stock_status ?? "REQUESTED",
+  }));
+
+  const labour: RepairJobLabour[] = (row.repair_job_labour ?? []).map((l: any) => ({
+    id: l.id.toString(),
+    description: l.description,
+    quantity: Number(l.quantity ?? 0),
+    unitPrice: Number(l.unit_price ?? 0),
+    subtotal: Number(l.subtotal ?? 0),
+  }));
+
+  const history: RepairJobHistoryItem[] = (row.repair_job_status_history ?? []).map(
+    (h: any) => ({
+      id: h.id.toString(),
+      status: statusLabel(h.new_status),
+      oldStatus: h.old_status ? statusLabel(h.old_status) : null,
+      notes: h.notes ?? "",
+      changedBy: h.users?.full_name ?? "System",
+      changedAt: toIsoString(h.changed_at),
+    }),
+  );
+
+  const partsTotal = parts.reduce((sum, p) => sum + p.subtotal, 0);
+  const labourTotal = labour.reduce((sum, l) => sum + l.subtotal, 0);
+  const estimatedTotal = summary.cost > 0 ? summary.cost : partsTotal + labourTotal;
+
+  return {
+    ...summary,
+    email: customer?.email ?? "",
+    address: customer?.address ?? "",
+    complaint: row.complaint ?? row.description ?? "",
+    inspectionNotes: row.inspection_notes ?? "",
+    additionalNotes: row.additional_notes ?? "",
+    make: vehicle?.make ?? "",
+    year: vehicle?.year ?? null,
+    colour: vehicle?.colour ?? "",
+    chassis: vehicle?.chassis_number ?? "",
+    engine: vehicle?.engine_number ?? "",
+    services: row.description ?? "",
+    parts,
+    labour,
+    history,
+    partsTotal,
+    labourTotal,
+    estimatedTotal,
+  };
+}
+
+async function nextCode(table: string, field: string, prefix: string): Promise<string> {
+  const model = (prisma as any)[table];
+  const max = await model.aggregate({ _max: { id: true } });
+  let n = Number(max?._max?.id ?? 0) + 1;
+  let code = `${prefix}-${String(n).padStart(4, "0")}`;
+  let existing = await model.findUnique({ where: { [field]: code } });
+  while (existing) {
+    n += 1;
+    code = `${prefix}-${String(n).padStart(4, "0")}`;
+    existing = await model.findUnique({ where: { [field]: code } });
+  }
+  return code;
+}
+
+export type RepairJobFilters = {
+  search?: string;
+  status?: string;
+  mechanicId?: string;
+};
+
+export async function listRepairJobs(filters: RepairJobFilters = {}): Promise<RepairJobSummary[]> {
+  const where: any = {};
+
+  if (filters.status && filters.status !== "All Statuses") {
+    where.job_status = normalizeStatus(filters.status);
+  }
+
+  if (filters.mechanicId) {
+    const mechanicId = toBigIntOrNull(filters.mechanicId);
+    if (mechanicId) where.mechanic_id = mechanicId;
+  }
+
+  if (filters.search && filters.search.trim()) {
+    const term = filters.search.trim();
+    where.OR = [
+      { job_code: { contains: term } },
+      { vehicle_number: { contains: term } },
+      { customers: { full_name: { contains: term } } },
+    ];
+  }
+
+  const rows = await prisma.repair_jobs.findMany({
+    where,
+    include: repairJobInclude,
+    orderBy: { created_at: "desc" },
+  });
+
+  return rows.map(mapSummary);
+}
+
+export async function getRepairJobById(id: bigint): Promise<RepairJobDetail | null> {
+  const row = await prisma.repair_jobs.findUnique({ where: { id }, include: repairJobInclude });
+  return row ? mapDetail(row) : null;
+}
+
+export async function getRepairJobOptions() {
+  const [customers, vehicles, mechanics, parts, vehicleTypes] = await Promise.all([
+    prisma.customers.findMany({ orderBy: { full_name: "asc" } }),
+    prisma.vehicles.findMany({
+      include: { vehicle_types: true, customers: true },
+      orderBy: { registration_number: "asc" },
+    }),
+    prisma.employees.findMany({
+      where: { is_active: true },
+      orderBy: { full_name: "asc" },
+    }),
+    prisma.parts.findMany({ orderBy: { part_name: "asc" } }),
+    prisma.vehicle_types.findMany({ orderBy: { type_name: "asc" } }),
+  ]);
+
+  return {
+    customers: customers.map((c) => ({
+      id: c.id.toString(),
+      name: c.full_name,
+      phone: c.phone,
+      email: c.email ?? "",
+      address: c.address ?? "",
+    })),
+    vehicles: vehicles.map((v) => ({
+      id: v.id.toString(),
+      reg: v.registration_number,
+      model: v.model ?? "",
+      make: v.make ?? "",
+      type: v.vehicle_types?.type_name ?? "Vehicle",
+      customerId: v.customer_id.toString(),
+      customerName: v.customers?.full_name ?? "",
+    })),
+    mechanics: mechanics.map((m) => ({
+      id: m.id.toString(),
+      name: m.full_name,
+      designation: m.position ?? "",
+    })),
+    parts: parts.map((p) => ({
+      id: p.id.toString(),
+      code: p.part_code,
+      name: p.part_name,
+      sellingPrice: Number(p.selling_price ?? 0),
+    })),
+    vehicleTypes: vehicleTypes.map((t) => t.type_name),
+  };
+}
+
+export type CreateRepairJobInput = {
+  customer?: {
+    id?: string;
+    fullName?: string;
+    phone?: string;
+    email?: string;
+    address?: string;
+  };
+  vehicle?: {
+    id?: string;
+    registrationNumber?: string;
+    model?: string;
+    make?: string;
+    typeName?: string;
+    year?: number | null;
+    colour?: string;
+  };
+  receivedAt?: string;
+  expectedCompletion?: string;
+  priority?: string;
+  mechanicId?: string;
+  services?: string;
+  complaint?: string;
+  inspectionNotes?: string;
+  additionalNotes?: string;
+  estimatedCost?: number;
+  createdBy?: bigint;
+};
+
+export async function createRepairJob(input: CreateRepairJobInput): Promise<RepairJobDetail> {
+  // Resolve or create the customer.
+  let customerId = toBigIntOrNull(input.customer?.id);
+
+  if (customerId) {
+    const existingCustomer = await prisma.customers.findUnique({ where: { id: customerId } });
+    if (!existingCustomer) {
+      customerId = null;
+    }
+  }
+
+  if (!customerId) {
+    const fullName = input.customer?.fullName?.trim();
+    if (!fullName) {
+      throw new Error("Customer name is required.");
+    }
+    const phone = input.customer?.phone?.trim() ?? "";
+    if (!phone) {
+      throw new Error("Customer phone number is required.");
+    }
+    const created = await prisma.customers.create({
+      data: {
+        customer_code: await nextCode("customers", "customer_code", "CUS"),
+        full_name: fullName,
+        phone,
+        email: input.customer?.email?.trim() || null,
+        address: input.customer?.address?.trim() || null,
+      },
+    });
+    customerId = created.id;
+  }
+
+  // Resolve or create the vehicle.
+  let vehicleId = toBigIntOrNull(input.vehicle?.id);
+  let registration = "";
+
+  if (vehicleId) {
+    const existingVehicle = await prisma.vehicles.findUnique({ where: { id: vehicleId } });
+    if (!existingVehicle) {
+      vehicleId = null;
+    } else {
+      registration = existingVehicle.registration_number;
+    }
+  }
+
+  if (!vehicleId) {
+    registration = input.vehicle?.registrationNumber?.trim() ?? "";
+    if (!registration) {
+      throw new Error("Vehicle registration number is required.");
+    }
+
+    const existingByReg = await prisma.vehicles.findUnique({
+      where: { registration_number: registration },
+    });
+
+    if (existingByReg) {
+      vehicleId = existingByReg.id;
+    } else {
+      const typeName = input.vehicle?.typeName?.trim() || "Car";
+      let vehicleType = await prisma.vehicle_types.findUnique({
+        where: { type_name: typeName },
+      });
+      if (!vehicleType) {
+        vehicleType = await prisma.vehicle_types.create({ data: { type_name: typeName } });
+      }
+
+      const createdVehicle = await prisma.vehicles.create({
+        data: {
+          vehicle_code: await nextCode("vehicles", "vehicle_code", "VEH"),
+          customer_id: customerId,
+          vehicle_type_id: vehicleType.id,
+          registration_number: registration,
+          model: input.vehicle?.model?.trim() || null,
+          make: input.vehicle?.make?.trim() || null,
+          year: input.vehicle?.year ?? null,
+          colour: input.vehicle?.colour?.trim() || null,
+        },
+      });
+      vehicleId = createdVehicle.id;
+    }
+  }
+
+  const statusCode = "RECEIVED";
+  const jobCode = await nextCode("repair_jobs", "job_code", "JOB");
+
+  const job = await prisma.repair_jobs.create({
+    data: {
+      job_code: jobCode,
+      vehicle_number: registration,
+      job_status: statusCode,
+      description: input.services?.trim() || input.complaint?.trim() || null,
+      customer_id: customerId,
+      vehicle_id: vehicleId,
+      mechanic_id: toBigIntOrNull(input.mechanicId),
+      priority: normalizePriority(input.priority),
+      complaint: input.complaint?.trim() || null,
+      inspection_notes: input.inspectionNotes?.trim() || null,
+      additional_notes: input.additionalNotes?.trim() || null,
+      estimated_completion: input.expectedCompletion ? new Date(input.expectedCompletion) : null,
+      estimated_cost: input.estimatedCost ?? 0,
+      ...(input.receivedAt ? { created_at: new Date(input.receivedAt) } : {}),
+    },
+  });
+
+  await prisma.repair_job_status_history.create({
+    data: {
+      repair_job_id: job.id,
+      new_status: statusCode,
+      notes: "Repair job created.",
+      changed_by: input.createdBy ?? null,
+    },
+  });
+
+  const row = await prisma.repair_jobs.findUnique({
+    where: { id: job.id },
+    include: repairJobInclude,
+  });
+
+  if (!row) throw new Error("Repair job could not be loaded after creation.");
+  return mapDetail(row);
+}
+
+export type UpdateRepairJobInput = {
+  expectedCompletion?: string | null;
+  priority?: string;
+  mechanicId?: string | null;
+  services?: string;
+  complaint?: string;
+  inspectionNotes?: string;
+  additionalNotes?: string;
+  estimatedCost?: number;
+  status?: string;
+  notes?: string;
+  changedBy?: bigint;
+};
+
+export async function updateRepairJob(
+  id: bigint,
+  input: UpdateRepairJobInput,
+): Promise<RepairJobDetail> {
+  const existing = await prisma.repair_jobs.findUnique({ where: { id } });
+  if (!existing) {
+    throw new Error("Repair job not found.");
+  }
+
+  const data: any = { updated_at: new Date() };
+
+  if (input.expectedCompletion !== undefined) {
+    data.estimated_completion = input.expectedCompletion
+      ? new Date(input.expectedCompletion)
+      : null;
+  }
+  if (input.priority !== undefined) {
+    data.priority = normalizePriority(input.priority);
+  }
+  if (input.mechanicId !== undefined) {
+    data.mechanic_id = toBigIntOrNull(input.mechanicId);
+  }
+  if (input.services !== undefined) {
+    data.description = input.services || null;
+  }
+  if (input.complaint !== undefined) {
+    data.complaint = input.complaint || null;
+  }
+  if (input.inspectionNotes !== undefined) {
+    data.inspection_notes = input.inspectionNotes || null;
+  }
+  if (input.additionalNotes !== undefined) {
+    data.additional_notes = input.additionalNotes || null;
+  }
+  if (input.estimatedCost !== undefined) {
+    data.estimated_cost = input.estimatedCost;
+  }
+
+  let newStatusCode: string | null = null;
+  if (input.status !== undefined) {
+    newStatusCode = normalizeStatus(input.status);
+    data.job_status = newStatusCode;
+  }
+
+  await prisma.repair_jobs.update({ where: { id }, data });
+
+  if (newStatusCode && newStatusCode !== existing.job_status) {
+    await prisma.repair_job_status_history.create({
+      data: {
+        repair_job_id: id,
+        old_status: existing.job_status,
+        new_status: newStatusCode,
+        notes: input.notes?.trim() || null,
+        changed_by: input.changedBy ?? null,
+      },
+    });
+  }
+
+  const row = await prisma.repair_jobs.findUnique({ where: { id }, include: repairJobInclude });
+  if (!row) throw new Error("Repair job could not be loaded after update.");
+  return mapDetail(row);
+}
+
+export async function updateRepairJobStatus(
+  id: bigint,
+  status: string,
+  notes: string | undefined,
+  changedBy: bigint | undefined,
+): Promise<RepairJobDetail> {
+  return updateRepairJob(id, { status, notes, changedBy });
+}
+
+export async function deleteRepairJob(id: bigint): Promise<void> {
+  const existing = await prisma.repair_jobs.findUnique({ where: { id } });
+  if (!existing) {
+    throw new Error("Repair job not found.");
+  }
+
+  await prisma.repair_job_status_history.deleteMany({ where: { repair_job_id: id } });
+  await prisma.repair_job_parts.deleteMany({ where: { repair_job_id: id } });
+  await prisma.repair_job_labour.deleteMany({ where: { repair_job_id: id } });
+  await prisma.repair_jobs.delete({ where: { id } });
+}
