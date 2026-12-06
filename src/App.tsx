@@ -986,7 +986,7 @@ const primaryRole = user.roles?.[0] || "User";
             </footer>
           </main>
         ) : currentPage === "Repair Jobs" ? (
-          <RepairJobs notify={notify} />
+          <RepairJobs notify={notify} can={can} roles={user.roles ?? []} />
         ) : currentPage === "Customers" ? (
           <Customers notify={notify} />
         ) : currentPage === "Vehicles" ? (
