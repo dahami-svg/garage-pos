@@ -26,6 +26,7 @@ import {
   RefreshCw,
   Search,
   Settings,
+  ShieldAlert,
   ShoppingCart,
   Store,
   Sun,
@@ -415,9 +416,10 @@ function App({
   const activePageAllowed =
     navPermission.has(activePage) &&
     can(navPermission.get(activePage) as string);
+  const hasAnyAccess = visibleNavItems.length > 0;
   const currentPage = activePageAllowed
     ? activePage
-    : (visibleNavItems[0]?.label ?? "Dashboard");
+    : (visibleNavItems[0]?.label ?? "No Access");
 
   useEffect(() => {
     if (activePageAllowed || !visibleNavItems.length) return;
@@ -656,7 +658,20 @@ function App({
           </div>
         </header>
 
-        {currentPage === "Dashboard" ? (
+        {!hasAnyAccess ? (
+          <main className="dashboard page-placeholder">
+            <div className="placeholder-card">
+              <span>
+                <ShieldAlert size={28} />
+              </span>
+              <h2>No module access</h2>
+              <p>
+                Your account does not currently have permission to open any
+                module. Contact an administrator to request access.
+              </p>
+            </div>
+          </main>
+        ) : currentPage === "Dashboard" ? (
           <main className="dashboard">
             <section className="welcome-row">
               <div>
