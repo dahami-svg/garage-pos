@@ -203,6 +203,8 @@ async function main() {
       ["GET", "/users/permissions"],
       ["GET", "/employees"],
       ["GET", "/attendances"],
+      ["GET", "/customers"],
+      ["GET", "/repair-jobs"],
       ["GET", "/auth/me"],
     ];
     const unauthResults = await Promise.all(
@@ -374,6 +376,146 @@ async function main() {
         patchAttendance.Storekeeper === 403,
       roleNames.map((role) => `${role}=${patchAttendance[role]}`).join(", "),
     );
+
+    // ---------------------------------------------------------------
+    // 3b. Customer and repair-job routes enforce module permissions.
+    // ---------------------------------------------------------------
+    const customerReadExpected: Record<string, number> = {
+      Administrator: 200,
+      Manager: 200,
+      Cashier: 200,
+      Mechanic: 200,
+      Storekeeper: 403,
+    };
+    const repairReadExpected: Record<string, number> = {
+      Administrator: 200,
+      Manager: 200,
+      Cashier: 403,
+      Mechanic: 200,
+      Storekeeper: 403,
+    };
+
+    for (const { path, expected } of [
+      { path: "/customers", expected: customerReadExpected },
+      { path: "/repair-jobs", expected: repairReadExpected },
+      { path: "/repair-jobs/options", expected: repairReadExpected },
+    ]) {
+      const observed: Record<string, number> = {};
+      for (const role of roleNames) {
+        observed[role] = (
+          await api("GET", path, { cookie: users[role].cookie })
+        ).status;
+      }
+      check(
+        `GET ${path} enforces permissions for all five roles`,
+        roleNames.every((role) => observed[role] === expected[role]),
+        roleNames.map((role) => `${role}=${observed[role]}`).join(", "),
+      );
+    }
+
+    const customerWriteExpected: Record<string, number> = {
+      Administrator: 400,
+      Manager: 400,
+      Cashier: 400,
+      Mechanic: 400,
+      Storekeeper: 403,
+    };
+    const repairWriteExpected: Record<string, number> = {
+      Administrator: 400,
+      Manager: 400,
+      Cashier: 403,
+      Mechanic: 400,
+      Storekeeper: 403,
+    };
+
+    for (const { method, path, body, expected } of [
+      {
+        method: "POST",
+        path: "/customers",
+        body: {},
+        expected: customerWriteExpected,
+      },
+      {
+        method: "POST",
+        path: "/repair-jobs",
+        body: {},
+        expected: repairWriteExpected,
+      },
+    ]) {
+      const observed: Record<string, number> = {};
+      for (const role of roleNames) {
+        observed[role] = (
+          await api(method, path, { cookie: users[role].cookie, body })
+        ).status;
+      }
+      check(
+        `${method} ${path} enforces permissions for all five roles`,
+        roleNames.every((role) => observed[role] === expected[role]),
+        roleNames.map((role) => `${role}=${observed[role]}`).join(", "),
+      );
+    }
+
+    const customerPatchExpected: Record<string, number> = {
+      Administrator: 404,
+      Manager: 404,
+      Cashier: 404,
+      Mechanic: 404,
+      Storekeeper: 403,
+    };
+    const repairPatchExpected: Record<string, number> = {
+      Administrator: 404,
+      Manager: 404,
+      Cashier: 403,
+      Mechanic: 404,
+      Storekeeper: 403,
+    };
+
+    for (const { path, body, expected } of [
+      {
+        path: "/customers/999999999",
+        body: {},
+        expected: customerPatchExpected,
+      },
+      {
+        path: "/repair-jobs/999999999/status",
+        body: { status: "In Progress" },
+        expected: repairPatchExpected,
+      },
+    ]) {
+      const observed: Record<string, number> = {};
+      for (const role of roleNames) {
+        observed[role] = (
+          await api("PATCH", path, { cookie: users[role].cookie, body })
+        ).status;
+      }
+      check(
+        `PATCH ${path} enforces permissions for all five roles`,
+        roleNames.every((role) => observed[role] === expected[role]),
+        roleNames.map((role) => `${role}=${observed[role]}`).join(", "),
+      );
+    }
+
+    const deleteExpected: Record<string, number> = {
+      Administrator: 404,
+      Manager: 404,
+      Cashier: 403,
+      Mechanic: 403,
+      Storekeeper: 403,
+    };
+
+    for (const path of ["/customers/999999999", "/repair-jobs/999999999"]) {
+      const observed: Record<string, number> = {};
+      for (const role of roleNames) {
+        observed[role] = (
+          await api("DELETE", path, { cookie: users[role].cookie })
+        ).status;
+      }
+      check(
+        `DELETE ${path} enforces permissions for all five roles`,
+        roleNames.every((role) => observed[role] === deleteExpected[role]),
+        roleNames.map((role) => `${role}=${observed[role]}`).join(", "),
+      );
+    }
 
     // ---------------------------------------------------------------
     // 4. Admin can create a user; everyone else is forbidden.

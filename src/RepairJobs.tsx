@@ -355,9 +355,10 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
   // Action-level permissions. Module access is already enforced by the page
   // gate in App.tsx; these flags additionally hide destructive actions that
   // the backend restricts to Administrators and Managers.
-  const canEditRepairs = can("repairs.view");
+  const canEditRepairs = typeof can === "function" ? can("repairs.view") : false;
   const canDeleteRepairs =
     canEditRepairs &&
+    Array.isArray(roles) &&
     (roles.includes("Administrator") || roles.includes("Manager"));
 
   async function loadJobs() {
@@ -570,10 +571,7 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
         return;
       }
 
-      if (!draft && !form.complaint.trim()) {
-        setFormError("Customer complaint is required.");
-        return;
-      }
+      // Customer complaint is optional.
     }
 
     setLoading(true);
@@ -1058,9 +1056,8 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
                   <span>LKR</span>
                 </div>
               </Field>
-              <Field label="Customer Complaint" required={!editing} wide>
+              <Field label="Customer Complaint" wide>
                 <textarea
-                  required={!editing}
                   value={form.complaint}
                   onChange={(event) => updateForm({ complaint: event.target.value })}
                   placeholder="Describe the reported issue…"
