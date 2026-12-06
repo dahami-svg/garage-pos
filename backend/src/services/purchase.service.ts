@@ -1,5 +1,65 @@
 import { prisma } from "../config/prisma";
-import { applyStockDelta, nextCode, toCondition, toMoney, toNonNegativeInt, toPositiveInt } from "./stock.service";
+import { listParts } from "./inventory.service";
+import { applyStockDelta, nextCode, toCondition, toMoney, toPositiveInt } from "./stock.service";
+
+const SRI_LANKA_TIME_ZONE = "Asia/Colombo";
+
+/** Today's business date in Sri Lanka as `YYYY-MM-DD` (never shifts with UTC). */
+export function todayInSriLanka(now: Date = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: SRI_LANKA_TIME_ZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(now);
+}
+
+/** Parses a date-only value into a stable UTC midnight date (avoids UTC offsets). */
+export function parseDateOnly(value: unknown): Date | null {
+  const text = String(value ?? "").trim();
+  if (!text) return null;
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(text);
+  if (match) {
+    return new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+  }
+  const parsed = new Date(text);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+function toDateOnly(value: Date | string | null | undefined): string {
+  if (!value) return "";
+  if (typeof value === "string") return value.slice(0, 10);
+  return value.toISOString().slice(0, 10);
+}
+
+/** Auto-generated invoice number derived from the unique purchase reference. */
+function invoiceNumberFor(purchaseCode: string): string {
+  return `INV-${purchaseCode}`;
+}
+
+export async function getNextPurchaseReferences(tx: any = prisma) {
+  const purchaseCode = await nextCode(tx, "purchases", "purchase_code", "PUR");
+  return { purchaseCode, invoiceNumber: invoiceNumberFor(purchaseCode) };
+}
+
+export async function listPurchasePartOptions(search?: string) {
+  const parts = await listParts({ search, activeOnly: true });
+  return parts.map((part) => ({
+    id: part.numericId,
+    numericId: part.numericId,
+    code: part.code,
+    name: part.name,
+    category: part.category,
+    brand: part.brand,
+    condition: part.newQty > 0 || part.reconQty === 0 ? "BRAND_NEW" : "RECONDITIONED",
+    purchasePrice: part.purchasePrice,
+    sellingPrice: part.sellingPrice,
+    newQty: part.newQty,
+    reconQty: part.reconQty,
+    newRack: part.newRack,
+    reconRack: part.reconRack,
+  }));
+}
 
 function mapPurchase(row: any) {
   return {
@@ -9,15 +69,18 @@ function mapPurchase(row: any) {
     supplierId: row.supplier_id.toString(),
     supplier: row.suppliers?.supplier_name ?? "",
     supplierPhone: row.suppliers?.phone ?? "",
-    reference: row.invoice_number ?? "",
-    date: row.purchase_date?.toISOString().slice(0, 10) ?? "",
-    dueDate: row.due_date?.toISOString().slice(0, 10) ?? "",
+    reference: row.purchase_code,
+    invoiceNumber: row.invoice_number ?? "",
+    date: toDateOnly(row.purchase_date),
+    dueDate: toDateOnly(row.due_date),
     subtotal: Number(row.subtotal ?? 0),
     discount: Number(row.discount ?? 0),
     total: Number(row.total_amount ?? 0),
     paid: Number(row.paid_amount ?? 0),
     balance: Number(row.balance_amount ?? 0),
     status: row.purchase_status,
+    purchaseStatus: row.purchase_status,
+    received: row.purchase_status === "RECEIVED",
     paymentStatus: row.payment_status,
     notes: row.notes ?? "",
     items: (row.purchase_items ?? []).map((it: any) => ({
@@ -26,6 +89,7 @@ function mapPurchase(row: any) {
       code: it.parts?.part_code ?? "",
       name: it.parts?.part_name ?? "",
       category: it.parts?.category ?? "",
+      brand: it.parts?.brand ?? "",
       condition: it.condition_type,
       quantity: Number(it.quantity ?? 0),
       unitCost: Number(it.unit_cost ?? 0),
@@ -51,23 +115,42 @@ async function hasReceivedMovements(tx: any, purchaseId: bigint) {
 
 function normalizeItems(items: any[]) {
   if (!Array.isArray(items) || items.length === 0) throw new Error("At least one purchase item is required.");
-  return items.map((it) => {
-    const partId = BigInt(String(it.partId ?? ""));
-    if (!partId) throw new Error("Part is required.");
+  const merged = new Map<string, any>();
+  for (const it of items) {
+    const rawPartId = String(it.partId ?? "").trim();
+    if (!rawPartId) throw new Error("Part is required.");
+    let partId: bigint;
+    try {
+      partId = BigInt(rawPartId);
+    } catch {
+      throw new Error("One or more selected parts are invalid.");
+    }
     const quantity = toPositiveInt(it.quantity, "Quantity");
     const unitCost = toMoney(it.unitCost ?? 0, "Unit cost");
     const sellingPrice = toMoney(it.sellingPrice ?? 0, "Selling price");
     const condition = toCondition(it.condition);
-    return {
-      partId,
-      condition,
-      quantity,
-      unitCost,
-      sellingPrice,
-      subtotal: Math.round(quantity * unitCost * 100) / 100,
-      rackNumber: String(it.rackNumber ?? "").trim() || null,
-    };
-  });
+    const rackNumber = String(it.rackNumber ?? "").trim() || null;
+    const key = `${partId.toString()}|${condition}`;
+    const existing = merged.get(key);
+    if (existing) {
+      existing.quantity += quantity;
+      existing.unitCost = unitCost;
+      existing.sellingPrice = sellingPrice;
+      existing.rackNumber = rackNumber ?? existing.rackNumber;
+      existing.subtotal = Math.round(existing.quantity * existing.unitCost * 100) / 100;
+    } else {
+      merged.set(key, {
+        partId,
+        condition,
+        quantity,
+        unitCost,
+        sellingPrice,
+        subtotal: Math.round(quantity * unitCost * 100) / 100,
+        rackNumber,
+      });
+    }
+  }
+  return Array.from(merged.values());
 }
 
 function totals(items: any[], discount: number, additional: number, paid: number) {
@@ -106,14 +189,17 @@ export async function createPurchase(input: any, userId?: bigint) {
       const part = await tx.parts.findUnique({ where: { id: it.partId } });
       if (!part) throw new Error("One or more selected parts were not found.");
     }
-    const code = await nextCode(tx, "purchases", "purchase_code", "PUR");
+    // Purchase code (reference) and invoice number are always generated on the
+    // server so they are unique and cannot be rewritten from the client.
+    const { purchaseCode: code, invoiceNumber } = await getNextPurchaseReferences(tx);
+    const purchaseDate = parseDateOnly(input.date) ?? parseDateOnly(todayInSriLanka())!;
     const purchase = await tx.purchases.create({
       data: {
         purchase_code: code,
         supplier_id: supplierId,
-        invoice_number: String(input.reference ?? "").trim() || null,
-        purchase_date: input.date ? new Date(input.date) : new Date(),
-        due_date: input.dueDate ? new Date(input.dueDate) : null,
+        invoice_number: invoiceNumber,
+        purchase_date: purchaseDate,
+        due_date: parseDateOnly(input.dueDate),
         subtotal: t.subtotal,
         discount,
         additional_charges: additional,
@@ -138,7 +224,11 @@ export async function createPurchase(input: any, userId?: bigint) {
     });
 
     if (receiveNow) {
-      await applyReceive(tx, purchase.id, userId);
+      const rackByKey = new Map<string, string | null>();
+      for (const it of items) {
+        rackByKey.set(`${it.partId.toString()}|${it.condition}`, it.rackNumber ?? null);
+      }
+      await applyReceive(tx, purchase.id, userId, rackByKey);
     }
 
     const row = await tx.purchases.findUnique({ where: { id: purchase.id }, include });
@@ -146,7 +236,7 @@ export async function createPurchase(input: any, userId?: bigint) {
   });
 }
 
-async function applyReceive(tx: any, purchaseId: bigint, userId?: bigint) {
+async function applyReceive(tx: any, purchaseId: bigint, userId?: bigint, rackByKey?: Map<string, string | null>) {
   const purchase = await tx.purchases.findUnique({ where: { id: purchaseId }, include: { purchase_items: true } });
   if (!purchase) throw new Error("Purchase not found.");
   const already = await hasReceivedMovements(tx, purchaseId);
@@ -162,6 +252,7 @@ async function applyReceive(tx: any, purchaseId: bigint, userId?: bigint) {
       referenceId: purchaseId,
       reason: `Purchase received ${purchase.purchase_code}`,
       userId: userId ?? null,
+      rackNumber: rackByKey?.get(`${item.part_id.toString()}|${item.condition_type}`) ?? null,
     });
     // update latest cost/selling if provided
     if (Number(item.unit_cost) > 0 || Number(item.selling_price) > 0) {
@@ -243,6 +334,10 @@ export async function updatePurchase(id: bigint, input: any, userId?: bigint) {
     if (!supplier) throw new Error("Supplier not found.");
 
     const wasReceived = existing.purchase_status === "RECEIVED" || await hasReceivedMovements(tx, id);
+    const rackByKey = new Map<string, string | null>();
+    for (const it of items) {
+      rackByKey.set(`${it.partId.toString()}|${it.condition}`, it.rackNumber ?? null);
+    }
 
     if (wasReceived) {
       // reconcile by delta per part+condition
@@ -275,6 +370,7 @@ export async function updatePurchase(id: bigint, input: any, userId?: bigint) {
           referenceId: id,
           reason: `Purchase edited ${existing.purchase_code}`,
           userId: userId ?? null,
+          rackNumber: rackByKey.get(k) ?? null,
         });
       }
     }
@@ -284,9 +380,8 @@ export async function updatePurchase(id: bigint, input: any, userId?: bigint) {
       where: { id },
       data: {
         supplier_id: supplierId,
-        invoice_number: String(input.reference ?? "").trim() || null,
-        purchase_date: input.date ? new Date(input.date) : existing.purchase_date,
-        due_date: input.dueDate ? new Date(input.dueDate) : null,
+        purchase_date: parseDateOnly(input.date) ?? existing.purchase_date,
+        due_date: parseDateOnly(input.dueDate),
         subtotal: t.subtotal,
         discount,
         additional_charges: additional,
@@ -302,7 +397,7 @@ export async function updatePurchase(id: bigint, input: any, userId?: bigint) {
 
     const shouldReceive = !wasReceived && (desiredStatus === "RECEIVED" || Boolean(input.receiveNow));
     if (shouldReceive) {
-      await applyReceive(tx, id, userId);
+      await applyReceive(tx, id, userId, rackByKey);
       await tx.purchases.update({ where: { id }, data: { purchase_status: "RECEIVED", updated_at: new Date() } });
     } else if (!wasReceived && desiredStatus === "CANCELLED") {
       await tx.purchases.update({ where: { id }, data: { purchase_status: "CANCELLED", updated_at: new Date() } });

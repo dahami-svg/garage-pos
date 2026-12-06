@@ -6,6 +6,7 @@ import {
   deleteRepairJob,
   getRepairJobById,
   getRepairJobOptions,
+  getNextRepairJobCode,
   issueRepairJobPart,
   listRepairJobs,
   returnRepairJobPart,
@@ -77,6 +78,19 @@ export const getRepairJobOptionsHandler: RequestHandler = async (_req, res) => {
     res.status(500).json({
       success: false,
       message: "Unable to load repair job form options.",
+    });
+  }
+};
+
+export const getNextRepairJobCodeHandler: RequestHandler = async (_req, res) => {
+  try {
+    const jobCode = await getNextRepairJobCode();
+    res.status(200).json({ success: true, data: { jobCode } });
+  } catch (error) {
+    console.error("Next repair job code error:", error);
+    res.status(500).json({
+      success: false,
+      message: "Unable to generate the next job ID.",
     });
   }
 };

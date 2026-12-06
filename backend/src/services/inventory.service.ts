@@ -205,6 +205,8 @@ export async function updatePart(id: bigint, input: any) {
   return getPartById(id);
 }
 
+const recentAdjustmentRequests = new Map<string, { at: number; result: any }>();
+
 export async function adjustStock(input: any, userId?: bigint) {
   const partId = BigInt(String(input.partId ?? ""));
   const condition = toCondition(input.condition);
@@ -212,10 +214,28 @@ export async function adjustStock(input: any, userId?: bigint) {
   const quantity = toPositiveInt(input.quantity, "Adjustment quantity");
   const reason = String(input.reason ?? "").trim() || "Manual stock adjustment";
   const notes = String(input.notes ?? "").trim();
-  const delta = direction === "DECREASE" || direction === "STOCK_DECREASE" || direction === "OUT" ? -quantity : quantity;
+  const requestId = String(input.requestId ?? "").trim();
+
+  const normalizedDirection = ["INCREASE", "STOCK_INCREASE", "IN", "ADD"].includes(direction)
+    ? "INCREASE"
+    : ["DECREASE", "STOCK_DECREASE", "OUT", "REMOVE"].includes(direction)
+      ? "DECREASE"
+      : "";
+  if (!normalizedDirection) {
+    throw new Error("Adjustment direction must be INCREASE or DECREASE.");
+  }
+
+  // Idempotency guard: a repeated submission with the same requestId returns the
+  // original result instead of moving stock twice.
+  if (requestId) {
+    const cached = recentAdjustmentRequests.get(requestId);
+    if (cached && Date.now() - cached.at < 60_000) return cached.result;
+  }
+
+  const delta = normalizedDirection === "DECREASE" ? -quantity : quantity;
   const movementType = delta > 0 ? "ADJUSTMENT_IN" : "ADJUSTMENT_OUT";
 
-  return prisma.$transaction(async (tx) => {
+  const result = await prisma.$transaction(async (tx) => {
     const part = await tx.parts.findUnique({ where: { id: partId } });
     if (!part) throw new Error("Part not found.");
     if (!part.is_active) throw new Error("Inactive parts cannot be adjusted.");
@@ -225,8 +245,6 @@ export async function adjustStock(input: any, userId?: bigint) {
     let code = `ADJ-${String(n).padStart(4, "0")}`;
     while (await tx.stock_adjustments.findUnique({ where: { adjustment_code: code } })) { n++; code = `ADJ-${String(n).padStart(4, "0")}`; }
 
-    const currentRow = await tx.part_stock.findUnique({ where: { part_id_condition_type: { part_id: partId, condition_type: condition } } });
-    const previous = Number(currentRow?.quantity ?? 0);
     const adjustment = await tx.stock_adjustments.create({
       data: {
         adjustment_code: code,
@@ -237,7 +255,7 @@ export async function adjustStock(input: any, userId?: bigint) {
       },
     });
 
-    const result = await applyStockDelta({
+    const movement = await applyStockDelta({
       tx,
       partId,
       condition,
@@ -254,15 +272,27 @@ export async function adjustStock(input: any, userId?: bigint) {
         adjustment_id: adjustment.id,
         part_id: partId,
         condition_type: condition,
-        previous_quantity: previous,
+        previous_quantity: movement.previous,
         adjustment_type: delta > 0 ? "INCREASE" : "DECREASE",
         adjustment_quantity: quantity,
-        new_quantity: result.next,
+        new_quantity: movement.next,
       },
     });
 
-    return { adjustmentId: adjustment.id.toString(), code, ...result };
+    return { adjustmentId: adjustment.id.toString(), code, ...movement };
   });
+
+  if (requestId) {
+    recentAdjustmentRequests.set(requestId, { at: Date.now(), result });
+    if (recentAdjustmentRequests.size > 500) {
+      const cutoff = Date.now() - 60_000;
+      for (const [key, entry] of recentAdjustmentRequests) {
+        if (entry.at < cutoff) recentAdjustmentRequests.delete(key);
+      }
+    }
+  }
+
+  return result;
 }
 
 export async function listSupplierOptions() {

@@ -431,6 +431,7 @@ export default function Inventory({ notify }: { notify: (message: string) => voi
   const [stockStatus, setStockStatus] = useState("All Stock");
   const [actionCode, setActionCode] = useState<string | null>(null);
   const [dialog, setDialog] = useState<StockDialog>(null);
+  const [submitting, setSubmitting] = useState(false);
   const [confirmInactive, setConfirmInactive] = useState(false);
   const [stockCondition, setStockCondition] = useState<Condition>("New");
   const [stockAmount, setStockAmount] = useState(1);
@@ -565,69 +566,66 @@ export default function Inventory({ notify }: { notify: (message: string) => voi
     setStockCondition(part.newQty === 0 && part.reconQty > 0 ? "Reconditioned" : "New");
     setStockAmount(1);
     setAdjustmentDirection("Stock Increase");
-    if (type === "adjustment") {
-      setAdjustmentId(nextId("stockAdjustments", "ADJ"));
-    }
+    setAdjustmentId("Auto-generated");
+    setAdjustmentReason("Physical count correction");
+    setAdjustmentNotes("");
   };
 
-  const submitStock = (event: FormEvent) => {
+  const submitStock = async (event: FormEvent) => {
     event.preventDefault();
     const part = parts.find((item) => item.code === selectedCode);
     if (!part) {
       notify("Please select a valid inventory part");
       return;
     }
-    if (stockAmount <= 0) {
-      notify("Adjustment quantity must be greater than zero");
+    if (!part.numericId) {
+      notify("This part is not linked to the database. Reload inventory and try again.");
+      return;
+    }
+    if (!Number.isInteger(stockAmount) || stockAmount <= 0) {
+      notify("Adjustment quantity must be a positive whole number");
       return;
     }
     const current = stockCondition === "New" ? part.newQty : part.reconQty;
     const isRemove = dialog === "adjustment" && adjustmentDirection === "Stock Decrease";
-    const delta = isRemove ? -stockAmount : stockAmount;
-    const updatedBalance = current + delta;
-    if (updatedBalance < 0) {
-      notify(`Cannot reduce stock below 0. Only ${current} ${stockCondition.toLowerCase()} units available.`);
+    if (isRemove && stockAmount > current) {
+      notify(
+        `Cannot reduce stock below 0. Only ${current} ${stockCondition.toLowerCase()} units available.`,
+      );
       return;
     }
-    setStockBalance(
-      selectedCode,
-      stockCondition,
-      updatedBalance,
-      stockCondition === "New" ? part.reconQty : part.newQty,
-    );
-    setParts((items) =>
-      items.map((item) =>
-        item.code !== selectedCode
-          ? item
-          : {
-            ...item,
-            newQty: stockCondition === "New" ? updatedBalance : item.newQty,
-            reconQty: stockCondition === "Reconditioned" ? updatedBalance : item.reconQty,
-          },
-      ),
-    );
-    const entry: HistoryItem = {
-      date: new Date().toLocaleString("en-LK", {
-        day: "2-digit",
-        month: "short",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-      }),
-      type: dialog === "adjustment" ? "Adjustment" : "Purchase",
-      reference: dialog === "adjustment" ? adjustmentId : "PO-0542",
-      condition: stockCondition,
-      added: delta > 0 ? stockAmount : 0,
-      removed: delta < 0 ? stockAmount : 0,
-      balance: updatedBalance,
-      by: adjustmentEmployee,
-    };
-    setHistories((items) => ({
-      ...items,
-      [selectedCode]: [entry, ...(items[selectedCode] ?? [])],
-    }));
-    setDialog(null);
-    notify(`Stock adjustment ${dialog === "adjustment" ? adjustmentId : ""} completed successfully`);
+
+    setSubmitting(true);
+    try {
+      const reason =
+        dialog === "adjustment"
+          ? adjustmentReason.trim() || "Manual stock adjustment"
+          : dialog === "purchase"
+            ? "Purchase stock entry"
+            : "Stock addition";
+      const response = await apiRequest<{
+        data: { adjustmentId: string; code: string; previous: number; next: number };
+      }>("/inventory/adjustments", {
+        method: "POST",
+        body: {
+          partId: part.numericId,
+          condition: toConditionCode(stockCondition),
+          direction: isRemove ? "DECREASE" : "INCREASE",
+          quantity: stockAmount,
+          reason,
+          notes: adjustmentNotes.trim(),
+          requestId: `${part.numericId}-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+        },
+      });
+      await loadParts();
+      void loadHistory(part);
+      setDialog(null);
+      notify(`Stock adjustment ${response.data.code} completed successfully`);
+    } catch (error) {
+      notify((error as Error).message);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const markInactive = () => {
@@ -666,45 +664,49 @@ export default function Inventory({ notify }: { notify: (message: string) => voi
         </div>
         <form
           className="job-form"
-          onSubmit={(event) => {
+          onSubmit={async (event) => {
             event.preventDefault();
             if (!partName.trim()) {
               notify("Part name is required");
               return;
             }
-            if (parts.some((p) => p.code === partCode)) {
-              notify(`Part code ${partCode} already exists. Please use a unique code.`);
+            if (partCode.trim() && parts.some((p) => p.code === partCode.trim())) {
+              notify(`Part code ${partCode.trim()} already exists. Please use a unique code.`);
               return;
             }
-            const newPart: InventoryPart = {
-              code: partCode,
-              name: partName,
-              category: partCategory,
-              brand: partBrand,
-              vehicle: "All Vehicles",
-              model: "",
-              newQty: partCondition === "New" ? partOpeningQty : 0,
-              reconQty: partCondition === "Reconditioned" ? partOpeningQty : 0,
-              purchase: purchasePrice,
-              selling: sellingPrice,
-              minimum: partMinimum,
-              supplier: partSupplier,
-              supplierPhone: "011 200 4000",
-              description: partDescription,
-              active: true,
-              color: "#2563eb",
-              rackNo: partRackNo,
-              rankNo: partRankNo,
-            };
-            setStockBalance(
-              partCode,
-              partCondition === "Reconditioned" ? "Reconditioned" : "New",
-              partOpeningQty,
-              0,
-            );
-            setParts((items) => [...items, newPart]);
-            notify(`New spare part ${partCode} added successfully`);
-            setMode("list");
+            if (!Number.isInteger(partOpeningQty) || partOpeningQty < 0) {
+              notify("Opening quantity must be a non-negative whole number");
+              return;
+            }
+            setSubmitting(true);
+            try {
+              const supplierId = suppliers.find((s) => s.name === partSupplier)?.id;
+              const response = await apiRequest<{ data: PartApi }>("/inventory/parts", {
+                method: "POST",
+                body: {
+                  code: partCode.trim() || undefined,
+                  name: partName.trim(),
+                  category: partCategory,
+                  brand: partBrand.trim(),
+                  description: partDescription.trim(),
+                  purchasePrice,
+                  sellingPrice,
+                  minimumStock: partMinimum,
+                  openingQty: partOpeningQty,
+                  condition: partOpeningQty > 0 ? toConditionCode(partCondition) : undefined,
+                  rackNo: partRackNo.trim() || undefined,
+                  supplierId: supplierId ?? undefined,
+                },
+              });
+              await loadParts();
+              setSelectedCode(response.data.code);
+              notify(`New spare part ${response.data.code} added successfully`);
+              setMode("list");
+            } catch (error) {
+              notify((error as Error).message);
+            } finally {
+              setSubmitting(false);
+            }
           }}
         >
           <section className="form-card">
@@ -718,11 +720,11 @@ export default function Inventory({ notify }: { notify: (message: string) => voi
               </div>
             </div>
             <div className="form-grid form-grid-3">
-              <Field label="Part Code (Automatic)">
+              <Field label="Part Code (optional)">
                 <input
-                  disabled
                   value={partCode}
-                  placeholder="e.g. PRT-0001"
+                  onChange={(e) => setPartCode(e.target.value)}
+                  placeholder="Auto-generated, e.g. PRT-0001"
                 />
               </Field>
               <Field label="Part Name" required>
@@ -850,16 +852,17 @@ export default function Inventory({ notify }: { notify: (message: string) => voi
                   placeholder="Enter Rank No (optional)"
                 />
               </Field>
-              <Field label="Supplier" required wide>
+              <Field label="Supplier" wide>
                 <Select
                   value={partSupplier}
                   onChange={(e) => setPartSupplier(e.target.value)}
                 >
-                  <option>Japan Auto Traders</option>
-                  <option>Auto Miraj Parts</option>
-                  <option>Lanka Tyre House</option>
-                  <option>United Motors Lanka</option>
-                  <option>Panchikawatte Motor Stores</option>
+                  <option value="">Unassigned</option>
+                  {suppliers.map((supplier) => (
+                    <option key={supplier.id} value={supplier.name}>
+                      {supplier.name}
+                    </option>
+                  ))}
                 </Select>
               </Field>
             </div>
@@ -1195,6 +1198,14 @@ export default function Inventory({ notify }: { notify: (message: string) => voi
               <p className="stock-modal-part">
                 {selected.name} · {selected.code}
               </p>
+              <div className="stock-balance-split">
+                <span>
+                  Brand New stock <b>{selected.newQty} units</b>
+                </span>
+                <span>
+                  Reconditioned stock <b>{selected.reconQty} units</b>
+                </span>
+              </div>
               <div className="stock-modal-grid">
                 {dialog === "adjustment" && (
                   <Field label="Adjustment ID (Automatic)">
@@ -1204,7 +1215,16 @@ export default function Inventory({ notify }: { notify: (message: string) => voi
                 <Field label="Select Part" required wide>
                   <SearchableSelect
                     value={selectedCode}
-                    onChange={(val) => setSelectedCode(val)}
+                    onChange={(val) => {
+                      setSelectedCode(val);
+                      const nextPart = parts.find((part) => part.code === val);
+                      if (nextPart) {
+                        setStockCondition(
+                          nextPart.newQty === 0 && nextPart.reconQty > 0 ? "Reconditioned" : "New",
+                        );
+                        setStockAmount(1);
+                      }
+                    }}
                     options={parts.map((p) => ({
                       label: p.name,
                       value: p.code,
@@ -1290,7 +1310,9 @@ export default function Inventory({ notify }: { notify: (message: string) => voi
                 <button type="button" onClick={() => setDialog(null)}>
                   Cancel
                 </button>
-                <button type="submit">Confirm Adjustment</button>
+                <button type="submit" disabled={submitting}>
+                  {submitting ? "Saving…" : "Confirm Adjustment"}
+                </button>
               </div>
             </form>
           )}

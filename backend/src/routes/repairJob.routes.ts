@@ -5,6 +5,7 @@ import {
   deleteRepairJobHandler,
   getRepairJobHandler,
   getRepairJobOptionsHandler,
+  getNextRepairJobCodeHandler,
   issueRepairJobPartHandler,
   listRepairJobsHandler,
   returnRepairJobPartHandler,
@@ -24,6 +25,7 @@ const router = Router();
 router.use(requireAuth, requirePermission(REPAIRS_PERMISSION));
 
 router.get("/options", getRepairJobOptionsHandler);
+router.get("/next-code", getNextRepairJobCodeHandler);
 router.get("/", listRepairJobsHandler);
 router.get("/:id", getRepairJobHandler);
 router.post("/", createRepairJobHandler);
