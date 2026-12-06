@@ -1,25 +1,48 @@
 import { prisma } from "../config/prisma";
 
+export type EmployeeDesignation =
+  | "Administrator"
+  | "Manager"
+  | "Cashier"
+  | "Mechanic"
+  | "Storekeeper"
+  | "Other";
+
 export type EmployeeRecord = {
   id: string;
-  employeeCode: string;
   fullName: string;
   phone: string;
-  email: string;
-  designation: string;
+  designation: EmployeeDesignation;
   status: "Active" | "Inactive";
   userId: string | null;
   createdDate: string;
 };
 
+const DESIGNATIONS: EmployeeDesignation[] = [
+  "Administrator",
+  "Manager",
+  "Cashier",
+  "Mechanic",
+  "Storekeeper",
+  "Other",
+];
+
+function mapDesignation(value: string | null): EmployeeDesignation {
+  if (!value) return "Other";
+
+  const match = DESIGNATIONS.find(
+    (designation) => designation.toLowerCase() === value.trim().toLowerCase(),
+  );
+
+  return match ?? "Other";
+}
+
 function mapEmployee(row: any): EmployeeRecord {
   return {
     id: row.id.toString(),
-    employeeCode: row.employee_code,
     fullName: row.full_name,
     phone: row.phone ?? "",
-    email: row.email ?? "",
-    designation: row.position ?? row.department ?? "Other",
+    designation: mapDesignation(row.position),
     status: row.is_active ? "Active" : "Inactive",
     userId: row.user_id ? row.user_id.toString() : null,
     createdDate: new Date(row.created_at).toLocaleDateString("en-GB", {
