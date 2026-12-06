@@ -834,7 +834,7 @@ function App({ onLogout }: { onLogout: () => void }) {
             </footer>
           </main>
         ) : activePage === "Repair Jobs" ? (
-          <RepairJobs notify={notify} />
+          <RepairJobs notify={notify} can={() => true} roles={[]} />
         ) : activePage === "Customers" ? (
           <Customers notify={notify} />
         ) : activePage === "Vehicles" ? (

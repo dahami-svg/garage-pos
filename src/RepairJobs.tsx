@@ -487,9 +487,8 @@ export default function RepairJobs({ notify }: RepairJobsProps) {
                   <option>Body Repair</option>
                 </SelectBox>
               </Field>
-              <Field label="Customer Complaint" required wide>
+              <Field label="Customer Complaint" wide>
                 <textarea
-                  required
                   defaultValue="Engine warning light is on. Customer reports reduced power and unusual vibration when accelerating."
                 />
               </Field>
