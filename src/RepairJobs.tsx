@@ -591,29 +591,29 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
       const body = editingId
         ? repairFields
         : {
-            customer:
-              form.customerMode === "existing"
-                ? { id: form.customerId }
-                : {
-                    fullName: form.customerName,
-                    phone: form.customerPhone,
-                    email: form.customerEmail,
-                    address: form.customerAddress,
-                  },
-            vehicle:
-              form.vehicleMode === "existing"
-                ? { id: form.vehicleId }
-                : {
-                    registrationNumber: form.registration,
-                    model: form.model,
-                    make: form.make,
-                    typeName: form.vehicleType,
-                    year: form.year ? Number(form.year) : null,
-                    colour: form.colour,
-                  },
-            receivedAt: form.receivedDate,
-            ...repairFields,
-          };
+          customer:
+            form.customerMode === "existing"
+              ? { id: form.customerId }
+              : {
+                fullName: form.customerName,
+                phone: form.customerPhone,
+                email: form.customerEmail,
+                address: form.customerAddress,
+              },
+          vehicle:
+            form.vehicleMode === "existing"
+              ? { id: form.vehicleId }
+              : {
+                registrationNumber: form.registration,
+                model: form.model,
+                make: form.make,
+                typeName: form.vehicleType,
+                year: form.year ? Number(form.year) : null,
+                colour: form.colour,
+              },
+          receivedAt: form.receivedDate,
+          ...repairFields,
+        };
 
       const res = await fetch(
         editingId ? `${API_URL}/repair-jobs/${editingId}` : `${API_URL}/repair-jobs`,
