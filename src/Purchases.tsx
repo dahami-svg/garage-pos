@@ -38,6 +38,7 @@ type Purchase = {
   total: number;
   paid: number;
   status: Status;
+  lines: Line[];
 };
 type Line = {
   code: string;
@@ -63,6 +64,11 @@ const initial: Purchase[] = [
     total: 221500,
     paid: 100000,
     status: "Partially Paid",
+    lines: [
+      { code: "SP-NGK-IFR", name: "NGK Iridium Spark Plug", category: "Engine Parts", condition: "Brand New", qty: 8, cost: 2900, fallback: 36 },
+      { code: "BPA-102", name: "Front Brake Pad Set", category: "Brakes", condition: "Brand New", qty: 2, cost: 7800, fallback: 3 },
+      { code: "TYR-MC-090", name: "Motorcycle Tyre 90/90-17", category: "Tyres", condition: "Reconditioned", qty: 2, cost: 5500, fallback: 4 },
+    ],
   },
   {
     id: "PUR-0541",
@@ -77,6 +83,9 @@ const initial: Purchase[] = [
     total: 186500,
     paid: 186500,
     status: "Paid",
+    lines: [
+      { code: "TYR-MC-090", name: "Motorcycle Tyre 90/90-17", category: "Tyres", condition: "Brand New", qty: 8, cost: 10500, fallback: 10 },
+    ],
   },
   {
     id: "PUR-0540",
@@ -91,6 +100,9 @@ const initial: Purchase[] = [
     total: 300000,
     paid: 0,
     status: "Unpaid",
+    lines: [
+      { code: "EO-5W30-4L", name: "Synthetic Engine Oil 5W-30 4L", category: "Lubricants", condition: "Brand New", qty: 16, cost: 11800, fallback: 28 },
+    ],
   },
   {
     id: "PUR-0539",
@@ -105,6 +117,9 @@ const initial: Purchase[] = [
     total: 137000,
     paid: 137000,
     status: "Received",
+    lines: [
+      { code: "VAC-230", name: "A/C Compressor", category: "Air Conditioning", condition: "Reconditioned", qty: 2, cost: 68500, fallback: 1 },
+    ],
   },
   {
     id: "PUR-0538",
@@ -119,6 +134,9 @@ const initial: Purchase[] = [
     total: 245000,
     paid: 0,
     status: "Draft",
+    lines: [
+      { code: "ALT-ISU-24V", name: "24V Alternator", category: "Electrical", condition: "Reconditioned", qty: 6, cost: 42500, fallback: 0 },
+    ],
   },
 ];
 const defaultLines: Line[] = [
@@ -170,10 +188,13 @@ export default function Purchases({ notify }: { notify: (m: string) => void }) {
     [mode, setMode] = useState<Mode>("list"),
     [selectedId, setSelectedId] = useState(initial[0].id),
     [search, setSearch] = useState(""),
-    [supplier, setSupplier] = useState("All Suppliers"),
+    [supplierFilter, setSupplierFilter] = useState("All Suppliers"),
     [date, setDate] = useState("This Month"),
     [menu, setMenu] = useState<string | null>(null);
-  const [lines, setLines] = useState(defaultLines),
+  const [formSupplier, setFormSupplier] = useState("Japan Auto Traders");
+  const [formReference, setFormReference] = useState("");
+  const [formDate, setFormDate] = useState("2026-05-24");
+  const [lines, setLines] = useState<Line[]>(defaultLines),
     [discount, setDiscount] = useState(5000),
     [paid, setPaid] = useState(100000),
     [editing, setEditing] = useState(false),
@@ -190,10 +211,10 @@ export default function Purchases({ notify }: { notify: (m: string) => void }) {
           [x.id, x.supplier, x.reference].some((v) =>
             v.toLowerCase().includes(search.toLowerCase()),
           ) &&
-          (supplier === "All Suppliers" || x.supplier === supplier) &&
+          (supplierFilter === "All Suppliers" || x.supplier === supplierFilter) &&
           (date !== "Today" || x.date === "24 May 2026"),
       ),
-    [purchases, search, supplier, date],
+    [purchases, search, supplierFilter, date],
   );
   const openDetails = (p: Purchase) => {
     setSelectedId(p.id);
@@ -202,15 +223,31 @@ export default function Purchases({ notify }: { notify: (m: string) => void }) {
     window.scrollTo(0, 0);
   };
   const openForm = (p?: Purchase) => {
-    if (p) setSelectedId(p.id);
-    setEditing(!!p);
-    setLines(defaultLines);
+    if (p) {
+      setSelectedId(p.id);
+      setEditing(true);
+      setFormSupplier(p.supplier);
+      setFormReference(p.reference);
+      setFormDate("2026-05-24");
+      setLines(p.lines.length ? p.lines.map((l) => ({ ...l })) : defaultLines.map((l) => ({ ...l })));
+      setDiscount(p.discount);
+      setPaid(p.paid);
+    } else {
+      setEditing(false);
+      setFormSupplier("Japan Auto Traders");
+      setFormReference("");
+      setFormDate("2026-05-24");
+      setLines(defaultLines.map((l) => ({ ...l })));
+      setDiscount(0);
+      setPaid(0);
+    }
     setMenu(null);
     setMode("form");
     window.scrollTo(0, 0);
   };
-  const receive = () => {
-    for (const line of lines) {
+
+  const applyStockForLines = (purchaseLines: Line[]) => {
+    for (const line of purchaseLines) {
       const condition: StockCondition = line.condition === "Brand New" ? "New" : "Reconditioned";
       const defaults = stockDefaults[line.code] ?? { newQty: 0, reconQty: 0 };
       const current = getStockBalance(
@@ -226,9 +263,93 @@ export default function Purchases({ notify }: { notify: (m: string) => void }) {
       );
       setStockBalance(line.code, condition, current + line.qty, other);
     }
+  };
+
+  const receive = () => {
+    applyStockForLines(selected.lines);
     setConfirmReceive(false);
     setPurchases((x) => x.map((p) => (p.id === selected.id ? { ...p, status: "Received" } : p)));
     notify("Purchase received and condition-specific inventory stock increased");
+  };
+
+  const savePurchase = (receiveNow: boolean) => {
+    if (!formReference.trim()) {
+      notify("Invoice / reference number is required");
+      return;
+    }
+    if (lines.length === 0 || lines.some((l) => !l.name.trim() || l.qty <= 0 || l.cost < 0)) {
+      notify("Add at least one valid purchase item");
+      return;
+    }
+    const itemsCount = lines.reduce((s, x) => s + x.qty, 0);
+    const nextTotal = Math.max(0, subtotal - discount);
+    const nextPaid = Math.min(nextTotal, Math.max(0, paid));
+    const nextStatus: Status = receiveNow
+      ? "Received"
+      : nextPaid <= 0
+        ? "Unpaid"
+        : nextPaid < nextTotal
+          ? "Partially Paid"
+          : "Paid";
+
+    if (editing) {
+      const before = purchases.find((p) => p.id === selected.id);
+      const wasReceived = before?.status === "Received";
+      // If editing a not-yet-received purchase and user chooses receive now, apply stock.
+      if (receiveNow && !wasReceived) applyStockForLines(lines);
+      setPurchases((x) =>
+        x.map((p) =>
+          p.id === selected.id
+            ? {
+                ...p,
+                supplier: formSupplier,
+                reference: formReference,
+                date: new Date(formDate).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }),
+                items: itemsCount,
+                subtotal,
+                discount,
+                total: nextTotal,
+                paid: nextPaid,
+                status: wasReceived ? "Received" : nextStatus,
+                lines: lines.map((l) => ({ ...l })),
+              }
+            : p,
+        ),
+      );
+      notify(
+        receiveNow && !wasReceived
+          ? `${selected.id} updated, received, and inventory stock increased`
+          : `${selected.id} updated`,
+      );
+      setMode("details");
+      return;
+    }
+
+    const id = `PUR-${String(543 + purchases.length).padStart(4, "0")}`;
+    const newPurchase: Purchase = {
+      id,
+      supplier: formSupplier,
+      phone: "",
+      reference: formReference,
+      date: new Date(formDate).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }),
+      due: new Date(formDate).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }),
+      items: itemsCount,
+      subtotal,
+      discount,
+      total: nextTotal,
+      paid: nextPaid,
+      status: nextStatus,
+      lines: lines.map((l) => ({ ...l })),
+    };
+    if (receiveNow) applyStockForLines(lines);
+    setPurchases((x) => [newPurchase, ...x]);
+    setSelectedId(id);
+    notify(
+      receiveNow
+        ? `${id} saved, received, and inventory stock increased`
+        : `${id} saved successfully`,
+    );
+    setMode("list");
   };
   const recordPayment = (amount: number) => {
     const outstanding = selected.total - selected.paid;
@@ -270,8 +391,7 @@ export default function Purchases({ notify }: { notify: (m: string) => void }) {
           className="finance-form"
           onSubmit={(e: FormEvent) => {
             e.preventDefault();
-            notify(editing ? `${selected.id} updated` : "PUR-0543 saved successfully");
-            setMode("list");
+            savePurchase(false);
           }}
         >
           <div>
@@ -287,26 +407,31 @@ export default function Purchases({ notify }: { notify: (m: string) => void }) {
               </div>
               <div className="form-grid form-grid-3">
                 <Field label="Supplier" required>
-                  <Select defaultValue={selected.supplier}>
-                    {[
-                      "Japan Auto Traders",
-                      "Lanka Tyre House",
-                      "United Motors Lanka",
-                      "Kandy Japanese Spares",
-                    ].map((x) => (
-                      <option key={x}>{x}</option>
-                    ))}
-                  </Select>
+                  <span className="job-select-wrap">
+                    <select value={formSupplier} onChange={(e) => setFormSupplier(e.target.value)}>
+                      {[
+                        "Japan Auto Traders",
+                        "Lanka Tyre House",
+                        "United Motors Lanka",
+                        "Kandy Japanese Spares",
+                        "Diesel Motors Parts",
+                      ].map((x) => (
+                        <option key={x}>{x}</option>
+                      ))}
+                    </select>
+                    <ChevronDown size={14} />
+                  </span>
                 </Field>
                 <Field label="Invoice / Reference No." required>
                   <input
                     required
-                    defaultValue={editing ? selected.reference : ""}
+                    value={formReference}
+                    onChange={(e) => setFormReference(e.target.value)}
                     placeholder="Supplier invoice number"
                   />
                 </Field>
                 <Field label="Purchase Date" required>
-                  <input required type="date" defaultValue="2026-05-24" />
+                  <input required type="date" value={formDate} onChange={(e) => setFormDate(e.target.value)} />
                 </Field>
                 {/*<Field label="Due Date" required>
                   <input required type="date" defaultValue="2026-06-23" />
@@ -513,16 +638,16 @@ export default function Purchases({ notify }: { notify: (m: string) => void }) {
               <PackageCheck size={17} />
               <div>
                 <b>Stock receiving</b>
-                <p>Inventory increases only after the purchase is finalized and received.</p>
+                <p>Use "Save & Receive to Inventory" to add these quantities to stock now (by condition). "Save (Pending Receive)" keeps the purchase without changing stock.</p>
               </div>
             </div>
           </aside>
         </form>
         <div className="form-actions">
-          <button onClick={() => setMode(editing ? "details" : "list")}>Cancel</button>
-          <button onClick={() => notify("Purchase saved as draft")}>Save Draft</button>
-          <button className="primary-action" type="submit" form="purchase-form">
-            <ShoppingCart size={15} /> Save Purchase
+          <button type="button" onClick={() => setMode(editing ? "details" : "list")}>Cancel</button>
+          <button type="button" onClick={() => savePurchase(false)}>Save (Pending Receive)</button>
+          <button className="primary-action" type="button" onClick={() => savePurchase(true)}>
+            <PackageCheck size={15} /> Save &amp; Receive to Inventory
           </button>
         </div>
       </main>
@@ -580,8 +705,8 @@ export default function Purchases({ notify }: { notify: (m: string) => void }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {defaultLines.map((x) => (
-                    <tr key={x.code}>
+                  {selected.lines.map((x, i) => (
+                    <tr key={`${x.code}-${i}`}>
                       <td>
                         <b>{x.name}</b>
                       </td>
@@ -737,8 +862,8 @@ export default function Purchases({ notify }: { notify: (m: string) => void }) {
           </label>
           <FilterSelect
             label="Supplier"
-            value={supplier}
-            set={setSupplier}
+            value={supplierFilter}
+            set={setSupplierFilter}
             options={["All Suppliers", ...new Set(purchases.map((x) => x.supplier))]}
           />
           <FilterSelect
