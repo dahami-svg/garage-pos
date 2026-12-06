@@ -1,7 +1,8 @@
 import cookieParser from "cookie-parser";
 import authRoutes from "./routes/auth.routes";
 import attendanceRoutes from "./routes/attendance.routes";
-import { requireAuth } from "./middleware/auth.middleware";
+import employeeRoutes from "./routes/employee.routes";
+import userRoutes from "./routes/user.routes";
 import "dotenv/config";
 import express from "express";
 import cors from "cors";
@@ -37,14 +38,11 @@ app.use(cookieParser());
 
 app.use("/api/auth", authRoutes);
 app.use("/api/attendances", attendanceRoutes);
-import userRoutes from "./routes/user.routes";
-
-
+app.use("/api/employees", employeeRoutes);
+app.use("/api/users", userRoutes);
 
 // Basic API route
 app.get("/", (_req, res) => {
-app.use("/api/users", userRoutes);
-
   res.json({
     success: true,
     message: "CHAMAL AUTO PARTS API is running",

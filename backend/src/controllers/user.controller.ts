@@ -39,7 +39,7 @@ export const getUsers: RequestHandler = async (req, res) => {
             roles: true,
           },
         },
-        user_permission_overrides: {
+        permission_overrides: {
           include: {
             permissions: true,
           },
@@ -89,7 +89,7 @@ export const getUsers: RequestHandler = async (req, res) => {
 
 export const getUserById: RequestHandler = async (req, res) => {
   try {
-    const id = BigInt(req.params.id);
+    const id = BigInt(String(req.params.id));
     const u = await prisma.users.findUnique({
       where: { id },
       include: {
@@ -98,7 +98,7 @@ export const getUserById: RequestHandler = async (req, res) => {
             roles: true,
           },
         },
-        user_permission_overrides: {
+        permission_overrides: {
           include: {
             permissions: true,
           },
@@ -121,6 +121,34 @@ export const getUserById: RequestHandler = async (req, res) => {
 
     res.status(200).json({
       success: true,
+      user: {
+        id: u.id.toString(),
+        userCode: u.user_code,
+        name: u.full_name,
+        initials: initials || "U",
+        email: u.email || "",
+        phone: u.phone || "",
+        username: u.username,
+        role: primaryRole,
+        roles: u.user_roles.map((ur) => ur.roles.role_name),
+        status: u.is_active ? "Active" : "Inactive",
+        lastLogin: u.last_login_at
+          ? new Date(u.last_login_at).toLocaleString()
+          : "Never",
+        joined: new Date(u.created_at).toLocaleDateString("en-GB", {
+          day: "2-digit",
+          month: "short",
+          year: "numeric",
+        }),
+        color: "#2563eb",
+      },
+    });
+  } catch (error) {
+    console.error("Get user by ID error:", error);
+    res.status(500).json({ success: false, message: "Failed to fetch user." });
+  }
+};
+
 export const getPermissions: RequestHandler = async (_req, res) => {
   try {
     const permissions = await prisma.permissions.findMany({
@@ -144,7 +172,7 @@ export const getPermissions: RequestHandler = async (_req, res) => {
 
 export const getUserPermissions: RequestHandler = async (req, res) => {
   try {
-    const userId = BigInt(req.params.id);
+    const userId = BigInt(String(req.params.id));
     const user = await prisma.users.findUnique({
       where: { id: userId },
       include: {
@@ -161,7 +189,7 @@ export const getUserPermissions: RequestHandler = async (req, res) => {
             },
           },
         },
-        user_permission_overrides: {
+        permission_overrides: {
           include: {
             permissions: true,
           },
@@ -181,7 +209,7 @@ export const getUserPermissions: RequestHandler = async (req, res) => {
       }
     }
 
-    const overrides = user.user_permission_overrides.map((po) => ({
+    const overrides = user.permission_overrides.map((po) => ({
       permissionKey: po.permissions.permission_key,
       effect: po.effect,
     }));
@@ -197,13 +225,9 @@ export const getUserPermissions: RequestHandler = async (req, res) => {
   }
 };
 
-      user: {
-        id: u.id.toString(),
-        userCode: u.user_code,
-        name: u.full_name,
 export const updateUserPermissions: RequestHandler = async (req, res) => {
   try {
-    const userId = BigInt(req.params.id);
+    const userId = BigInt(String(req.params.id));
     const { overrides } = req.body;
     const adminUserId = res.locals.authUser ? BigInt(res.locals.authUser.id) : null;
 
@@ -241,7 +265,6 @@ export const updateUserPermissions: RequestHandler = async (req, res) => {
   }
 };
 
-        initials: initials || "U",
 export const createUser: RequestHandler = async (req, res) => {
   try {
     const { fullName, email, phone, username, role, status, password } = req.body;
@@ -281,10 +304,10 @@ export const createUser: RequestHandler = async (req, res) => {
         is_active: isActive,
         user_roles: dbRole
           ? {
-              create: {
-                role_id: dbRole.id,
-              },
-            }
+            create: {
+              role_id: dbRole.id,
+            },
+          }
           : undefined,
       },
       include: {
@@ -316,15 +339,9 @@ export const createUser: RequestHandler = async (req, res) => {
   }
 };
 
-        email: u.email || "",
-        phone: u.phone || "",
-        username: u.username,
-        role: primaryRole,
-        roles: u.user_roles.map((ur) => ur.roles.role_name),
-        status: u.is_active ? "Active" : "Inactive",
 export const updateUser: RequestHandler = async (req, res) => {
   try {
-    const id = BigInt(req.params.id);
+    const id = BigInt(String(req.params.id));
     const { fullName, email, phone, username, role, status } = req.body;
 
     const isActive = status !== "Inactive";
@@ -366,7 +383,7 @@ export const updateUser: RequestHandler = async (req, res) => {
 
 export const setUserStatus: RequestHandler = async (req, res) => {
   try {
-    const id = BigInt(req.params.id);
+    const id = BigInt(String(req.params.id));
     const { status } = req.body;
     const isActive = status === "Active";
 
@@ -384,7 +401,7 @@ export const setUserStatus: RequestHandler = async (req, res) => {
 
 export const resetUserPassword: RequestHandler = async (req, res) => {
   try {
-    const id = BigInt(req.params.id);
+    const id = BigInt(String(req.params.id));
     const { newPassword } = req.body;
 
     if (!newPassword || newPassword.length < 8) {
@@ -403,23 +420,6 @@ export const resetUserPassword: RequestHandler = async (req, res) => {
   } catch (error) {
     console.error("Reset password error:", error);
     res.status(500).json({ success: false, message: "Failed to reset password." });
-  }
-};
-
-        lastLogin: u.last_login_at
-          ? new Date(u.last_login_at).toLocaleString()
-          : "Never",
-        joined: new Date(u.created_at).toLocaleDateString("en-GB", {
-          day: "2-digit",
-          month: "short",
-          year: "numeric",
-        }),
-        color: "#2563eb",
-      },
-    });
-  } catch (error) {
-    console.error("Get user by ID error:", error);
-    res.status(500).json({ success: false, message: "Failed to fetch user." });
   }
 };
 

@@ -183,7 +183,7 @@ export const deleteAttendanceHandler: RequestHandler = async (req, res) => {
             action: "DELETE_ATTENDANCE",
             table_name: "attendances",
             record_id: id,
-            description: `Deleted attendance record ${existing ? existing.attendanceCode : id}`,
+            description: `Deleted attendance record ${existing ? existing.attendance_code : id}`,
             ip_address: ip ? String(ip) : null,
           },
         });

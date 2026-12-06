@@ -5,6 +5,7 @@ import {
   login,
   logout,
   me,
+  register,
 } from "../controllers/auth.controller";
 import { requireAuth } from "../middleware/auth.middleware";
 
@@ -21,7 +22,19 @@ const loginLimiter = rateLimit({
   },
 });
 
+const registerLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 20,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: "Too many account creation attempts. Please try again later.",
+  },
+});
+
 router.post("/login", loginLimiter, login);
+router.post("/register", registerLimiter, register);
 router.post("/logout", logout);
 router.get("/me", requireAuth, me);
 

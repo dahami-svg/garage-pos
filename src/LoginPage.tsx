@@ -1,4 +1,3 @@
-
 import { useState, type FormEvent } from "react";
 import {
   Mail,
@@ -6,24 +5,49 @@ import {
   Eye,
   EyeOff,
   ChevronRight,
+  User,
+  Phone,
+  UserPlus,
 } from "lucide-react";
 
 const API_URL = "http://localhost:5000/api";
+
+type Mode = "signin" | "signup";
 
 export default function LoginPage({
   onLogin,
 }: {
   onLogin: () => void;
 }) {
+  const [mode, setMode] = useState<Mode>("signin");
   const [form, setForm] = useState({
+    fullName: "",
     username: "",
+    email: "",
+    phone: "",
     password: "",
+    confirmPassword: "",
   });
 
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+
+  const isSignup = mode === "signup";
+
+  const switchMode = (next: Mode) => {
+    setMode(next);
+    setError("");
+    setForm({
+      fullName: "",
+      username: "",
+      email: "",
+      phone: "",
+      password: "",
+      confirmPassword: "",
+    });
+  };
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -34,38 +58,75 @@ export default function LoginPage({
       return;
     }
 
+    if (isSignup) {
+      if (form.fullName.trim().length < 2) {
+        setError("Please enter your full name.");
+        return;
+      }
+      if (form.password.length < 8) {
+        setError("Password must contain at least 8 characters.");
+        return;
+      }
+      if (form.password !== form.confirmPassword) {
+        setError("Passwords do not match.");
+        return;
+      }
+    }
+
     setLoading(true);
 
     try {
-      const response = await fetch(`${API_URL}/auth/login`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
+      const response = await fetch(
+        `${API_URL}/auth/${isSignup ? "register" : "login"}`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          credentials: "include",
+          body: JSON.stringify(
+            isSignup
+              ? {
+                  fullName: form.fullName.trim(),
+                  username: form.username.trim(),
+                  email: form.email.trim(),
+                  phone: form.phone.trim(),
+                  password: form.password,
+                }
+              : {
+                  username: form.username.trim(),
+                  password: form.password,
+                  rememberMe,
+                },
+          ),
         },
-        credentials: "include",
-        body: JSON.stringify({
-          username: form.username.trim(),
-          password: form.password,
-          rememberMe,
-        }),
-      });
+      );
 
       const data = await response.json();
 
       if (!response.ok || !data.success) {
-        setError(data.message || "Unable to sign in. Please try again.");
+        setError(
+          data.message ||
+            (isSignup
+              ? "Unable to create your account. Please try again."
+              : "Unable to sign in. Please try again."),
+        );
         return;
       }
 
       // The backend has created the secure HTTP-only session cookie.
       setForm({
+        fullName: "",
         username: "",
+        email: "",
+        phone: "",
         password: "",
+        confirmPassword: "",
       });
 
       onLogin();
     } catch (err) {
-      console.error("Login request failed:", err);
+      console.error("Authentication request failed:", err);
 
       setError(
         "Unable to connect to the server. Please check that the backend is running.",
@@ -98,11 +159,13 @@ export default function LoginPage({
 
           <div className="login-form-container">
             <h2 className="login-heading">
-              Sign in to your account
+              {isSignup ? "Create your account" : "Sign in to your account"}
             </h2>
 
             <p className="login-description">
-              Enter your credentials to access the garage workshop system.
+              {isSignup
+                ? "Register a new staff account to access the garage workshop system."
+                : "Enter your credentials to access the garage workshop system."}
             </p>
 
             {error && (
@@ -116,9 +179,35 @@ export default function LoginPage({
               className="login-form"
               noValidate
             >
+              {isSignup && (
+                <div className="input-group">
+                  <label className="input-label">Full Name</label>
+
+                  <div className="input-wrapper">
+                    <User size={18} className="input-icon" />
+
+                    <input
+                      type="text"
+                      className="input-field"
+                      value={form.fullName}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          fullName: e.target.value,
+                        })
+                      }
+                      placeholder="Dinuka Wijeratne"
+                      autoComplete="name"
+                      required
+                      disabled={loading}
+                    />
+                  </div>
+                </div>
+              )}
+
               <div className="input-group">
                 <label className="input-label">
-                  Username or Email
+                  {isSignup ? "Username" : "Username or Email"}
                 </label>
 
                 <div className="input-wrapper">
@@ -134,7 +223,11 @@ export default function LoginPage({
                         username: e.target.value,
                       })
                     }
-                    placeholder="admin@chamalautoparts.lk"
+                    placeholder={
+                      isSignup
+                        ? "dinuka.admin"
+                        : "admin@chamalautoparts.lk"
+                    }
                     autoComplete="username"
                     required
                     disabled={loading}
@@ -142,10 +235,62 @@ export default function LoginPage({
                 </div>
               </div>
 
+              {isSignup && (
+                <>
+                  <div className="input-group">
+                    <label className="input-label">
+                      Email <span className="optional-label">(optional)</span>
+                    </label>
+
+                    <div className="input-wrapper">
+                      <Mail size={18} className="input-icon" />
+
+                      <input
+                        type="email"
+                        className="input-field"
+                        value={form.email}
+                        onChange={(e) =>
+                          setForm({
+                            ...form,
+                            email: e.target.value,
+                          })
+                        }
+                        placeholder="you@example.com"
+                        autoComplete="email"
+                        disabled={loading}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="input-group">
+                    <label className="input-label">
+                      Phone <span className="optional-label">(optional)</span>
+                    </label>
+
+                    <div className="input-wrapper">
+                      <Phone size={18} className="input-icon" />
+
+                      <input
+                        type="tel"
+                        className="input-field"
+                        value={form.phone}
+                        onChange={(e) =>
+                          setForm({
+                            ...form,
+                            phone: e.target.value,
+                          })
+                        }
+                        placeholder="077 123 4567"
+                        autoComplete="tel"
+                        disabled={loading}
+                      />
+                    </div>
+                  </div>
+                </>
+              )}
+
               <div className="input-group">
-                <label className="input-label">
-                  Password
-                </label>
+                <label className="input-label">Password</label>
 
                 <div className="input-wrapper">
                   <Lock size={18} className="input-icon" />
@@ -161,7 +306,9 @@ export default function LoginPage({
                       })
                     }
                     placeholder="••••••••"
-                    autoComplete="current-password"
+                    autoComplete={
+                      isSignup ? "new-password" : "current-password"
+                    }
                     required
                     disabled={loading}
                   />
@@ -187,21 +334,47 @@ export default function LoginPage({
                 </div>
               </div>
 
-              <div className="input-group remember-group">
-                <label className="remember-label">
-                  <input
-                    type="checkbox"
-                    checked={rememberMe}
-                    onChange={(e) =>
-                      setRememberMe(e.target.checked)
-                    }
-                    className="remember-checkbox"
-                    disabled={loading}
-                  />
+              {isSignup ? (
+                <div className="input-group">
+                  <label className="input-label">Confirm Password</label>
 
-                  <span>Remember me</span>
-                </label>
-              </div>
+                  <div className="input-wrapper">
+                    <Lock size={18} className="input-icon" />
+
+                    <input
+                      type={showPassword ? "text" : "password"}
+                      className="input-field"
+                      value={form.confirmPassword}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          confirmPassword: e.target.value,
+                        })
+                      }
+                      placeholder="Re-enter your password"
+                      autoComplete="new-password"
+                      required
+                      disabled={loading}
+                    />
+                  </div>
+                </div>
+              ) : (
+                <div className="input-group remember-group">
+                  <label className="remember-label">
+                    <input
+                      type="checkbox"
+                      checked={rememberMe}
+                      onChange={(e) =>
+                        setRememberMe(e.target.checked)
+                      }
+                      className="remember-checkbox"
+                      disabled={loading}
+                    />
+
+                    <span>Remember me</span>
+                  </label>
+                </div>
+              )}
 
               <button
                 type="submit"
@@ -211,16 +384,27 @@ export default function LoginPage({
                 {loading ? (
                   <>
                     <span className="btn-spinner" />
-                    Signing in…
+                    {isSignup ? "Creating account…" : "Signing in…"}
                   </>
                 ) : (
                   <>
-                    Sign in
-                    <ChevronRight size={16} />
+                    {isSignup ? "Create account" : "Sign in"}
+                    {isSignup ? <UserPlus size={16} /> : <ChevronRight size={16} />}
                   </>
                 )}
               </button>
             </form>
+
+            <p className="login-switch">
+              {isSignup ? "Already have an account?" : "Don't have an account?"}{" "}
+              <button
+                type="button"
+                onClick={() => switchMode(isSignup ? "signin" : "signup")}
+                disabled={loading}
+              >
+                {isSignup ? "Sign in" : "Create one"}
+              </button>
+            </p>
 
             <p className="login-footer">
               &copy; 2026 Chamal Auto Parts · Colombo, Sri Lanka

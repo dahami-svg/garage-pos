@@ -2521,10 +2521,12 @@ footer b {
   z-index: 1;
   width: 100%;
   max-width: 430px;
-  padding: 0 24px;
+  padding: 24px;
   display: flex;
-  align-items: center;
+  align-items: safe center;
   min-height: 100vh;
+  max-height: 100vh;
+  overflow-y: auto;
   box-sizing: border-box;
 }
 
@@ -2737,6 +2739,32 @@ footer b {
   border-top-color: #ffffff;
   border-radius: 50%;
   animation: spin 0.75s linear infinite;
+}
+
+.login-switch {
+  margin: 18px 0 0;
+  color: var(--color-text-muted);
+  font-size: 9px;
+  text-align: center;
+}
+
+.login-switch button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #2563eb;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.login-switch button:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
+.optional-label {
+  color: #9aa6b6;
+  font-weight: 400;
 }
 
 .login-footer {

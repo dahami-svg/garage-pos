@@ -39,7 +39,7 @@ export function nextId(entity: string, prefix: string): string {
   return `${prefix}-${String(next).padStart(4, "0")}`;
 }
 function loadEntity<T>(entity: string, seed: T[]): T[] {
-  const stored = readJson<T[]>(key(entity), null);
+  const stored = readJson<T[] | null>(key(entity), null);
   if (stored === null || stored.length === 0) {
     writeJson(key(entity), seed);
     return seed;

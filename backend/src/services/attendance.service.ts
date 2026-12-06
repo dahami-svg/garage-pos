@@ -111,7 +111,7 @@ export async function listAttendances({
   limit?: number;
 }): Promise<AttendanceRecord[]> {
   const where: any = {};
-  if (employeeId) where.employee_id = employeeId;
+  if (employeeId) where.employee_id = BigInt(employeeId);
   if (date) {
     const start = new Date(`${date}T00:00:00+05:30`).getTime();
     where.attendance_date = { gte: new Date(start), lt: new Date(start + 24 * 60 * 60 * 1000) };
@@ -152,7 +152,7 @@ export async function getAttendanceByEmployeeAndDate(
 ): Promise<AttendanceRecord | null> {
   const row = await prisma.attendances.findFirst({
     where: {
-      employee_id: employeeId,
+      employee_id: BigInt(employeeId),
       attendance_date: {
         gte: new Date(`${date}T00:00:00+05:30`),
         lt: new Date(new Date(`${date}T00:00:00+05:30`).getTime() + 24 * 60 * 60 * 1000),
@@ -205,7 +205,7 @@ export async function createAttendance(input: CreateAttendanceInput): Promise<At
   const row = await prisma.attendances.create({
     data: {
       attendance_code: attendanceCode,
-      employee_id: input.employeeId,
+      employee_id: BigInt(input.employeeId),
       employee_name: input.employeeName,
       attendance_date: new Date(toColomboDateTime(dateStr, "00:00")),
       time_in: new Date(timeInDateTime),

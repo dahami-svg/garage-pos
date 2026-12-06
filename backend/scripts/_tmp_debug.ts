@@ -14,7 +14,7 @@ function todayColombo() {
 }
 async function call(method: string, path: string, ck: string, body?: any) {
   const res = await fetch(`${API}${path}`, { method, headers: { "Content-Type": "application/json", Cookie: ck }, body: body !== undefined ? JSON.stringify(body) : undefined });
-  return { status: res.status, body: await res.json() };
+  return { status: res.status, body: (await res.json()) as any };
 }
 async function main() {
   const admin = await prisma.users.findUnique({ where: { username: "test_admin_att" } });

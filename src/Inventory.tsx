@@ -28,7 +28,7 @@ import {
   X,
 } from "lucide-react";
 import { hydrateStock, setStockBalance } from "./stockStore";
-import { db, nextId, type Customer, type Supplier } from "./db";
+import { nextId, type Customer, type Supplier } from "./db";
 import { SearchableSelect } from "./SearchableSelect";
 
 type Condition = "New" | "Reconditioned";
@@ -376,7 +376,9 @@ export default function Inventory({ notify }: { notify: (message: string) => voi
   const [confirmInactive, setConfirmInactive] = useState(false);
   const [stockCondition, setStockCondition] = useState<Condition>("New");
   const [stockAmount, setStockAmount] = useState(1);
-  const [adjustmentDirection, setAdjustmentDirection] = useState<"Add" | "Remove">("Add");
+  const [adjustmentDirection, setAdjustmentDirection] = useState<"Stock Increase" | "Stock Decrease">(
+    "Stock Increase",
+  );
   const [transactionType, setTransactionType] = useState("Purchase");
   const [adjustmentId, setAdjustmentId] = useState(() => nextId("stockAdjustments", "ADJ"));
   const [adjustmentReason, setAdjustmentReason] = useState("Physical count correction");
@@ -465,7 +467,7 @@ export default function Inventory({ notify }: { notify: (message: string) => voi
     setActionCode(null);
     setStockCondition(part.newQty === 0 && part.reconQty > 0 ? "Reconditioned" : "New");
     setStockAmount(1);
-    setAdjustmentDirection("Add");
+    setAdjustmentDirection("Stock Increase");
     if (type === "adjustment") {
       setAdjustmentId(nextId("stockAdjustments", "ADJ"));
     }
@@ -1133,7 +1135,9 @@ export default function Inventory({ notify }: { notify: (message: string) => voi
                   <Field label="Adjustment Type" required>
                     <Select
                       value={adjustmentDirection}
-                      onChange={(e) => setAdjustmentDirection(e.target.value as any)}
+                      onChange={(e) =>
+                        setAdjustmentDirection(e.target.value as "Stock Increase" | "Stock Decrease")
+                      }
                     >
                       <option>Stock Increase</option>
                       <option>Stock Decrease</option>

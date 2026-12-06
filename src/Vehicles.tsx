@@ -181,6 +181,7 @@ export default function Vehicles({ notify }: { notify: (message: string) => void
   const [customer, setCustomer] = useState("All Customers");
   const [menu, setMenu] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
+  const [saved, setSaved] = useState(false);
   const [formCustomer, setFormCustomer] = useState("Nimal Perera");
 
   const filtered = useMemo(

@@ -42,18 +42,11 @@ function Router() {
   const [view, setView] = useState<View>("loading");
   const [user, setUser] = useState<AuthUser | null>(null);
 
-  // Restore an existing login session.
-  const handleLoadingComplete = async () => {
-    try {
-      const currentUser = await fetchCurrentUser();
-
-      setUser(currentUser);
-      setView(currentUser ? "app" : "login");
-    } catch (error) {
-      console.error("Session check failed:", error);
-      setUser(null);
-      setView("login");
-    }
+  // Always start at the sign-in page, even if a previous session
+  // cookie is still stored in the browser.
+  const handleLoadingComplete = () => {
+    setUser(null);
+    setView("login");
   };
 
   // Load the authenticated user after login.
