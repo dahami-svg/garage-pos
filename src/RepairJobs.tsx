@@ -19,12 +19,17 @@ import {
   Mail,
   MapPin,
   MoreHorizontal,
+  Package,
   Phone,
   Plus,
   Printer,
+  Receipt,
+  RotateCcw,
   Save,
   Search,
   Settings2,
+  Tag,
+  Trash2,
   User,
   UserCheck,
   Wrench,
@@ -100,14 +105,32 @@ type RepairJob = {
 
 type RepairJobPart = {
   id: string;
+  partId?: string;
   code: string;
   name: string;
   condition: string;
+  conditionCode?: "BRAND_NEW" | "RECONDITIONED";
   quantity: number;
   unitPrice: number;
   subtotal: number;
-  stockStatus: string;
+  stockStatus: "REQUESTED" | "ISSUED" | "RETURNED" | string;
+  availableStock?: number;
 };
+
+type RepairInvoiceSummary = {
+  id: string;
+  code: string;
+  status: string;
+  subtotal: number;
+  discount: number;
+  additionalCharges: number;
+  total: number;
+  paid: number;
+  balance: number;
+  notes: string;
+  items: Array<{ id: string; description: string; type: string; quantity: number; unitPrice: number; subtotal: number }>;
+  payments: Array<{ id: string; code: string; date: string; amount: number; method: string; status: string }>;
+} | null;
 
 type RepairJobLabour = {
   id: string;
@@ -144,6 +167,7 @@ type RepairJobDetail = RepairJob & {
   partsTotal: number;
   labourTotal: number;
   estimatedTotal: number;
+  invoice?: RepairInvoiceSummary;
 };
 
 type CustomerOption = {
@@ -170,11 +194,22 @@ type MechanicOption = {
   designation: string;
 };
 
+type PartOption = {
+  id: string;
+  code: string;
+  name: string;
+  sellingPrice: number;
+  newQty: number;
+  reconQty: number;
+  active: boolean;
+};
+
 type Options = {
   walkInCustomerId?: string;
   customers: CustomerOption[];
   vehicles: VehicleOption[];
   mechanics: MechanicOption[];
+  parts: PartOption[];
   vehicleTypes: string[];
 };
 
@@ -183,8 +218,21 @@ const EMPTY_OPTIONS: Options = {
   customers: [],
   vehicles: [],
   mechanics: [],
+  parts: [],
   vehicleTypes: [],
 };
+
+type PartDraft = {
+  partId: string;
+  condition: "BRAND_NEW" | "RECONDITIONED";
+  quantity: string;
+  unitPrice: string;
+  reason: string;
+};
+
+function emptyPartDraft(): PartDraft {
+  return { partId: "", condition: "BRAND_NEW", quantity: "1", unitPrice: "", reason: "" };
+}
 
 type JobForm = {
   customerMode: "existing" | "new";
@@ -355,15 +403,37 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
   const [savingStatus, setSavingStatus] = useState(false);
   const [savingMechanic, setSavingMechanic] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [partDraft, setPartDraft] = useState<PartDraft>(emptyPartDraft);
+  const [editingPartId, setEditingPartId] = useState<string | null>(null);
+  const [savingPart, setSavingPart] = useState(false);
+  const [savingInvoice, setSavingInvoice] = useState(false);
+  const [invoiceDraft, setInvoiceDraft] = useState({ discount: "", additionalCharges: "", notes: "" });
 
   // Action-level permissions. Module access is already enforced by the page
   // gate in App.tsx; these flags additionally hide destructive actions that
   // the backend restricts to Administrators and Managers.
-  const canEditRepairs = typeof can === "function" ? can("repairs.view") : false;
-  const canDeleteRepairs =
-    canEditRepairs &&
+  const canEditJob =
+    typeof can === "function" && (can("repairs.view") || can("sales.view"));
+  const canEditParts =
+    canEditJob ||
+    (typeof can === "function" && can("inventory.view"));
+  const canIssueStock =
+    typeof can === "function" && (can("sales.view") || can("inventory.view"));
+  // Selling prices belong to the cashier; mechanics may only request parts.
+  const canSetPrice =
+    typeof can === "function" && (can("sales.view") || can("repairs.manage"));
+  // Invoice amendments are restricted to the sales/cashier module.
+  const canManageInvoice = typeof can === "function" && can("sales.view");
+  const canAmendInvoice =
+    canEditParts &&
     Array.isArray(roles) &&
     (roles.includes("Administrator") || roles.includes("Manager"));
+  const canDeleteRepairs =
+    canEditJob &&
+    Array.isArray(roles) &&
+    (roles.includes("Administrator") || roles.includes("Manager"));
+  const invoiceLocked =
+    detail?.invoice?.status === "PAID" || detail?.invoice?.status === "CANCELLED";
 
   async function loadJobs() {
     try {
@@ -393,6 +463,7 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
           customers: data.data.customers ?? [],
           vehicles: data.data.vehicles ?? [],
           mechanics: data.data.mechanics ?? [],
+          parts: data.data.parts ?? [],
           vehicleTypes: data.data.vehicleTypes ?? [],
         });
       }
@@ -687,6 +758,19 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
     }
   }
 
+  function applyDetail(data: RepairJobDetail) {
+    setDetail(data);
+    setStatusUpdate(data.status);
+    setAssignMechanicId(data.mechanicId ?? "");
+    setInvoiceDraft({
+      discount: data.invoice ? String(data.invoice.discount) : "",
+      additionalCharges: data.invoice ? String(data.invoice.additionalCharges) : "",
+      notes: data.invoice?.notes ?? "",
+    });
+    setPartDraft(emptyPartDraft());
+    setEditingPartId(null);
+  }
+
   async function openDetails(job: RepairJob, thenEdit = false) {
     setActionJob(null);
     setMode("details");
@@ -698,9 +782,7 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
       });
       const data = await res.json();
       if (res.ok && data.success) {
-        setDetail(data.data);
-        setStatusUpdate(data.data.status);
-        setAssignMechanicId(data.data.mechanicId ?? "");
+        applyDetail(data.data);
         if (thenEdit) startEdit(data.data);
       } else {
         notify(data.message || "Unable to load repair job.");
@@ -718,9 +800,7 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
     const res = await fetch(`${API_URL}/repair-jobs/${id}`, { credentials: "include" });
     const data = await res.json();
     if (res.ok && data.success) {
-      setDetail(data.data);
-      setStatusUpdate(data.data.status);
-      setAssignMechanicId(data.data.mechanicId ?? "");
+      applyDetail(data.data);
     }
   }
 
@@ -771,6 +851,203 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
       notify("Unable to reach the server.");
     } finally {
       setSavingMechanic(false);
+    }
+  }
+
+  function updatePartDraft(patch: Partial<PartDraft>) {
+    setPartDraft((current) => ({ ...current, ...patch }));
+  }
+
+  function selectPartForDraft(partId: string) {
+    const option = options.parts.find((part) => part.id === partId);
+    updatePartDraft({
+      partId,
+      unitPrice: option ? String(option.sellingPrice) : "",
+    });
+  }
+
+  function startEditPart(item: RepairJobPart) {
+    setEditingPartId(item.id);
+    setPartDraft({
+      partId: item.partId ?? "",
+      condition: item.conditionCode ?? "BRAND_NEW",
+      quantity: String(item.quantity),
+      unitPrice: String(item.unitPrice),
+      reason: "",
+    });
+  }
+
+  function cancelPartEdit() {
+    setEditingPartId(null);
+    setPartDraft(emptyPartDraft());
+  }
+
+  async function savePart() {
+    if (!detail) return;
+    if (!editingPartId && !partDraft.partId) {
+      notify("Select a part first.");
+      return;
+    }
+    const quantity = Number(partDraft.quantity);
+    if (!Number.isInteger(quantity) || quantity <= 0) {
+      notify("Enter a valid quantity.");
+      return;
+    }
+    setSavingPart(true);
+    try {
+      const res = await fetch(
+        editingPartId
+          ? `${API_URL}/repair-jobs/${detail.numericId}/parts/${editingPartId}`
+          : `${API_URL}/repair-jobs/${detail.numericId}/parts`,
+        {
+          method: editingPartId ? "PATCH" : "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({
+            ...(editingPartId ? {} : { partId: partDraft.partId }),
+            condition: partDraft.condition,
+            quantity,
+            unitPrice: partDraft.unitPrice === "" ? undefined : Number(partDraft.unitPrice),
+            reason: partDraft.reason || undefined,
+          }),
+        },
+      );
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        notify(data.message || "Unable to save the requested part.");
+        return;
+      }
+      applyDetail(data.data);
+      notify(editingPartId ? "Requested part updated." : "Part requested. Stock has not been deducted yet.");
+      await loadJobs();
+    } catch {
+      notify("Unable to reach the server.");
+    } finally {
+      setSavingPart(false);
+    }
+  }
+
+  async function removePart(item: RepairJobPart) {
+    if (!detail) return;
+    if (!window.confirm(`Remove requested part ${item.name} (${item.code})?`)) return;
+    setSavingPart(true);
+    try {
+      const res = await fetch(`${API_URL}/repair-jobs/${detail.numericId}/parts/${item.id}`, {
+        method: "DELETE",
+        credentials: "include",
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        notify(data.message || "Unable to remove the requested part.");
+        return;
+      }
+      applyDetail(data.data);
+      notify("Requested part removed.");
+      await loadJobs();
+    } catch {
+      notify("Unable to reach the server.");
+    } finally {
+      setSavingPart(false);
+    }
+  }
+
+  async function issuePart(item: RepairJobPart) {
+    if (!detail) return;
+    const entered = window.prompt(`Quantity to issue (requested ${item.quantity}).`, String(item.quantity));
+    if (entered === null) return;
+    const quantity = Number(entered);
+    if (!Number.isInteger(quantity) || quantity <= 0 || quantity > item.quantity) {
+      notify(`Enter a quantity between 1 and ${item.quantity}.`);
+      return;
+    }
+    if (!window.confirm(`Issue ${quantity} × ${item.name}? Stock will be deducted and the repair invoice updated.`)) {
+      return;
+    }
+    setSavingPart(true);
+    try {
+      const res = await fetch(`${API_URL}/repair-jobs/${detail.numericId}/parts/${item.id}/issue`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ quantity }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        notify(data.message || "Unable to issue the part.");
+        return;
+      }
+      applyDetail(data.data);
+      notify("Part issued, stock deducted and invoice updated.");
+      await Promise.all([loadJobs(), loadOptions()]);
+    } catch {
+      notify("Unable to reach the server.");
+    } finally {
+      setSavingPart(false);
+    }
+  }
+
+  async function returnPart(item: RepairJobPart) {
+    if (!detail) return;
+    const entered = window.prompt(`Quantity to return (issued ${item.quantity}).`, String(item.quantity));
+    if (entered === null) return;
+    const quantity = Number(entered);
+    if (!Number.isInteger(quantity) || quantity <= 0 || quantity > item.quantity) {
+      notify(`Enter a quantity between 1 and ${item.quantity}.`);
+      return;
+    }
+    if (!window.confirm(`Return ${quantity} × ${item.name} to stock? The repair invoice will be recalculated.`)) {
+      return;
+    }
+    setSavingPart(true);
+    try {
+      const res = await fetch(`${API_URL}/repair-jobs/${detail.numericId}/parts/${item.id}/return`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ quantity }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        notify(data.message || "Unable to return the part.");
+        return;
+      }
+      applyDetail(data.data);
+      notify("Part returned, stock restored and invoice recalculated.");
+      await Promise.all([loadJobs(), loadOptions()]);
+    } catch {
+      notify("Unable to reach the server.");
+    } finally {
+      setSavingPart(false);
+    }
+  }
+
+  async function saveInvoice() {
+    if (!detail) return;
+    setSavingInvoice(true);
+    try {
+      const res = await fetch(`${API_URL}/repair-jobs/${detail.numericId}/invoice`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          discount: invoiceDraft.discount === "" ? 0 : Number(invoiceDraft.discount),
+          additionalCharges: invoiceDraft.additionalCharges === "" ? 0 : Number(invoiceDraft.additionalCharges),
+          notes: invoiceDraft.notes,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        notify(data.message || "Unable to update the repair invoice.");
+        return;
+      }
+      if (data.data) applyDetail(data.data);
+      else await refreshDetail(detail.numericId);
+      notify("Repair invoice totals updated.");
+      await loadJobs();
+    } catch {
+      notify("Unable to reach the server.");
+    } finally {
+      setSavingInvoice(false);
     }
   }
 
@@ -1183,7 +1460,7 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
             <button onClick={() => notify("Job card sent to printer")}>
               <Printer size={15} /> Print Job Card
             </button>
-            {canEditRepairs && (
+            {canEditJob && (
               <button className="primary-action" onClick={() => startEdit(detail)}>
                 <Edit3 size={15} /> Edit Job
               </button>
@@ -1343,8 +1620,8 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
             <article className="detail-card services-card">
               <div className="detail-card-title">
                 <div>
-                  <h3>Services &amp; Parts</h3>
-                  <p>Labour and inventory allocated to this job</p>
+                  <h3>Labour &amp; Services</h3>
+                  <p>Workshop labour recorded against this job</p>
                 </div>
               </div>
               <table>
@@ -1374,33 +1651,313 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
                       </td>
                     </tr>
                   ))}
-                  {detail.parts.map((item) => (
-                    <tr key={`part-${item.id}`}>
-                      <td>
-                        <b>{item.name}</b>
-                        <small>{item.code}</small>
-                      </td>
-                      <td>
-                        <span className="item-type part">Part</span>
-                      </td>
-                      <td>{item.quantity}</td>
-                      <td>{lkr(item.unitPrice)}</td>
-                      <td>
-                        <b>{lkr(item.subtotal)}</b>
-                      </td>
-                    </tr>
-                  ))}
-                  {!detail.labour.length && !detail.parts.length && (
+                  {!detail.labour.length && (
                     <tr>
                       <td colSpan={5} className="no-jobs">
                         <FileText size={20} />
-                        <b>No parts or services added yet</b>
-                        <span>Parts and labour will appear here once recorded.</span>
+                        <b>No labour or services recorded yet</b>
+                        <span>Labour will appear here once added.</span>
                       </td>
                     </tr>
                   )}
                 </tbody>
               </table>
+            </article>
+
+            <article className="detail-card services-card parts-card">
+              <div className="detail-card-title">
+                <div>
+                  <h3>Parts &amp; Stock</h3>
+                  <p>Requested parts move to stock only after cashier approval</p>
+                </div>
+                {detail.parts.length > 0 && (
+                  <span className="parts-count-badge">
+                    <Package size={13} /> {detail.parts.filter((item) => item.stockStatus === "REQUESTED").length} requested
+                  </span>
+                )}
+              </div>
+
+              {canEditParts && (
+                <div className="part-request-form">
+                  <label>
+                    <span>Part</span>
+                    <select
+                      value={partDraft.partId}
+                      onChange={(event) => selectPartForDraft(event.target.value)}
+                      disabled={Boolean(editingPartId) || savingPart}
+                    >
+                      <option value="">Select a part</option>
+                      {options.parts.map((part) => (
+                        <option key={part.id} value={part.id}>
+                          {part.code} — {part.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    <span>Condition</span>
+                    <select
+                      value={partDraft.condition}
+                      onChange={(event) =>
+                        updatePartDraft({ condition: event.target.value as PartDraft["condition"] })
+                      }
+                      disabled={savingPart}
+                    >
+                      <option value="BRAND_NEW">Brand New</option>
+                      <option value="RECONDITIONED">Reconditioned</option>
+                    </select>
+                  </label>
+                  <label>
+                    <span>Qty.</span>
+                    <input
+                      type="number"
+                      min={1}
+                      value={partDraft.quantity}
+                      onChange={(event) => updatePartDraft({ quantity: event.target.value })}
+                      disabled={savingPart}
+                    />
+                  </label>
+                  <label>
+                    <span>Selling price</span>
+                    <input
+                      type="number"
+                      min={0}
+                      step="0.01"
+                      value={partDraft.unitPrice}
+                      onChange={(event) => updatePartDraft({ unitPrice: event.target.value })}
+                      disabled={!canSetPrice || savingPart}
+                      title={canSetPrice ? "Selling price" : "Only cashiers, managers and administrators can change the selling price."}
+                    />
+                  </label>
+                  {!editingPartId && (
+                    <label className="part-reason">
+                      <span>Reason</span>
+                      <input
+                        value={partDraft.reason}
+                        onChange={(event) => updatePartDraft({ reason: event.target.value })}
+                        placeholder="Why is this part needed?"
+                        disabled={savingPart}
+                      />
+                    </label>
+                  )}
+                  <div className="part-form-actions">
+                    <button className="primary-action" onClick={savePart} disabled={savingPart}>
+                      {editingPartId ? <Save size={14} /> : <Plus size={14} />}
+                      {savingPart ? "Saving…" : editingPartId ? "Save line" : "Request part"}
+                    </button>
+                    {editingPartId && (
+                      <button onClick={cancelPartEdit} disabled={savingPart}>
+                        <X size={14} /> Cancel
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              <div className="parts-table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Part</th>
+                      <th>Condition</th>
+                      <th>Qty.</th>
+                      <th>Unit Price</th>
+                      <th>Total</th>
+                      <th>Stock</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {detail.parts.map((item) => (
+                      <tr key={`part-${item.id}`}>
+                        <td>
+                          <b>{item.name}</b>
+                          <small>{item.code}</small>
+                        </td>
+                        <td>
+                          <span className={`condition-badge ${item.conditionCode === "RECONDITIONED" ? "recon" : "new"}`}>
+                            {item.condition}
+                          </span>
+                        </td>
+                        <td>{item.quantity}</td>
+                        <td>{lkr(item.unitPrice)}</td>
+                        <td>
+                          <b>{lkr(item.subtotal)}</b>
+                        </td>
+                        <td>
+                          <span className={`stock-badge ${item.stockStatus.toLowerCase()}`}>{item.stockStatus}</span>
+                          <small className="available-stock">
+                            {item.availableStock ?? 0} available
+                          </small>
+                        </td>
+                        <td>
+                          <div className="part-row-actions">
+                            {canEditParts && item.stockStatus === "REQUESTED" && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => startEditPart(item)}
+                                  disabled={savingPart}
+                                  title="Edit requested quantity/price"
+                                >
+                                  <Edit3 size={13} /> Edit
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => removePart(item)}
+                                  disabled={savingPart}
+                                  title="Remove requested part"
+                                >
+                                  <Trash2 size={13} /> Remove
+                                </button>
+                              </>
+                            )}
+                            {canIssueStock && item.stockStatus === "REQUESTED" && (
+                              <button
+                                type="button"
+                                className="issue-action"
+                                onClick={() => issuePart(item)}
+                                disabled={savingPart || (invoiceLocked && !canAmendInvoice)}
+                                title={invoiceLocked && !canAmendInvoice ? "Invoice is finalized; a manager must amend it first." : "Issue stock and update invoice"}
+                              >
+                                <Package size={13} /> Issue
+                              </button>
+                            )}
+                            {canIssueStock && item.stockStatus === "ISSUED" && (
+                              <button
+                                type="button"
+                                onClick={() => returnPart(item)}
+                                disabled={savingPart || (invoiceLocked && !canAmendInvoice)}
+                                title={invoiceLocked && !canAmendInvoice ? "Invoice is finalized; a manager must amend it first." : "Return unused quantity to stock"}
+                              >
+                                <RotateCcw size={13} /> Return
+                              </button>
+                            )}
+                            {item.stockStatus === "RETURNED" && <span className="muted">Returned</span>}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                    {!detail.parts.length && (
+                      <tr>
+                        <td colSpan={7} className="no-jobs">
+                          <Package size={20} />
+                          <b>No parts requested yet</b>
+                          <span>Mechanics can request parts while the job is in progress.</span>
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </article>
+
+            <article className="detail-card invoice-card">
+              <div className="detail-card-title">
+                <div>
+                  <h3>Repair Invoice</h3>
+                  <p>
+                    {detail.invoice
+                      ? `${detail.invoice.code} · one invoice per repair job`
+                      : "Created automatically when the first part is issued"}
+                  </p>
+                </div>
+                {detail.invoice && <span className={`invoice-chip ${detail.invoice.status.toLowerCase()}`}>{detail.invoice.status}</span>}
+              </div>
+              {detail.invoice ? (
+                <>
+                  <div className="invoice-items">
+                    {detail.invoice.items.map((item) => (
+                      <div key={item.id}>
+                        <span>
+                          <b>{item.description}</b>
+                          <small>
+                            {item.type} · {item.quantity} × {lkr(item.unitPrice)}
+                          </small>
+                        </span>
+                        <strong>{lkr(item.subtotal)}</strong>
+                      </div>
+                    ))}
+                    {!detail.invoice.items.length && <p className="muted">No invoice items yet.</p>}
+                  </div>
+                  <div className="invoice-totals">
+                    <div>
+                      <span>Subtotal</span>
+                      <b>{lkr(detail.invoice.subtotal)}</b>
+                    </div>
+                    <div>
+                      <span>Discount</span>
+                      <b>{lkr(detail.invoice.discount)}</b>
+                    </div>
+                    <div>
+                      <span>Additional charges</span>
+                      <b>{lkr(detail.invoice.additionalCharges)}</b>
+                    </div>
+                    <div>
+                      <span>Total</span>
+                      <b>{lkr(detail.invoice.total)}</b>
+                    </div>
+                    <div>
+                      <span>Paid</span>
+                      <b>{lkr(detail.invoice.paid)}</b>
+                    </div>
+                    <div className="invoice-balance">
+                      <span>Balance</span>
+                      <strong>{lkr(detail.invoice.balance)}</strong>
+                    </div>
+                  </div>
+                  {canManageInvoice && (
+                    <div className="invoice-edit">
+                      {invoiceLocked && !canAmendInvoice && (
+                        <p className="invoice-lock-note">
+                          This invoice is finalized. Only a Manager or Administrator can amend it.
+                        </p>
+                      )}
+                      <label>
+                        <span>Discount</span>
+                        <input
+                          type="number"
+                          min={0}
+                          step="0.01"
+                          value={invoiceDraft.discount}
+                          onChange={(event) => setInvoiceDraft((current) => ({ ...current, discount: event.target.value }))}
+                          disabled={savingInvoice || (invoiceLocked && !canAmendInvoice)}
+                        />
+                      </label>
+                      <label>
+                        <span>Additional charges</span>
+                        <input
+                          type="number"
+                          min={0}
+                          step="0.01"
+                          value={invoiceDraft.additionalCharges}
+                          onChange={(event) => setInvoiceDraft((current) => ({ ...current, additionalCharges: event.target.value }))}
+                          disabled={savingInvoice || (invoiceLocked && !canAmendInvoice)}
+                        />
+                      </label>
+                      <label className="invoice-notes">
+                        <span>Notes</span>
+                        <input
+                          value={invoiceDraft.notes}
+                          onChange={(event) => setInvoiceDraft((current) => ({ ...current, notes: event.target.value }))}
+                          disabled={savingInvoice || (invoiceLocked && !canAmendInvoice)}
+                        />
+                      </label>
+                      <button
+                        className="primary-action"
+                        onClick={saveInvoice}
+                        disabled={savingInvoice || (invoiceLocked && !canAmendInvoice)}
+                      >
+                        <Save size={14} /> {savingInvoice ? "Saving…" : "Update invoice"}
+                      </button>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <p className="invoice-empty">
+                  <Receipt size={18} /> No invoice has been generated for this job yet.
+                </p>
+              )}
             </article>
           </div>
 
@@ -1524,7 +2081,7 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
           <h2>Repair Job Management</h2>
           <p>Track, assign and manage all vehicle repair jobs from one place.</p>
         </div>
-        {canEditRepairs && (
+        {canEditJob && (
           <button className="new-job-button" onClick={openForm}>
             <Plus size={17} /> New Repair Job
           </button>
