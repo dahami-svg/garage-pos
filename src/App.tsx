@@ -385,16 +385,16 @@ function App({
 
   const displayName = user.fullName?.trim() || user.username;
 
-const firstName = displayName.split(/\s+/)[0];
+  const firstName = displayName.split(/\s+/)[0];
 
-const userInitials =
-  displayName
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? "")
-    .join("") || "U";
+  const userInitials =
+    displayName
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase() ?? "")
+      .join("") || "U";
 
-const primaryRole = user.roles?.[0] || "User";
+  const primaryRole = user.roles?.[0] || "User";
 
   const permissions = Array.isArray(user.permissions) ? user.permissions : [];
   const isAdministrator =
@@ -709,74 +709,74 @@ const primaryRole = user.roles?.[0] || "User";
               <section className="top-grid">
                 {canSeeRevenue && (
                   <article className="panel revenue-panel">
-                <div className="panel-header">
-                  <div>
-                    <h3>Revenue Overview</h3>
-                    <p>Revenue generated from repair jobs</p>
-                  </div>
-                  <div className="segmented">
-                    {(Object.keys(chartData) as (keyof typeof chartData)[]).map((item) => (
-                      <button
-                        className={period === item ? "active" : ""}
-                        key={item}
-                        onClick={() => setPeriod(item)}
-                      >
-                        {item}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <div className="chart-summary">
-                  <div>
-                    <span>Total Revenue</span>
-                    <strong>
-                      {period === "Daily"
-                        ? "LKR 467,000"
-                        : period === "Weekly"
-                          ? "LKR 2,980,000"
-                          : "LKR 9,530,000"}
-                    </strong>
-                  </div>
-                  <span>
-                    <ArrowUpRight size={14} /> 8.4%
-                  </span>
-                </div>
-                <RevenueChart period={period} />
+                    <div className="panel-header">
+                      <div>
+                        <h3>Revenue Overview</h3>
+                        <p>Revenue generated from repair jobs</p>
+                      </div>
+                      <div className="segmented">
+                        {(Object.keys(chartData) as (keyof typeof chartData)[]).map((item) => (
+                          <button
+                            className={period === item ? "active" : ""}
+                            key={item}
+                            onClick={() => setPeriod(item)}
+                          >
+                            {item}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="chart-summary">
+                      <div>
+                        <span>Total Revenue</span>
+                        <strong>
+                          {period === "Daily"
+                            ? "LKR 467,000"
+                            : period === "Weekly"
+                              ? "LKR 2,980,000"
+                              : "LKR 9,530,000"}
+                        </strong>
+                      </div>
+                      <span>
+                        <ArrowUpRight size={14} /> 8.4%
+                      </span>
+                    </div>
+                    <RevenueChart period={period} />
                   </article>
                 )}
 
                 {canSeeJobs && (
                   <article className="panel status-panel">
-                <div className="panel-header">
-                  <div>
-                    <h3>Repair Status Overview</h3>
-                    <p>Current workflow distribution</p>
-                  </div>
-                  <button className="text-link" onClick={() => goTo("Repair Jobs")}>
-                    View jobs <ChevronRight size={14} />
-                  </button>
-                </div>
-                <div className="status-total">
-                  <div className="donut">
-                    <span>
-                      <strong>43</strong>
-                      <small>Total Jobs</small>
-                    </span>
-                  </div>
-                  <div>
-                    <b>18 active jobs</b>
-                    <p>Currently being handled</p>
-                  </div>
-                </div>
-                <div className="status-list">
-                  {statusItems.map((item) => (
-                    <div key={item.label}>
-                      <span className="dot" style={{ background: item.color }} />
-                      <span>{item.label}</span>
-                      <strong>{item.count}</strong>
+                    <div className="panel-header">
+                      <div>
+                        <h3>Repair Status Overview</h3>
+                        <p>Current workflow distribution</p>
+                      </div>
+                      <button className="text-link" onClick={() => goTo("Repair Jobs")}>
+                        View jobs <ChevronRight size={14} />
+                      </button>
                     </div>
-                  ))}
-                </div>
+                    <div className="status-total">
+                      <div className="donut">
+                        <span>
+                          <strong>43</strong>
+                          <small>Total Jobs</small>
+                        </span>
+                      </div>
+                      <div>
+                        <b>18 active jobs</b>
+                        <p>Currently being handled</p>
+                      </div>
+                    </div>
+                    <div className="status-list">
+                      {statusItems.map((item) => (
+                        <div key={item.label}>
+                          <span className="dot" style={{ background: item.color }} />
+                          <span>{item.label}</span>
+                          <strong>{item.count}</strong>
+                        </div>
+                      ))}
+                    </div>
                   </article>
                 )}
               </section>
@@ -784,94 +784,94 @@ const primaryRole = user.roles?.[0] || "User";
 
             {canSeeJobs && (
               <section className="panel jobs-panel">
-              <div className="panel-header">
-                <div>
-                  <h3>Recent Repair Jobs</h3>
-                  <p>Latest vehicle service and repair activity</p>
+                <div className="panel-header">
+                  <div>
+                    <h3>Recent Repair Jobs</h3>
+                    <p>Latest vehicle service and repair activity</p>
+                  </div>
+                  <div className="table-tools">
+                    <label>
+                      <Search size={16} />
+                      <input
+                        placeholder="Search jobs..."
+                        value={search}
+                        onChange={(e) => setSearch(e.target.value)}
+                      />
+                    </label>
+                    <button className="primary-small" onClick={() => setModal("New Repair Job")}>
+                      <Plus size={16} /> New Job
+                    </button>
+                  </div>
                 </div>
-                <div className="table-tools">
-                  <label>
-                    <Search size={16} />
-                    <input
-                      placeholder="Search jobs..."
-                      value={search}
-                      onChange={(e) => setSearch(e.target.value)}
-                    />
-                  </label>
-                  <button className="primary-small" onClick={() => setModal("New Repair Job")}>
-                    <Plus size={16} /> New Job
+                <div className="table-scroll">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Job ID</th>
+                        <th>Customer</th>
+                        <th>Vehicle</th>
+                        <th>Vehicle Type</th>
+                        <th>Mechanic</th>
+                        <th>Status</th>
+                        <th>Estimated Cost</th>
+                        <th />
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredJobs.map((job) => (
+                        <tr key={job.id}>
+                          <td>
+                            <button className="job-id" onClick={() => notify(`Opening ${job.id}`)}>
+                              {job.id}
+                            </button>
+                          </td>
+                          <td>
+                            <b>{job.customer}</b>
+                            <small>{job.phone}</small>
+                          </td>
+                          <td>
+                            <b>{job.vehicle}</b>
+                          </td>
+                          <td>{job.type}</td>
+                          <td>
+                            <span className="mechanic">
+                              <i>{job.initials}</i>
+                              {job.mechanic}
+                            </span>
+                          </td>
+                          <td>
+                            <StatusBadge status={job.status} />
+                          </td>
+                          <td>
+                            <b>{job.cost}</b>
+                          </td>
+                          <td>
+                            <button
+                              className="row-menu"
+                              aria-label={`Actions for ${job.id}`}
+                              onClick={() => notify(`Actions opened for ${job.id}`)}
+                            >
+                              <MoreHorizontal size={18} />
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                      {!filteredJobs.length && (
+                        <tr>
+                          <td colSpan={8} className="empty-table">
+                            No repair jobs match “{search}”
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+                <div className="table-footer">
+                  <span>Showing {filteredJobs.length} of 18 repair jobs</span>
+                  <button onClick={() => goTo("Repair Jobs")}>
+                    View all repair jobs <ChevronRight size={14} />
                   </button>
                 </div>
-              </div>
-              <div className="table-scroll">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Job ID</th>
-                      <th>Customer</th>
-                      <th>Vehicle</th>
-                      <th>Vehicle Type</th>
-                      <th>Mechanic</th>
-                      <th>Status</th>
-                      <th>Estimated Cost</th>
-                      <th />
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredJobs.map((job) => (
-                      <tr key={job.id}>
-                        <td>
-                          <button className="job-id" onClick={() => notify(`Opening ${job.id}`)}>
-                            {job.id}
-                          </button>
-                        </td>
-                        <td>
-                          <b>{job.customer}</b>
-                          <small>{job.phone}</small>
-                        </td>
-                        <td>
-                          <b>{job.vehicle}</b>
-                        </td>
-                        <td>{job.type}</td>
-                        <td>
-                          <span className="mechanic">
-                            <i>{job.initials}</i>
-                            {job.mechanic}
-                          </span>
-                        </td>
-                        <td>
-                          <StatusBadge status={job.status} />
-                        </td>
-                        <td>
-                          <b>{job.cost}</b>
-                        </td>
-                        <td>
-                          <button
-                            className="row-menu"
-                            aria-label={`Actions for ${job.id}`}
-                            onClick={() => notify(`Actions opened for ${job.id}`)}
-                          >
-                            <MoreHorizontal size={18} />
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                    {!filteredJobs.length && (
-                      <tr>
-                        <td colSpan={8} className="empty-table">
-                          No repair jobs match “{search}”
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-              <div className="table-footer">
-                <span>Showing {filteredJobs.length} of 18 repair jobs</span>
-                <button onClick={() => goTo("Repair Jobs")}>
-                  View all repair jobs <ChevronRight size={14} />
-                </button>
-              </div>
               </section>
             )}
 
@@ -879,77 +879,77 @@ const primaryRole = user.roles?.[0] || "User";
               <section className="bottom-grid">
                 {canSeeInventory && (
                   <article className="panel stock-panel">
-                <div className="panel-header">
-                  <div>
-                    <h3>Low Stock Alerts</h3>
-                    <p>Parts that need restocking</p>
-                  </div>
-                  <button className="text-link" onClick={() => goTo("Inventory")}>
-                    Inventory <ChevronRight size={14} />
-                  </button>
-                </div>
-                <div className="compact-list">
-                  {lowStock.map((item) => (
-                    <div className="stock-row" key={item.code}>
-                      <span className="part-icon">
-                        <Boxes size={17} />
-                      </span>
-                      <div className="part-copy">
-                        <b>{item.part}</b>
-                        <small>
-                          {item.code} · <em>{item.condition}</em>
-                        </small>
+                    <div className="panel-header">
+                      <div>
+                        <h3>Low Stock Alerts</h3>
+                        <p>Parts that need restocking</p>
                       </div>
-                      <div className="quantity">
-                        <b>{item.quantity}</b>
-                        <small>available</small>
-                      </div>
-                      <div className="stock-bar">
-                        <span>
-                          <i style={{ width: `${(item.quantity / item.max) * 100}%` }} />
-                        </span>
-                        <small>Critical</small>
-                      </div>
+                      <button className="text-link" onClick={() => goTo("Inventory")}>
+                        Inventory <ChevronRight size={14} />
+                      </button>
                     </div>
-                  ))}
-                </div>
+                    <div className="compact-list">
+                      {lowStock.map((item) => (
+                        <div className="stock-row" key={item.code}>
+                          <span className="part-icon">
+                            <Boxes size={17} />
+                          </span>
+                          <div className="part-copy">
+                            <b>{item.part}</b>
+                            <small>
+                              {item.code} · <em>{item.condition}</em>
+                            </small>
+                          </div>
+                          <div className="quantity">
+                            <b>{item.quantity}</b>
+                            <small>available</small>
+                          </div>
+                          <div className="stock-bar">
+                            <span>
+                              <i style={{ width: `${(item.quantity / item.max) * 100}%` }} />
+                            </span>
+                            <small>Critical</small>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
                   </article>
                 )}
 
                 {canSeePayments && (
                   <article className="panel transaction-panel">
-                <div className="panel-header">
-                  <div>
-                    <h3>Recent Transactions</h3>
-                    <p>Latest invoice payments</p>
-                  </div>
-                  <button className="text-link" onClick={() => goTo("Payments")}>
-                    View all <ChevronRight size={14} />
-                  </button>
-                </div>
-                <div className="compact-list">
-                  {transactions.map((item) => (
-                    <div className="transaction-row" key={item.invoice}>
-                      <span className={`transaction-icon ${item.status === "Paid" ? "paid" : ""}`}>
-                        {item.status === "Paid" ? (
-                          <ArrowDownLeft size={18} />
-                        ) : (
-                          <ArrowUpRight size={18} />
-                        )}
-                      </span>
+                    <div className="panel-header">
                       <div>
-                        <b>{item.customer}</b>
-                        <small>
-                          {item.invoice} · {item.date}
-                        </small>
+                        <h3>Recent Transactions</h3>
+                        <p>Latest invoice payments</p>
                       </div>
-                      <div className="transaction-amount">
-                        <b>{item.amount}</b>
-                        <StatusBadge status={item.status} />
-                      </div>
+                      <button className="text-link" onClick={() => goTo("Payments")}>
+                        View all <ChevronRight size={14} />
+                      </button>
                     </div>
-                  ))}
-                </div>
+                    <div className="compact-list">
+                      {transactions.map((item) => (
+                        <div className="transaction-row" key={item.invoice}>
+                          <span className={`transaction-icon ${item.status === "Paid" ? "paid" : ""}`}>
+                            {item.status === "Paid" ? (
+                              <ArrowDownLeft size={18} />
+                            ) : (
+                              <ArrowUpRight size={18} />
+                            )}
+                          </span>
+                          <div>
+                            <b>{item.customer}</b>
+                            <small>
+                              {item.invoice} · {item.date}
+                            </small>
+                          </div>
+                          <div className="transaction-amount">
+                            <b>{item.amount}</b>
+                            <StatusBadge status={item.status} />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
                   </article>
                 )}
               </section>
