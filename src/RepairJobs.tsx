@@ -35,6 +35,8 @@ const API_URL = "http://localhost:5000/api";
 
 type RepairJobsProps = {
   notify: (message: string) => void;
+  can: (permissionKey: string) => boolean;
+  roles: string[];
 };
 
 type PageMode = "list" | "create" | "details";
@@ -329,7 +331,7 @@ function Select({
   );
 }
 
-export default function RepairJobs({ notify }: RepairJobsProps) {
+export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
   const [mode, setMode] = useState<PageMode>("list");
   const [jobs, setJobs] = useState<RepairJob[]>([]);
   const [options, setOptions] = useState<Options>(EMPTY_OPTIONS);
@@ -349,6 +351,14 @@ export default function RepairJobs({ notify }: RepairJobsProps) {
   const [savingStatus, setSavingStatus] = useState(false);
   const [savingMechanic, setSavingMechanic] = useState(false);
   const [deleting, setDeleting] = useState(false);
+
+  // Action-level permissions. Module access is already enforced by the page
+  // gate in App.tsx; these flags additionally hide destructive actions that
+  // the backend restricts to Administrators and Managers.
+  const canEditRepairs = can("repairs.view");
+  const canDeleteRepairs =
+    canEditRepairs &&
+    (roles.includes("Administrator") || roles.includes("Manager"));
 
   async function loadJobs() {
     try {
@@ -1139,16 +1149,20 @@ export default function RepairJobs({ notify }: RepairJobsProps) {
             <button onClick={() => notify("Job card sent to printer")}>
               <Printer size={15} /> Print Job Card
             </button>
-            <button className="primary-action" onClick={() => startEdit(detail)}>
-              <Edit3 size={15} /> Edit Job
-            </button>
-            <button
-              onClick={() => deleteJob(detail.numericId)}
-              disabled={deleting}
-              title="Delete repair job"
-            >
-              <X size={15} /> {deleting ? "Deleting…" : "Delete"}
-            </button>
+            {canEditRepairs && (
+              <button className="primary-action" onClick={() => startEdit(detail)}>
+                <Edit3 size={15} /> Edit Job
+              </button>
+            )}
+            {canDeleteRepairs && (
+              <button
+                onClick={() => deleteJob(detail.numericId)}
+                disabled={deleting}
+                title="Delete repair job"
+              >
+                <X size={15} /> {deleting ? "Deleting…" : "Delete"}
+              </button>
+            )}
           </div>
         </div>
 
@@ -1476,9 +1490,11 @@ export default function RepairJobs({ notify }: RepairJobsProps) {
           <h2>Repair Job Management</h2>
           <p>Track, assign and manage all vehicle repair jobs from one place.</p>
         </div>
-        <button className="new-job-button" onClick={openForm}>
-          <Plus size={17} /> New Repair Job
-        </button>
+        {canEditRepairs && (
+          <button className="new-job-button" onClick={openForm}>
+            <Plus size={17} /> New Repair Job
+          </button>
+        )}
       </section>
 
       <section className="repair-summary">

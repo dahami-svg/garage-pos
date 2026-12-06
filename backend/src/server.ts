@@ -1,6 +1,7 @@
 import cookieParser from "cookie-parser";
 import authRoutes from "./routes/auth.routes";
 import attendanceRoutes from "./routes/attendance.routes";
+import customerRoutes from "./routes/customer.routes";
 import employeeRoutes from "./routes/employee.routes";
 import repairJobRoutes from "./routes/repairJob.routes";
 import userRoutes from "./routes/user.routes";
@@ -39,6 +40,7 @@ app.use(cookieParser());
 
 app.use("/api/auth", authRoutes);
 app.use("/api/attendances", attendanceRoutes);
+app.use("/api/customers", customerRoutes);
 app.use("/api/employees", employeeRoutes);
 app.use("/api/repair-jobs", repairJobRoutes);
 app.use("/api/users", userRoutes);
