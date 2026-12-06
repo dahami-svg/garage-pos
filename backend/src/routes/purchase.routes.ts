@@ -1,0 +1,18 @@
+import { Router } from "express";
+import { cancelPurchaseHandler, createPurchaseHandler, getPurchaseHandler, listPurchasesHandler, listSuppliersHandler, receivePurchaseHandler, updatePurchaseHandler } from "../controllers/purchase.controller";
+import { requireAuth } from "../middleware/auth.middleware";
+import { requirePermission } from "../middleware/permission.middleware";
+import { PURCHASES_PERMISSION } from "../config/permissions";
+
+const router = Router();
+router.use(requireAuth, requirePermission(PURCHASES_PERMISSION));
+
+router.get("/suppliers", listSuppliersHandler);
+router.get("/", listPurchasesHandler);
+router.get("/:id", getPurchaseHandler);
+router.post("/", createPurchaseHandler);
+router.patch("/:id", updatePurchaseHandler);
+router.post("/:id/receive", receivePurchaseHandler);
+router.post("/:id/cancel", cancelPurchaseHandler);
+
+export default router;

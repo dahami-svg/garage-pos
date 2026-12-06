@@ -1,0 +1,17 @@
+{
+  "exportedAt": "2026-12-06T13:50:39.944Z",
+  "tables": {
+    "parts": [],
+    "part_stock": [],
+    "purchases": [],
+    "purchase_items": [],
+    "suppliers": [],
+    "repair_jobs": [],
+    "repair_job_parts": [],
+    "sales": [],
+    "sale_items": [],
+    "stock_movements": [],
+    "stock_adjustments": [],
+    "stock_adjustment_items": []
+  }
+}

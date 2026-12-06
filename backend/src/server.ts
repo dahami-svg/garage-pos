@@ -3,7 +3,10 @@ import authRoutes from "./routes/auth.routes";
 import attendanceRoutes from "./routes/attendance.routes";
 import customerRoutes from "./routes/customer.routes";
 import employeeRoutes from "./routes/employee.routes";
+import inventoryRoutes from "./routes/inventory.routes";
+import purchaseRoutes from "./routes/purchase.routes";
 import repairJobRoutes from "./routes/repairJob.routes";
+import salesRoutes from "./routes/sales.routes";
 import userRoutes from "./routes/user.routes";
 import "dotenv/config";
 import express from "express";
@@ -42,7 +45,10 @@ app.use("/api/auth", authRoutes);
 app.use("/api/attendances", attendanceRoutes);
 app.use("/api/customers", customerRoutes);
 app.use("/api/employees", employeeRoutes);
+app.use("/api/inventory", inventoryRoutes);
+app.use("/api/purchases", purchaseRoutes);
 app.use("/api/repair-jobs", repairJobRoutes);
+app.use("/api/sales", salesRoutes);
 app.use("/api/users", userRoutes);
 
 // Basic API route

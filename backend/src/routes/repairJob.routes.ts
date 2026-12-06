@@ -1,10 +1,13 @@
 import { Router } from "express";
 import {
+  addRepairJobPartHandler,
   createRepairJobHandler,
   deleteRepairJobHandler,
   getRepairJobHandler,
   getRepairJobOptionsHandler,
+  issueRepairJobPartHandler,
   listRepairJobsHandler,
+  returnRepairJobPartHandler,
   updateRepairJobHandler,
   updateRepairJobStatusHandler,
 } from "../controllers/repairJob.controller";
@@ -24,6 +27,9 @@ router.get("/options", getRepairJobOptionsHandler);
 router.get("/", listRepairJobsHandler);
 router.get("/:id", getRepairJobHandler);
 router.post("/", createRepairJobHandler);
+router.post("/:id/parts", addRepairJobPartHandler);
+router.post("/:id/parts/:partId/issue", issueRepairJobPartHandler);
+router.post("/:id/parts/:partId/return", returnRepairJobPartHandler);
 router.patch("/:id/status", updateRepairJobStatusHandler);
 router.patch("/:id", updateRepairJobHandler);
 

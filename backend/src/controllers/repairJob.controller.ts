@@ -1,11 +1,14 @@
 import type { Request, RequestHandler, Response } from "express";
 import { prisma } from "../config/prisma";
 import {
+  addRepairJobPart,
   createRepairJob,
   deleteRepairJob,
   getRepairJobById,
   getRepairJobOptions,
+  issueRepairJobPart,
   listRepairJobs,
+  returnRepairJobPart,
   updateRepairJob,
   updateRepairJobStatus,
   type CreateRepairJobInput,
@@ -309,5 +312,50 @@ export const deleteRepairJobHandler: RequestHandler = async (req, res) => {
       message:
         "Unable to delete repair job. It may be linked to an invoice or other records.",
     });
+  }
+};
+
+
+export const addRepairJobPartHandler: RequestHandler = async (req, res) => {
+  try {
+    const id = parseId(req.params.id);
+    if (!id) { res.status(400).json({ success: false, message: "Invalid repair job id." }); return; }
+    const authUser = res.locals.authUser as { id: string } | undefined;
+    const job = await addRepairJobPart(id, req.body ?? {}, authUser ? BigInt(authUser.id) : undefined);
+    await writeAudit(req, res, "REPAIR_PART_REQUEST", id, `Requested part for repair job ${job.id}`);
+    res.status(201).json({ success: true, message: "Part added to repair job.", data: job });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Unable to add part.";
+    res.status(400).json({ success: false, message });
+  }
+};
+
+export const issueRepairJobPartHandler: RequestHandler = async (req, res) => {
+  try {
+    const partId = parseId(req.params.partId);
+    if (!partId) { res.status(400).json({ success: false, message: "Invalid repair job part id." }); return; }
+    const authUser = res.locals.authUser as { id: string } | undefined;
+    const qty = req.body?.quantity !== undefined ? Number(req.body.quantity) : undefined;
+    const result = await issueRepairJobPart(partId, authUser ? BigInt(authUser.id) : undefined, qty);
+    await writeAudit(req, res, "REPAIR_PART_ISSUE", partId, `Issued repair job part ${partId}`);
+    res.status(200).json({ success: true, message: result.alreadyIssued ? "Part was already issued." : "Part issued and stock deducted.", data: result.job, alreadyIssued: result.alreadyIssued });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Unable to issue part.";
+    res.status(400).json({ success: false, message });
+  }
+};
+
+export const returnRepairJobPartHandler: RequestHandler = async (req, res) => {
+  try {
+    const partId = parseId(req.params.partId);
+    if (!partId) { res.status(400).json({ success: false, message: "Invalid repair job part id." }); return; }
+    const authUser = res.locals.authUser as { id: string } | undefined;
+    const qty = req.body?.quantity !== undefined ? Number(req.body.quantity) : undefined;
+    const job = await returnRepairJobPart(partId, authUser ? BigInt(authUser.id) : undefined, qty);
+    await writeAudit(req, res, "REPAIR_PART_RETURN", partId, `Returned repair job part ${partId}`);
+    res.status(200).json({ success: true, message: "Part returned and stock restored.", data: job });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Unable to return part.";
+    res.status(400).json({ success: false, message });
   }
 };
