@@ -35,8 +35,8 @@ const API_URL = "http://localhost:5000/api";
 
 type RepairJobsProps = {
   notify: (message: string) => void;
-  can: (permissionKey: string) => boolean;
-  roles: string[];
+  can?: (permissionKey: string) => boolean;
+  roles?: string[];
 };
 
 type PageMode = "list" | "create" | "details";
@@ -1060,7 +1060,7 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
                 <textarea
                   value={form.complaint}
                   onChange={(event) => updateForm({ complaint: event.target.value })}
-                  placeholder="Describe the reported issue…"
+                  placeholder="Describe the reported issue..."
                 />
               </Field>
               <Field label="Initial Inspection Notes" wide>

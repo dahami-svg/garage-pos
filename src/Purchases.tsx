@@ -876,7 +876,7 @@ export default function Purchases({ notify }: { notify: (m: string) => void }) {
             className="filter-button"
             onClick={() => {
               setSearch("");
-              setSupplier("All Suppliers");
+              setSupplierFilter("All Suppliers");
               setDate("This Month");
             }}
           >

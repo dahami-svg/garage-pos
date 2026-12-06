@@ -517,6 +517,29 @@ async function main() {
       );
     }
 
+    // A Mechanic cannot escalate by injecting roles/permissions into the
+    // query string or request body. Authorization is resolved from the
+    // session/DB only.
+    const spoofedQuery = await api(
+      "GET",
+      "/users?role=Administrator&roles=Administrator&permissions=users.view",
+      { cookie: users.Mechanic.cookie },
+    );
+    const spoofedBody = await api("POST", "/users", {
+      cookie: users.Mechanic.cookie,
+      body: {
+        fullName: "Spoof Admin",
+        username: "spoof_admin_rbac",
+        password: TEST_PW,
+        role: "Administrator",
+      },
+    });
+    check(
+      "Client-supplied roles/permissions cannot escalate access",
+      spoofedQuery.status === 403 && spoofedBody.status === 403,
+      `query ${spoofedQuery.status}, body ${spoofedBody.status}`,
+    );
+
     // ---------------------------------------------------------------
     // 4. Admin can create a user; everyone else is forbidden.
     // ---------------------------------------------------------------
