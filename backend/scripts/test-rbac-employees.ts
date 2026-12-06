@@ -256,10 +256,14 @@ async function main() {
     const defaultsOk =
       roleList.status === 200 &&
       byRole("Administrator").length === 15 &&
-      byRole("Manager").length === 14 &&
+      byRole("Manager").length === 13 &&
       !byRole("Manager").includes("settings.view") &&
-      byRole("Cashier").length === 5 &&
-      byRole("Mechanic").length === 5 &&
+      !byRole("Manager").includes("users.view") &&
+      byRole("Cashier").length === 6 &&
+      byRole("Cashier").includes("attendance.view") &&
+      byRole("Mechanic").length === 4 &&
+      !byRole("Mechanic").includes("inventory.view") &&
+      !byRole("Mechanic").includes("users.view") &&
       byRole("Storekeeper").length === 4;
 
     check(
@@ -269,7 +273,7 @@ async function main() {
     );
 
     // 7. Individual ALLOW override grants access.
-    const allow = await setOverrides(cashierCookie, cashier.id, [
+    const allow = await setOverrides(adminCookie, cashier.id, [
       { permissionKey: "employees.view", effect: "ALLOW" },
     ]);
     const cashierAfterAllow = await api("GET", "/employees", {

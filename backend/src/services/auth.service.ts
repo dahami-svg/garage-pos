@@ -48,7 +48,20 @@ export async function getSessionUser(token: string) {
         include: {
           user_roles: {
             include: {
-              roles: true,
+              roles: {
+                include: {
+                  role_permissions: {
+                    include: {
+                      permissions: true,
+                    },
+                  },
+                },
+              },
+            },
+          },
+          permission_overrides: {
+            include: {
+              permissions: true,
             },
           },
         },
@@ -60,14 +73,35 @@ export async function getSessionUser(token: string) {
     return null;
   }
 
+  const roles = session.users.user_roles.map(
+    (userRole) => userRole.roles.role_name,
+  );
+  const isAdministrator = roles.includes("Administrator");
+
+  const permissionKeys = new Set<string>();
+  for (const userRole of session.users.user_roles) {
+    for (const rolePermission of userRole.roles.role_permissions) {
+      permissionKeys.add(rolePermission.permissions.permission_key);
+    }
+  }
+
+  // Individual overrides take precedence over role permissions. An
+  // Administrator always keeps full access, so DENY overrides are ignored.
+  for (const override of session.users.permission_overrides) {
+    if (override.effect === "ALLOW") {
+      permissionKeys.add(override.permissions.permission_key);
+    } else if (!isAdministrator) {
+      permissionKeys.delete(override.permissions.permission_key);
+    }
+  }
+
   return {
     id: session.users.id.toString(),
     userCode: session.users.user_code,
     username: session.users.username,
     email: session.users.email,
     fullName: session.users.full_name,
-    roles: session.users.user_roles.map(
-      (userRole) => userRole.roles.role_name,
-    ),
+    roles,
+    permissions: Array.from(permissionKeys),
   };
 }

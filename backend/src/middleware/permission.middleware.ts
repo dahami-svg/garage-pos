@@ -95,3 +95,31 @@ export function requirePermission(permissionKey: string): RequestHandler {
     }
   };
 }
+
+/**
+ * Restricts a route to the Administrator role. Roles are resolved on the
+ * server from the session, never from the client. Used for destructive actions
+ * that are not represented by a dedicated module permission key.
+ */
+export const requireAdministrator: RequestHandler = (_req, res, next) => {
+  const authUser = res.locals.authUser as AuthUser | undefined;
+
+  if (!authUser) {
+    res.status(401).json({
+      success: false,
+      message: "Please sign in to continue.",
+    });
+    return;
+  }
+
+  if (!(authUser.roles ?? []).includes("Administrator")) {
+    res.status(403).json({
+      success: false,
+      message:
+        "Forbidden: You do not have permission to perform this action.",
+    });
+    return;
+  }
+
+  next();
+};

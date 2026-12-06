@@ -1,4 +1,4 @@
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import {
   Activity,
   ArrowLeft,
@@ -25,140 +25,136 @@ import {
   UserX,
   X,
 } from "lucide-react";
+import { MODULE_PERMISSIONS } from "./permissions";
 
 type Role = "Administrator" | "Manager" | "Cashier" | "Mechanic" | "Storekeeper";
 type UserStatus = "Active" | "Inactive";
 type AppUser = {
   id: string;
+  userCode?: string;
   name: string;
   initials: string;
   email: string;
   phone: string;
   username: string;
   role: Role;
+  roles?: string[];
   status: UserStatus;
   lastLogin: string;
   joined: string;
   color: string;
 };
 type Mode = "list" | "form" | "details";
-const initial: AppUser[] = [
-  {
-    id: "USR-001",
-    name: "Dinuka Wijeratne",
-    initials: "DW",
-    email: "dinuka@autocare.lk",
-    phone: "077 700 4501",
-    username: "dinuka.admin",
-    role: "Administrator",
-    status: "Active",
-    lastLogin: "Today, 8:12 AM",
-    joined: "10 Jan 2020",
-    color: "#2563eb",
-  },
-  {
-    id: "USR-002",
-    name: "Shalini Perera",
-    initials: "SP",
-    email: "shalini@autocare.lk",
-    phone: "071 882 1094",
-    username: "shalini.manager",
-    role: "Manager",
-    status: "Active",
-    lastLogin: "Today, 7:55 AM",
-    joined: "18 Mar 2020",
-    color: "#7c3aed",
-  },
-  {
-    id: "USR-003",
-    name: "Amaya Fernando",
-    initials: "AF",
-    email: "cashier@autocare.lk",
-    phone: "076 440 2388",
-    username: "amaya.cashier",
-    role: "Cashier",
-    status: "Active",
-    lastLogin: "Today, 9:03 AM",
-    joined: "02 Jun 2022",
-    color: "#db2777",
-  },
-  {
-    id: "USR-004",
-    name: "Kasun Silva",
-    initials: "KS",
-    email: "kasun@autocare.lk",
-    phone: "077 553 8810",
-    username: "kasun.mechanic",
-    role: "Mechanic",
-    status: "Active",
-    lastLogin: "Yesterday, 5:42 PM",
-    joined: "14 Aug 2020",
-    color: "#059669",
-  },
-  {
-    id: "USR-005",
-    name: "Ruwan Jayasuriya",
-    initials: "RJ",
-    email: "ruwan@autocare.lk",
-    phone: "071 330 9284",
-    username: "ruwan.mechanic",
-    role: "Mechanic",
-    status: "Active",
-    lastLogin: "24 May, 4:18 PM",
-    joined: "21 Feb 2021",
-    color: "#0891b2",
-  },
-  {
-    id: "USR-006",
-    name: "Sahan Gunawardena",
-    initials: "SG",
-    email: "stores@autocare.lk",
-    phone: "075 228 1190",
-    username: "sahan.store",
-    role: "Storekeeper",
-    status: "Active",
-    lastLogin: "Today, 8:30 AM",
-    joined: "11 Nov 2021",
-    color: "#ea580c",
-  },
-  {
-    id: "USR-007",
-    name: "Ajith Fernando",
-    initials: "AJ",
-    email: "ajith@autocare.lk",
-    phone: "072 889 4102",
-    username: "ajith.mechanic",
-    role: "Mechanic",
-    status: "Inactive",
-    lastLogin: "12 Apr 2026",
-    joined: "06 May 2020",
-    color: "#64748b",
-  },
-];
-const permissionNames = [
-  "Dashboard",
-  "Customers",
-  "Vehicles",
-  "Repairs",
-  "Inventory",
-  "Purchases",
-  "Sales",
-  "Payments",
-  "Expenses",
-  "Reports",
-  "Settings",
-];
+
+const API_URL = "http://localhost:5000/api";
+const modulePermissionKeys = MODULE_PERMISSIONS;
+const permissionNames = Object.keys(modulePermissionKeys);
 const roleDefaults: Record<Role, string[]> = {
   Administrator: permissionNames,
-  Manager: permissionNames.filter((x) => x !== "Settings"),
-  Cashier: ["Dashboard", "Customers", "Vehicles", "Sales", "Payments"],
-  Mechanic: ["Dashboard", "Customers", "Vehicles", "Repairs", "Inventory"],
+  Manager: permissionNames.filter((x) => x !== "Settings" && x !== "Users"),
+  Cashier: ["Dashboard", "Customers", "Vehicles", "Sales", "Payments", "Attendance"],
+  Mechanic: ["Dashboard", "Customers", "Vehicles", "Repairs"],
   Storekeeper: ["Dashboard", "Inventory", "Purchases", "Reports"],
 };
+const managedPermissionKeys = new Set(Object.values(modulePermissionKeys));
+
+function normalizeUser(raw: any): AppUser {
+  return {
+    id: String(raw.id),
+    userCode: raw.userCode,
+    name: raw.name ?? "",
+    initials: raw.initials ?? "U",
+    email: raw.email ?? "",
+    phone: raw.phone ?? "",
+    username: raw.username ?? "",
+    role: (raw.role ?? "Cashier") as Role,
+    roles: Array.isArray(raw.roles) ? raw.roles : undefined,
+    status: raw.status === "Inactive" ? "Inactive" : "Active",
+    lastLogin: raw.lastLogin ?? "Never",
+    joined: raw.joined ?? "",
+    color: raw.color ?? "#2563eb",
+  };
+}
+
+async function fetchEffectiveModules(userId: string): Promise<string[]> {
+  const response = await fetch(`${API_URL}/users/${userId}/permissions`, {
+    credentials: "include",
+  });
+  const data = await response.json().catch(() => ({}));
+
+  if (!response.ok || !data.success) {
+    throw new Error(data.message || "Unable to load user permissions.");
+  }
+
+  const allowed = new Set<string>(
+    Array.isArray(data.rolePermissions) ? data.rolePermissions : [],
+  );
+
+  for (const override of Array.isArray(data.overrides) ? data.overrides : []) {
+    if (override.effect === "ALLOW") {
+      allowed.add(override.permissionKey);
+    } else {
+      allowed.delete(override.permissionKey);
+    }
+  }
+
+  return permissionNames.filter((name) => {
+    const key = modulePermissionKeys[name];
+    return key ? allowed.has(key) : false;
+  });
+}
+
+async function savePermissionOverrides(
+  userId: string,
+  roleName: Role,
+  selectedModules: string[],
+) {
+  const response = await fetch(`${API_URL}/users/${userId}/permissions`, {
+    credentials: "include",
+  });
+  const existing = await response.json().catch(() => ({}));
+  const preserved = Array.isArray(existing.overrides)
+    ? existing.overrides.filter(
+        (override: any) => !managedPermissionKeys.has(override.permissionKey),
+      )
+    : [];
+
+  const defaults = roleDefaults[roleName] ?? [];
+  const overrides: Array<{ permissionKey: string; effect: "ALLOW" | "DENY" }> = [
+    ...preserved,
+  ];
+
+  for (const name of permissionNames) {
+    const key = modulePermissionKeys[name];
+    if (!key) continue;
+
+    const shouldAllow = selectedModules.includes(name);
+    const roleAllows = defaults.includes(name);
+    if (shouldAllow !== roleAllows) {
+      overrides.push({
+        permissionKey: key,
+        effect: shouldAllow ? "ALLOW" : "DENY",
+      });
+    }
+  }
+
+  const saveResponse = await fetch(`${API_URL}/users/${userId}/permissions`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify({ overrides }),
+  });
+  const saveData = await saveResponse.json().catch(() => ({}));
+
+  if (!saveResponse.ok || !saveData.success) {
+    throw new Error(saveData.message || "Unable to save user permissions.");
+  }
+}
+
 export default function UserManagement({ notify }: { notify: (m: string) => void }) {
-  const [users, setUsers] = useState(initial),
+  const [users, setUsers] = useState<AppUser[]>([]),
     [mode, setMode] = useState<Mode>("list"),
-    [selectedId, setSelectedId] = useState(initial[0].id),
+    [selectedId, setSelectedId] = useState(""),
     [search, setSearch] = useState(""),
     [role, setRole] = useState("All Roles"),
     [status, setStatus] = useState("All Statuses"),
@@ -168,12 +164,51 @@ export default function UserManagement({ notify }: { notify: (m: string) => void
   const [formRole, setFormRole] = useState<Role>("Cashier"),
     [formStatus, setFormStatus] = useState<UserStatus>("Active"),
     [permissions, setPermissions] = useState<string[]>(roleDefaults.Cashier),
-    [userPermissions, setUserPermissions] = useState<Record<string, string[]>>(() =>
-      Object.fromEntries(initial.map((user) => [user.id, [...roleDefaults[user.role]]])),
-    ),
+    [userPermissions, setUserPermissions] = useState<Record<string, string[]>>({}),
     [password, setPassword] = useState(""),
     [confirmPassword, setConfirmPassword] = useState(""),
     [passwordError, setPasswordError] = useState("");
+  const [loading, setLoading] = useState(true),
+    [saving, setSaving] = useState(false),
+    [listError, setListError] = useState(""),
+    [formError, setFormError] = useState("");
+
+  const loadUsers = async () => {
+    setLoading(true);
+    setListError("");
+    try {
+      const response = await fetch(`${API_URL}/users`, {
+        credentials: "include",
+      });
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok || !data.success) {
+        throw new Error(data.message || "Unable to load users.");
+      }
+
+      const nextUsers = Array.isArray(data.users)
+        ? data.users.map(normalizeUser)
+        : [];
+      setUsers(nextUsers);
+      setSelectedId((current) =>
+        nextUsers.some((user: AppUser) => user.id === current)
+          ? current
+          : nextUsers[0]?.id ?? "",
+      );
+    } catch (error) {
+      setUsers([]);
+      setListError(
+        error instanceof Error ? error.message : "Unable to load users.",
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadUsers();
+  }, []);
+
   const selected = users.find((x) => x.id === selectedId) ?? users[0];
   const filtered = useMemo(
     () =>
@@ -192,6 +227,14 @@ export default function UserManagement({ notify }: { notify: (m: string) => void
     setMenu(null);
     setMode("details");
     window.scrollTo(0, 0);
+
+    void fetchEffectiveModules(u.id)
+      .then((moduleNames) => {
+        setUserPermissions((items) => ({ ...items, [u.id]: moduleNames }));
+      })
+      .catch(() => {
+        /* Fall back to the role defaults if permissions cannot be loaded. */
+      });
   };
   const openForm = (u?: AppUser) => {
     if (u) {
@@ -199,6 +242,17 @@ export default function UserManagement({ notify }: { notify: (m: string) => void
       setFormRole(u.role);
       setFormStatus(u.status);
       setPermissions(userPermissions[u.id] ?? roleDefaults[u.role]);
+
+      // Refresh the effective permissions (role grants + overrides) without
+      // delaying the form so the existing UI stays responsive.
+      void fetchEffectiveModules(u.id)
+        .then((moduleNames) => {
+          setPermissions(moduleNames);
+          setUserPermissions((items) => ({ ...items, [u.id]: moduleNames }));
+        })
+        .catch(() => {
+          /* Keep the role defaults if permissions cannot be loaded. */
+        });
     } else {
       setFormRole("Cashier");
       setFormStatus("Active");
@@ -207,6 +261,7 @@ export default function UserManagement({ notify }: { notify: (m: string) => void
     setPassword("");
     setConfirmPassword("");
     setPasswordError("");
+    setFormError("");
     setEditing(!!u);
     setMenu(null);
     setMode("form");
@@ -216,8 +271,13 @@ export default function UserManagement({ notify }: { notify: (m: string) => void
     setFormRole(r);
     setPermissions([...roleDefaults[r]]);
   };
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (saving) return;
+
+    setFormError("");
+    setPasswordError("");
+
     if (!editing && password.length < 8) {
       setPasswordError("Password must contain at least 8 characters");
       return;
@@ -226,56 +286,183 @@ export default function UserManagement({ notify }: { notify: (m: string) => void
       setPasswordError("Passwords do not match");
       return;
     }
+
     const values = new FormData(e.currentTarget as HTMLFormElement);
-    const name = String(values.get("fullName") ?? "");
-    const email = String(values.get("email") ?? "");
-    const phone = String(values.get("phone") ?? "");
-    const username = String(values.get("username") ?? "");
-    if (editing) {
-      setUsers((items) =>
-        items.map((user) =>
-          user.id === selected.id
-            ? { ...user, name, email, phone, username, role: formRole, status: formStatus }
-            : user,
-        ),
+    const name = String(values.get("fullName") ?? "").trim();
+    const email = String(values.get("email") ?? "").trim();
+    const phone = String(values.get("phone") ?? "").trim();
+    const username = String(values.get("username") ?? "").trim();
+
+    if (!name || !username) {
+      setFormError("Full name and username are required.");
+      return;
+    }
+
+    setSaving(true);
+
+    try {
+      if (editing) {
+        if (!selected) {
+          setFormError("No user is selected.");
+          return;
+        }
+
+        const response = await fetch(`${API_URL}/users/${selected.id}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({
+            fullName: name,
+            email,
+            phone,
+            username,
+            role: formRole,
+            status: formStatus,
+          }),
+        });
+        const data = await response.json().catch(() => ({}));
+
+        if (!response.ok || !data.success) {
+          setFormError(data.message || "Failed to update user.");
+          return;
+        }
+
+        try {
+          await savePermissionOverrides(selected.id, formRole, permissions);
+          setUserPermissions((items) => ({
+            ...items,
+            [selected.id]: [...permissions],
+          }));
+        } catch (error) {
+          setListError(
+            error instanceof Error
+              ? error.message
+              : "User saved, but permissions could not be updated.",
+          );
+        }
+
+        await loadUsers();
+        notify(data.message || `${name} updated successfully`);
+        setMode("details");
+      } else {
+        const response = await fetch(`${API_URL}/users`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({
+            fullName: name,
+            email,
+            phone,
+            username,
+            role: formRole,
+            status: formStatus,
+            password,
+          }),
+        });
+        const data = await response.json().catch(() => ({}));
+
+        if (!response.ok || !data.success) {
+          setFormError(data.message || "Failed to create user.");
+          return;
+        }
+
+        const newUserId =
+          data.user?.id !== undefined ? String(data.user.id) : "";
+
+        if (newUserId) {
+          try {
+            await savePermissionOverrides(newUserId, formRole, permissions);
+            setUserPermissions((items) => ({
+              ...items,
+              [newUserId]: [...permissions],
+            }));
+          } catch (error) {
+            setListError(
+              error instanceof Error
+                ? error.message
+                : "User created, but permissions could not be updated.",
+            );
+          }
+          setSelectedId(newUserId);
+        }
+
+        await loadUsers();
+        notify(data.message || "New user account created");
+        setMode("list");
+      }
+    } catch (error) {
+      setFormError(
+        error instanceof Error
+          ? error.message
+          : "Unable to connect to the server.",
       );
-      setUserPermissions((items) => ({ ...items, [selected.id]: [...permissions] }));
-      notify(`${name} updated successfully`);
-      setMode("details");
-    } else {
-      const id = `USR-${String(users.length + 1).padStart(3, "0")}`;
-      const newUser: AppUser = {
-        id,
-        name,
-        email,
-        phone,
-        username,
-        role: formRole,
-        status: formStatus,
-        lastLogin: "Never",
-        joined: "24 May 2026",
-        initials: name
-          .split(" ")
-          .slice(0, 2)
-          .map((part) => part[0])
-          .join("")
-          .toUpperCase(),
-        color: "#2563eb",
-      };
-      setUsers((items) => [newUser, ...items]);
-      setUserPermissions((items) => ({ ...items, [id]: [...permissions] }));
-      notify("New user account created");
-      setMode("list");
+    } finally {
+      setSaving(false);
     }
   };
-  const toggleStatus = () => {
-    setUsers((x) =>
-      x.map((u) =>
-        u.id === selected.id ? { ...u, status: u.status === "Active" ? "Inactive" : "Active" } : u,
-      ),
-    );
+  const toggleStatus = async () => {
+    if (!selected) return;
+
+    const nextStatus: UserStatus =
+      selected.status === "Active" ? "Inactive" : "Active";
     setDialog(null);
-    notify(`${selected.name} ${selected.status === "Active" ? "deactivated" : "activated"}`);
+
+    try {
+      const response = await fetch(
+        `${API_URL}/users/${selected.id}/status`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({ status: nextStatus }),
+        },
+      );
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok || !data.success) {
+        notify(data.message || "Failed to update user status.");
+        return;
+      }
+
+      await loadUsers();
+      notify(
+        data.message ||
+          `${selected.name} ${
+            nextStatus === "Inactive" ? "deactivated" : "activated"
+          }`,
+      );
+    } catch {
+      notify("Unable to connect to the server.");
+    }
+  };
+  const resetPassword = async (newPassword: string) => {
+    if (!selected) {
+      return { success: false, message: "No user is selected." };
+    }
+
+    try {
+      const response = await fetch(
+        `${API_URL}/users/${selected.id}/reset-password`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({ newPassword }),
+        },
+      );
+      const data = await response.json().catch(() => ({}));
+
+      return {
+        success: response.ok && data.success === true,
+        message:
+          data.message ||
+          (response.ok
+            ? "Password reset successfully."
+            : "Failed to reset password."),
+      };
+    } catch {
+      return { success: false, message: "Unable to connect to the server." };
+    }
   };
   if (mode === "form")
     return (
@@ -285,12 +472,16 @@ export default function UserManagement({ notify }: { notify: (m: string) => void
             <ArrowLeft size={17} />
           </button>
           <div>
-            <span>Users / {editing ? selected.id : "New User"}</span>
+            <span>
+              Users / {editing ? selected.userCode ?? selected.id : "New User"}
+            </span>
             <h2>{editing ? "Edit User" : "Add New User"}</h2>
             <p>Configure account credentials, role and system permissions.</p>
           </div>
           <span className="draft-indicator">
-            {editing ? selected.id : "USR-008 · Automatic ID"}
+            {editing
+              ? selected.userCode ?? selected.id
+              : "New · Automatic ID"}
           </span>
         </div>
         <form className="job-form user-form" onSubmit={submit}>
@@ -437,13 +628,29 @@ export default function UserManagement({ notify }: { notify: (m: string) => void
               ))}
             </div>
           </section>
+          {formError && (
+            <div className="form-error">
+              <X size={13} />
+              {formError}
+            </div>
+          )}
           <div className="form-actions">
-            <button type="button" onClick={() => setMode(editing ? "details" : "list")}>
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => setMode(editing ? "details" : "list")}
+            >
               Cancel
             </button>
-            <button className="primary-action" type="submit">
+            <button className="primary-action" type="submit" disabled={saving}>
               <CheckCircle2 size={15} />
-              {editing ? "Save Changes" : "Create User"}
+              {saving
+                ? editing
+                  ? "Saving…"
+                  : "Creating…"
+                : editing
+                  ? "Save Changes"
+                  : "Create User"}
             </button>
           </div>
         </form>
@@ -457,7 +664,7 @@ export default function UserManagement({ notify }: { notify: (m: string) => void
             <ArrowLeft size={17} />
           </button>
           <div>
-            <span>Users / {selected.id}</span>
+            <span>Users / {selected.userCode ?? selected.id}</span>
             <h2>
               {selected.name} <UserStatus status={selected.status} />
             </h2>
@@ -596,6 +803,7 @@ export default function UserManagement({ notify }: { notify: (m: string) => void
             user={selected}
             close={() => setDialog(null)}
             statusAction={toggleStatus}
+            resetAction={resetPassword}
             notify={notify}
           />
         )}
@@ -653,6 +861,12 @@ export default function UserManagement({ notify }: { notify: (m: string) => void
         })}
       </section>
       <section className="panel entity-panel">
+        {listError && (
+          <div className="form-error" style={{ margin: "12px 16px 0" }}>
+            <X size={13} />
+            {listError}
+          </div>
+        )}
         <div className="user-filters">
           <label className="job-search">
             <Search size={15} />
@@ -712,7 +926,16 @@ export default function UserManagement({ notify }: { notify: (m: string) => void
               </tr>
             </thead>
             <tbody>
-              {filtered.map((u) => (
+              {loading && (
+                <tr>
+                  <td colSpan={7} className="no-jobs">
+                    <Users size={24} />
+                    <b>Loading users…</b>
+                    <span>Fetching accounts from the server.</span>
+                  </td>
+                </tr>
+              )}
+              {!loading && filtered.map((u) => (
                 <tr key={u.id}>
                   <td>
                     <span className="customer-table-person">
@@ -765,7 +988,7 @@ export default function UserManagement({ notify }: { notify: (m: string) => void
                   </td>
                 </tr>
               ))}
-              {!filtered.length && (
+              {!loading && !filtered.length && (
                 <tr>
                   <td colSpan={7} className="no-jobs">
                     <Users size={24} />
@@ -794,6 +1017,7 @@ export default function UserManagement({ notify }: { notify: (m: string) => void
           user={selected}
           close={() => setDialog(null)}
           statusAction={toggleStatus}
+          resetAction={resetPassword}
           notify={notify}
         />
       )}
@@ -872,19 +1096,47 @@ function UserDialog({
   user,
   close,
   statusAction,
+  resetAction,
   notify,
 }: {
   type: "status" | "reset";
   user: AppUser;
   close: () => void;
-  statusAction: () => void;
+  statusAction: () => void | Promise<void>;
+  resetAction: (
+    newPassword: string,
+  ) => Promise<{ success: boolean; message: string }>;
   notify: (m: string) => void;
 }) {
   const [temp, setTemp] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  const handleReset = async () => {
+    setError("");
+    if (temp.length < 8) {
+      setError("Temporary password must contain at least 8 characters.");
+      return;
+    }
+
+    setBusy(true);
+    try {
+      const result = await resetAction(temp);
+      if (!result.success) {
+        setError(result.message);
+        return;
+      }
+      notify(result.message || `Temporary password created for ${user.name}`);
+      close();
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
-    <div className="modal-backdrop" onMouseDown={close}>
+    <div className="modal-backdrop" onMouseDown={busy ? undefined : close}>
       <div className="modal-card sales-modal" onMouseDown={(e) => e.stopPropagation()}>
-        <button className="modal-close" onClick={close}>
+        <button className="modal-close" onClick={close} disabled={busy}>
           <X size={18} />
         </button>
         <span
@@ -908,10 +1160,20 @@ function UserDialog({
                 type="password"
                 minLength={8}
                 value={temp}
-                onChange={(e) => setTemp(e.target.value)}
+                disabled={busy}
+                onChange={(e) => {
+                  setTemp(e.target.value);
+                  setError("");
+                }}
                 placeholder="Minimum 8 characters"
               />
             </Field>
+            {error && (
+              <div className="form-error">
+                <X size={13} />
+                {error}
+              </div>
+            )}
           </>
         ) : (
           <p>
@@ -921,21 +1183,26 @@ function UserDialog({
           </p>
         )}
         <div className="modal-actions">
-          <button onClick={close}>Cancel</button>
+          <button onClick={close} disabled={busy}>
+            Cancel
+          </button>
           <button
-            onClick={() =>
-              type === "reset"
-                ? temp.length >= 8
-                  ? (notify(`Temporary password created for ${user.name}`), close())
-                  : notify("Temporary password must contain 8 characters")
-                : statusAction()
-            }
+            disabled={busy}
+            onClick={() => {
+              if (type === "reset") {
+                void handleReset();
+              } else {
+                void statusAction();
+              }
+            }}
           >
-            {type === "reset"
-              ? "Reset Password"
-              : user.status === "Active"
-                ? "Deactivate"
-                : "Activate"}
+            {busy
+              ? "Please wait…"
+              : type === "reset"
+                ? "Reset Password"
+                : user.status === "Active"
+                  ? "Deactivate"
+                  : "Activate"}
           </button>
         </div>
       </div>

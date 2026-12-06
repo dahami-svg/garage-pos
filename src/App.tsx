@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   ArrowDownLeft,
@@ -55,26 +55,43 @@ import EmployeeManagement from "./EmployeeManagement";
 import EmployeeAttendance from "./EmployeeAttendance";
 import SettingsPage from "./SettingsPage";
 import AdminMonthlyAttendanceReport from "./AdminMonthlyAttendanceReport";
+import { NAV_PERMISSIONS, hasPermission } from "./permissions";
 
 type Icon = typeof LayoutDashboard;
 
-const navItems: { label: string; icon: Icon }[] = [
-  { label: "Dashboard", icon: LayoutDashboard },
-  { label: "Customers", icon: Users },
-  { label: "Vehicles", icon: Car },
-  { label: "Repair Jobs", icon: Wrench },
-  { label: "Inventory", icon: Boxes },
-  { label: "Suppliers", icon: Truck },
-  { label: "Purchases", icon: ShoppingCart },
-  { label: "Sales & Invoices", icon: ReceiptText },
-  { label: "Payments", icon: CreditCard },
-  { label: "Expenses", icon: WalletCards },
-  { label: "Reports", icon: FileChartColumn },
-  { label: "Users", icon: User },
-  { label: "Employee Management", icon: UserCircle },
-  { label: "Employee Attendance", icon: Clock3 },
-  { label: "Monthly Attendance Report", icon: ClipboardCheck },
-  { label: "Settings", icon: Settings },
+const navItems: { label: string; icon: Icon; permission: string }[] = [
+  { label: "Dashboard", icon: LayoutDashboard, permission: NAV_PERMISSIONS.Dashboard },
+  { label: "Customers", icon: Users, permission: NAV_PERMISSIONS.Customers },
+  { label: "Vehicles", icon: Car, permission: NAV_PERMISSIONS.Vehicles },
+  { label: "Repair Jobs", icon: Wrench, permission: NAV_PERMISSIONS["Repair Jobs"] },
+  { label: "Inventory", icon: Boxes, permission: NAV_PERMISSIONS.Inventory },
+  { label: "Suppliers", icon: Truck, permission: NAV_PERMISSIONS.Suppliers },
+  { label: "Purchases", icon: ShoppingCart, permission: NAV_PERMISSIONS.Purchases },
+  {
+    label: "Sales & Invoices",
+    icon: ReceiptText,
+    permission: NAV_PERMISSIONS["Sales & Invoices"],
+  },
+  { label: "Payments", icon: CreditCard, permission: NAV_PERMISSIONS.Payments },
+  { label: "Expenses", icon: WalletCards, permission: NAV_PERMISSIONS.Expenses },
+  { label: "Reports", icon: FileChartColumn, permission: NAV_PERMISSIONS.Reports },
+  { label: "Users", icon: User, permission: NAV_PERMISSIONS.Users },
+  {
+    label: "Employee Management",
+    icon: UserCircle,
+    permission: NAV_PERMISSIONS["Employee Management"],
+  },
+  {
+    label: "Employee Attendance",
+    icon: Clock3,
+    permission: NAV_PERMISSIONS["Employee Attendance"],
+  },
+  {
+    label: "Monthly Attendance Report",
+    icon: ClipboardCheck,
+    permission: NAV_PERMISSIONS["Monthly Attendance Report"],
+  },
+  { label: "Settings", icon: Settings, permission: NAV_PERMISSIONS.Settings },
 ];
 
 const summaryCards = [
@@ -343,13 +360,16 @@ type AuthUser = {
   email: string | null;
   fullName: string;
   roles: string[];
+  permissions?: string[];
 };
 
 function App({
   onLogout,
+  onRefreshUser,
   user,
 }: {
   onLogout: () => void;
+  onRefreshUser?: () => void | Promise<void>;
   user: AuthUser;
 }) {
   const [activePage, setActivePage] = useState("Dashboard");
@@ -376,6 +396,73 @@ const userInitials =
 
 const primaryRole = user.roles?.[0] || "User";
 
+  const permissions = Array.isArray(user.permissions) ? user.permissions : [];
+  const isAdministrator =
+    primaryRole === "Administrator" || (user.roles ?? []).includes("Administrator");
+  const can = (permissionKey: string) =>
+    isAdministrator ||
+    hasPermission(permissions, permissionKey, user.roles ?? []);
+  const canAny = (...permissionKeys: string[]) =>
+    permissionKeys.some((permissionKey) => can(permissionKey));
+
+  const navPermission = new Map(
+    navItems.map((item) => [item.label, item.permission]),
+  );
+  const visibleNavItems = navItems.filter((item) => can(item.permission));
+  const allowedSignature = visibleNavItems
+    .map((item) => item.label)
+    .join("|");
+  const activePageAllowed =
+    navPermission.has(activePage) &&
+    can(navPermission.get(activePage) as string);
+  const currentPage = activePageAllowed
+    ? activePage
+    : (visibleNavItems[0]?.label ?? "Dashboard");
+
+  useEffect(() => {
+    if (activePageAllowed || !visibleNavItems.length) return;
+
+    const firstAllowed = visibleNavItems[0].label;
+    if (firstAllowed !== activePage) {
+      setActivePage(firstAllowed);
+    }
+    // allowedSignature intentionally represents the visible navigation set.
+  }, [activePage, activePageAllowed, allowedSignature]);
+
+  useEffect(() => {
+    if (!onRefreshUser) return;
+
+    const handleFocus = () => {
+      void onRefreshUser();
+    };
+
+    window.addEventListener("focus", handleFocus);
+    return () => window.removeEventListener("focus", handleFocus);
+  }, [onRefreshUser]);
+
+  const canSeeRevenue = canAny("sales.view", "reports.view");
+  const canSeeJobs = can("repairs.view");
+  const canSeeInventory = can("inventory.view");
+  const canSeePayments = can("payments.view");
+
+  const summaryCardAllowed = (label: string) => {
+    switch (label) {
+      case "Today's Revenue":
+        return canSeeRevenue;
+      case "Pending Payments":
+        return canAny("payments.view", "sales.view");
+      case "Active Jobs":
+      case "Completed Jobs":
+        return canSeeJobs;
+      case "Vehicles Received Today":
+        return can("vehicles.view");
+      case "Low Stock Items":
+        return canSeeInventory;
+      default:
+        return false;
+    }
+  };
+
   const filteredJobs = useMemo(() => {
     const term = search.toLowerCase();
     return jobs.filter((job) =>
@@ -397,6 +484,15 @@ const primaryRole = user.roles?.[0] || "User";
   };
 
   const goTo = (label: string) => {
+    const permissionKey = navPermission.get(label);
+
+    if (!permissionKey || !can(permissionKey)) {
+      notify(`You do not have permission to access ${label}.`);
+      setSidebarOpen(false);
+      setMenu(null);
+      return;
+    }
+
     setActivePage(label);
     setSidebarOpen(false);
     setMenu(null);
@@ -423,16 +519,16 @@ const primaryRole = user.roles?.[0] || "User";
         </div>
         <nav className="side-nav" aria-label="Main navigation">
           <p>WORKSPACE</p>
-          {navItems.map(({ label, icon: NavIcon }) => (
+          {visibleNavItems.map(({ label, icon: NavIcon }) => (
             <button
               key={label}
-              className={activePage === label ? "active" : ""}
+              className={currentPage === label ? "active" : ""}
               onClick={() => goTo(label)}
             >
               <NavIcon size={18} />
               <span>{label}</span>
               {label === "Repair Jobs" && <em>18</em>}
-              {activePage === label && <ChevronRight className="nav-arrow" size={15} />}
+              {currentPage === label && <ChevronRight className="nav-arrow" size={15} />}
             </button>
           ))}
         </nav>
@@ -458,11 +554,11 @@ const primaryRole = user.roles?.[0] || "User";
             <Menu size={22} />
           </button>
           <div className="page-heading">
-            <h1>{activePage}</h1>
+            <h1>{currentPage}</h1>
             <div>
               <span>CHAMAL AUTO PARTS</span>
               <ChevronRight size={13} />
-              <b>{activePage}</b>
+              <b>{currentPage}</b>
             </div>
           </div>
           <div className="topbar-actions">
@@ -541,12 +637,16 @@ const primaryRole = user.roles?.[0] || "User";
               </button>
               {menu === "profile" && (
                 <div className="dropdown profile-menu">
-                  <button onClick={() => goTo("Users")}>
-                    <User size={16} /> My Profile
-                  </button>
-                  <button onClick={() => goTo("Settings")}>
-                    <Settings size={16} /> Settings
-                  </button>
+                  {can("users.view") && (
+                    <button onClick={() => goTo("Users")}>
+                      <User size={16} /> My Profile
+                    </button>
+                  )}
+                  {can("settings.view") && (
+                    <button onClick={() => goTo("Settings")}>
+                      <Settings size={16} /> Settings
+                    </button>
+                  )}
                   <button onClick={() => onLogout()}>
                     <LogOut size={16} /> Log out
                   </button>
@@ -556,7 +656,7 @@ const primaryRole = user.roles?.[0] || "User";
           </div>
         </header>
 
-        {activePage === "Dashboard" ? (
+        {currentPage === "Dashboard" ? (
           <main className="dashboard">
             <section className="welcome-row">
               <div>
@@ -588,23 +688,27 @@ const primaryRole = user.roles?.[0] || "User";
             </section>
 
             <section className="summary-grid">
-              {summaryCards.map(({ label, value, note, icon: CardIcon, color, trend }) => (
-                <article className="summary-card" key={label}>
-                  <div className={`summary-icon ${color}`}>
-                    <CardIcon size={21} />
-                  </div>
-                  <span className="summary-label">{label}</span>
-                  <strong>{value}</strong>
-                  <p className={trend === "up" ? "positive" : ""}>
-                    {trend === "up" && <ArrowUpRight size={14} />}
-                    {note}
-                  </p>
-                </article>
-              ))}
+              {summaryCards
+                .filter(({ label }) => summaryCardAllowed(label))
+                .map(({ label, value, note, icon: CardIcon, color, trend }) => (
+                  <article className="summary-card" key={label}>
+                    <div className={`summary-icon ${color}`}>
+                      <CardIcon size={21} />
+                    </div>
+                    <span className="summary-label">{label}</span>
+                    <strong>{value}</strong>
+                    <p className={trend === "up" ? "positive" : ""}>
+                      {trend === "up" && <ArrowUpRight size={14} />}
+                      {note}
+                    </p>
+                  </article>
+                ))}
             </section>
 
-            <section className="top-grid">
-              <article className="panel revenue-panel">
+            {(canSeeRevenue || canSeeJobs) && (
+              <section className="top-grid">
+                {canSeeRevenue && (
+                  <article className="panel revenue-panel">
                 <div className="panel-header">
                   <div>
                     <h3>Revenue Overview</h3>
@@ -638,9 +742,11 @@ const primaryRole = user.roles?.[0] || "User";
                   </span>
                 </div>
                 <RevenueChart period={period} />
-              </article>
+                  </article>
+                )}
 
-              <article className="panel status-panel">
+                {canSeeJobs && (
+                  <article className="panel status-panel">
                 <div className="panel-header">
                   <div>
                     <h3>Repair Status Overview</h3>
@@ -671,10 +777,13 @@ const primaryRole = user.roles?.[0] || "User";
                     </div>
                   ))}
                 </div>
-              </article>
-            </section>
+                  </article>
+                )}
+              </section>
+            )}
 
-            <section className="panel jobs-panel">
+            {canSeeJobs && (
+              <section className="panel jobs-panel">
               <div className="panel-header">
                 <div>
                   <h3>Recent Repair Jobs</h3>
@@ -763,10 +872,13 @@ const primaryRole = user.roles?.[0] || "User";
                   View all repair jobs <ChevronRight size={14} />
                 </button>
               </div>
-            </section>
+              </section>
+            )}
 
-            <section className="bottom-grid">
-              <article className="panel stock-panel">
+            {(canSeeInventory || canSeePayments) && (
+              <section className="bottom-grid">
+                {canSeeInventory && (
+                  <article className="panel stock-panel">
                 <div className="panel-header">
                   <div>
                     <h3>Low Stock Alerts</h3>
@@ -801,9 +913,11 @@ const primaryRole = user.roles?.[0] || "User";
                     </div>
                   ))}
                 </div>
-              </article>
+                  </article>
+                )}
 
-              <article className="panel transaction-panel">
+                {canSeePayments && (
+                  <article className="panel transaction-panel">
                 <div className="panel-header">
                   <div>
                     <h3>Recent Transactions</h3>
@@ -836,8 +950,10 @@ const primaryRole = user.roles?.[0] || "User";
                     </div>
                   ))}
                 </div>
-              </article>
-            </section>
+                  </article>
+                )}
+              </section>
+            )}
 
             {/*<section className="quick-section">
               <div className="section-title">
@@ -869,35 +985,35 @@ const primaryRole = user.roles?.[0] || "User";
               </span>
             </footer>
           </main>
-        ) : activePage === "Repair Jobs" ? (
+        ) : currentPage === "Repair Jobs" ? (
           <RepairJobs notify={notify} />
-        ) : activePage === "Customers" ? (
+        ) : currentPage === "Customers" ? (
           <Customers notify={notify} />
-        ) : activePage === "Vehicles" ? (
+        ) : currentPage === "Vehicles" ? (
           <Vehicles notify={notify} />
-        ) : activePage === "Inventory" ? (
+        ) : currentPage === "Inventory" ? (
           <Inventory notify={notify} />
-        ) : activePage === "Suppliers" ? (
+        ) : currentPage === "Suppliers" ? (
           <Suppliers notify={notify} />
-        ) : activePage === "Purchases" ? (
+        ) : currentPage === "Purchases" ? (
           <Purchases notify={notify} />
-        ) : activePage === "Sales & Invoices" ? (
+        ) : currentPage === "Sales & Invoices" ? (
           <SalesInvoices notify={notify} />
-        ) : activePage === "Payments" ? (
+        ) : currentPage === "Payments" ? (
           <Payments notify={notify} />
-        ) : activePage === "Expenses" ? (
+        ) : currentPage === "Expenses" ? (
           <Expenses notify={notify} />
-        ) : activePage === "Reports" ? (
+        ) : currentPage === "Reports" ? (
           <Reports notify={notify} />
-        ) : activePage === "Users" ? (
+        ) : currentPage === "Users" ? (
           <UserManagement notify={notify} />
-        ) : activePage === "Employee Management" ? (
+        ) : currentPage === "Employee Management" ? (
           <EmployeeManagement notify={notify} />
-        ) : activePage === "Employee Attendance" ? (
+        ) : currentPage === "Employee Attendance" ? (
           <EmployeeAttendance />
-        ) : activePage === "Monthly Attendance Report" ? (
+        ) : currentPage === "Monthly Attendance Report" ? (
           <AdminMonthlyAttendanceReport notify={notify} />
-        ) : activePage === "Settings" ? (
+        ) : currentPage === "Settings" ? (
           <SettingsPage notify={notify} />
         ) : (
           <main className="dashboard page-placeholder">
@@ -905,12 +1021,12 @@ const primaryRole = user.roles?.[0] || "User";
               <span>
                 <Store size={28} />
               </span>
-              <h2>{activePage}</h2>
+              <h2>{currentPage}</h2>
               <p>
-                Manage your garage’s {activePage.toLowerCase()} from this workspace. This page uses
+                Manage your garage’s {currentPage.toLowerCase()} from this workspace. This page uses
                 the same AutoCare design system and navigation.
               </p>
-              <button onClick={() => setActivePage("Dashboard")}>
+              <button onClick={() => goTo("Dashboard")}>
                 <LayoutDashboard size={17} /> Return to Dashboard
               </button>
             </div>

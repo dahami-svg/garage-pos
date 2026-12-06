@@ -66,12 +66,15 @@ async function grantRolePermission(roleId: bigint, permissionId: bigint) {
 async function seed() {
   const permissionIds = await ensurePermissionDefinitions();
 
-  // Grant the default module permissions for every built-in role.
+  // Reconcile the default module permissions for every built-in role.
+  // This keeps role grants aligned with the permission configuration without
+  // touching users, roles or custom permissions.
   for (const [roleName, permissionKeys] of Object.entries(
     ROLE_DEFAULT_PERMISSIONS,
   )) {
     const role = await ensureRole(roleName);
 
+    const desiredPermissionIds: bigint[] = [];
     for (const permissionKey of permissionKeys) {
       const permissionId = permissionIds.get(permissionKey);
       if (permissionId === undefined) {
@@ -80,6 +83,23 @@ async function seed() {
         );
         continue;
       }
+      desiredPermissionIds.push(permissionId);
+    }
+
+    const removed = await prisma.role_permissions.deleteMany({
+      where: {
+        role_id: role.id,
+        permission_id: { notIn: desiredPermissionIds },
+      },
+    });
+
+    if (removed.count > 0) {
+      console.log(
+        `Removed ${removed.count} stale permission grant(s) from ${roleName}.`,
+      );
+    }
+
+    for (const permissionId of desiredPermissionIds) {
       await grantRolePermission(role.id, permissionId);
     }
   }

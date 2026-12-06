@@ -105,11 +105,16 @@ export const PERMISSION_DEFINITIONS: PermissionDefinition[] = [
 /**
  * Default module permissions for each built-in role.
  * Mirrors the role defaults used by the User Management screen.
+ *
+ * Access control (Users) is intentionally Administrator-only. Managers can
+ * run day-to-day operations (employees, attendance, reports, etc.) but cannot
+ * create users, assign roles or change permissions.
  */
 export const ROLE_DEFAULT_PERMISSIONS: Record<string, string[]> = {
   Administrator: PERMISSION_DEFINITIONS.map((permission) => permission.key),
   Manager: PERMISSION_DEFINITIONS.filter(
-    (permission) => permission.key !== "settings.view",
+    (permission) =>
+      permission.key !== "settings.view" && permission.key !== "users.view",
   ).map((permission) => permission.key),
   Cashier: [
     "dashboard.view",
@@ -117,13 +122,13 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<string, string[]> = {
     "vehicles.view",
     "sales.view",
     "payments.view",
+    "attendance.view",
   ],
   Mechanic: [
     "dashboard.view",
     "customers.view",
     "vehicles.view",
     "repairs.view",
-    "inventory.view",
   ],
   Storekeeper: [
     "dashboard.view",
@@ -134,3 +139,5 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<string, string[]> = {
 };
 
 export const EMPLOYEE_LIST_PERMISSION = "employees.view";
+export const ATTENDANCE_PERMISSION = "attendance.view";
+export const USER_MANAGEMENT_PERMISSION = "users.view";
