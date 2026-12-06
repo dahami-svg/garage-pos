@@ -15,6 +15,7 @@ export type AuthUser = {
   email: string | null;
   fullName: string;
   roles: string[];
+  permissions: string[];
 };
 
 const API_URL = "http://localhost:5000/api";
@@ -69,6 +70,19 @@ function Router() {
     }
   };
 
+  // Refresh the current user's effective permissions without forcing a
+  // logout when the request fails (e.g. a temporary network error).
+  const handleRefreshUser = async () => {
+    try {
+      const currentUser = await fetchCurrentUser();
+      if (currentUser) {
+        setUser(currentUser);
+      }
+    } catch (error) {
+      console.error("Unable to refresh user permissions:", error);
+    }
+  };
+
   // End the backend session.
   const handleLogout = async () => {
     try {
@@ -100,7 +114,11 @@ function Router() {
       )}
 
       {view === "app" && user && (
-        <App user={user} onLogout={handleLogout} />
+        <App
+          user={user}
+          onLogout={handleLogout}
+          onRefreshUser={handleRefreshUser}
+        />
       )}
     </div>
   );

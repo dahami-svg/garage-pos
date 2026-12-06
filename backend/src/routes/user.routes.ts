@@ -12,10 +12,14 @@ import {
   updateUserPermissions,
 } from "../controllers/user.controller";
 import { requireAuth } from "../middleware/auth.middleware";
+import { requirePermission } from "../middleware/permission.middleware";
+import { USER_MANAGEMENT_PERMISSION } from "../config/permissions";
 
 const router = Router();
 
-router.use(requireAuth);
+// User management, role assignment and permission changes are
+// Administrator-only (users.view).
+router.use(requireAuth, requirePermission(USER_MANAGEMENT_PERMISSION));
 
 router.get("/", getUsers);
 router.get("/roles", getRoles);

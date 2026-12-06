@@ -5,6 +5,7 @@ import { prisma } from "../config/prisma";
 import {
   createSession,
   getSessionCookieName,
+  getSessionUser,
   hashSessionToken,
 } from "../services/auth.service";
 
@@ -49,6 +50,7 @@ export const login: RequestHandler = async (req, res) => {
         OR: [
           { username: identifier },
           { email: identifier },
+          { email: identifier.toLowerCase() },
         ],
       },
       include: {
@@ -90,19 +92,20 @@ export const login: RequestHandler = async (req, res) => {
 
     setSessionCookie(res, session.token, session.expiresAt);
 
+    const sessionUser = await getSessionUser(session.token);
+
+    if (!sessionUser) {
+      res.status(401).json({
+        success: false,
+        message: "Your account is no longer active. Please contact an administrator.",
+      });
+      return;
+    }
+
     res.status(200).json({
       success: true,
       message: "Login successful.",
-      user: {
-        id: user.id.toString(),
-        userCode: user.user_code,
-        username: user.username,
-        email: user.email,
-        fullName: user.full_name,
-        roles: user.user_roles.map(
-          (userRole) => userRole.roles.role_name,
-        ),
-      },
+      user: sessionUser,
     });
   } catch (error) {
     console.error("Login error:", error);
@@ -219,19 +222,20 @@ export const register: RequestHandler = async (req, res) => {
 
     setSessionCookie(res, session.token, session.expiresAt);
 
+    const sessionUser = await getSessionUser(session.token);
+
+    if (!sessionUser) {
+      res.status(500).json({
+        success: false,
+        message: "The account was created but the session could not be started.",
+      });
+      return;
+    }
+
     res.status(201).json({
       success: true,
       message: "Account created successfully.",
-      user: {
-        id: user.id.toString(),
-        userCode: user.user_code,
-        username: user.username,
-        email: user.email,
-        fullName: user.full_name,
-        roles: user.user_roles.map(
-          (userRole) => userRole.roles.role_name,
-        ),
-      },
+      user: sessionUser,
     });
   } catch (error) {
     console.error("Registration error:", error);
