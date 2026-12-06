@@ -988,7 +988,7 @@ function App({
         ) : currentPage === "Repair Jobs" ? (
           <RepairJobs notify={notify} can={can} roles={user.roles ?? []} />
         ) : currentPage === "Customers" ? (
-          <Customers notify={notify} />
+          <Customers notify={notify} can={can} roles={user.roles ?? []} />
         ) : currentPage === "Vehicles" ? (
           <Vehicles notify={notify} />
         ) : currentPage === "Inventory" ? (

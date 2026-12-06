@@ -374,7 +374,13 @@ function CustomerStatus({ status }: { status: Customer["status"] }) {
   );
 }
 
-export default function Customers({ notify }: { notify: (message: string) => void }) {
+type CustomersProps = {
+  notify: (message: string) => void;
+  can: (permissionKey: string) => boolean;
+  roles: string[];
+};
+
+export default function Customers({ notify, can, roles }: CustomersProps) {
   const [customers, setCustomers] = useState(initialCustomers);
   const [mode, setMode] = useState<Mode>("list");
   const [selectedId, setSelectedId] = useState(initialCustomers[0].id);
@@ -388,6 +394,14 @@ export default function Customers({ notify }: { notify: (message: string) => voi
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState<CustomerForm>(emptyForm);
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
+
+  // Module access is already enforced by App.tsx; these flags gate actions.
+  const canManageCustomers = can("customers.view");
+  const canManageSensitiveCustomers =
+    canManageCustomers &&
+    (roles.includes("Administrator") || roles.includes("Manager"));
+  const canCreateRepair = can("repairs.view");
+  const canManageVehicles = can("vehicles.view");
 
   const selected = customers.find((customer) => customer.id === selectedId) ?? customers[0];
   const filteredCustomers = useMemo(() => {
@@ -664,15 +678,21 @@ export default function Customers({ notify }: { notify: (message: string) => voi
             </p>
           </div>
           <div className="detail-actions">
-            <button onClick={() => notify(`Adding a vehicle for ${selected.name}`)}>
-              <Car size={15} /> Add Vehicle
-            </button>
-            <button onClick={() => notify(`New repair job started for ${selected.name}`)}>
-              <Wrench size={15} /> Create Repair Job
-            </button>
-            <button className="primary-action" onClick={() => openForm(selected)}>
-              <Edit3 size={15} /> Edit Customer
-            </button>
+            {canManageVehicles && (
+              <button onClick={() => notify(`Adding a vehicle for ${selected.name}`)}>
+                <Car size={15} /> Add Vehicle
+              </button>
+            )}
+            {canCreateRepair && (
+              <button onClick={() => notify(`New repair job started for ${selected.name}`)}>
+                <Wrench size={15} /> Create Repair Job
+              </button>
+            )}
+            {canManageCustomers && (
+              <button className="primary-action" onClick={() => openForm(selected)}>
+                <Edit3 size={15} /> Edit Customer
+              </button>
+            )}
           </div>
         </div>
 
@@ -796,9 +816,11 @@ export default function Customers({ notify }: { notify: (message: string) => voi
           <h2>Customer Management</h2>
           <p>Manage customer profiles, vehicles, repair history and account activity.</p>
         </div>
-        <button className="new-job-button" onClick={() => openForm()}>
-          <Plus size={16} /> Add New Customer
-        </button>
+        {canManageCustomers && (
+          <button className="new-job-button" onClick={() => openForm()}>
+            <Plus size={16} /> Add New Customer
+          </button>
+        )}
       </div>
       <section className="repair-summary customer-summary">
         {[
@@ -972,10 +994,12 @@ export default function Customers({ notify }: { notify: (message: string) => voi
                         <button onClick={() => openDetails(customer)}>
                           <Eye size={14} /> View Customer
                         </button>
-                        <button onClick={() => openForm(customer)}>
-                          <Edit3 size={14} /> Edit Customer
-                        </button>
-                        {customer.status === "Active" && (
+                        {canManageCustomers && (
+                          <button onClick={() => openForm(customer)}>
+                            <Edit3 size={14} /> Edit Customer
+                          </button>
+                        )}
+                        {customer.status === "Active" && canManageSensitiveCustomers && (
                           <button className="danger" onClick={() => setDeactivateId(customer.id)}>
                             <Trash2 size={14} /> Deactivate
                           </button>
