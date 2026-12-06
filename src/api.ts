@@ -109,12 +109,34 @@ export type PurchaseItemApi = {
   code: string;
   name: string;
   category: string;
+  brand: string;
   condition: string;
   quantity: number;
   unitCost: number;
   sellingPrice: number;
   subtotal: number;
   rackNumber: string;
+};
+
+export type PurchasePartApi = {
+  id: string;
+  numericId: string;
+  code: string;
+  name: string;
+  category: string;
+  brand: string;
+  condition: string;
+  purchasePrice: number;
+  sellingPrice: number;
+  newQty: number;
+  reconQty: number;
+  newRack: string;
+  reconRack: string;
+};
+
+export type PurchaseNextCodeApi = {
+  purchaseCode: string;
+  invoiceNumber: string;
 };
 
 export type PurchaseApi = {
@@ -125,6 +147,7 @@ export type PurchaseApi = {
   supplier: string;
   supplierPhone: string;
   reference: string;
+  invoiceNumber: string;
   date: string;
   dueDate: string;
   subtotal: number;
@@ -133,6 +156,8 @@ export type PurchaseApi = {
   paid: number;
   balance: number;
   status: string;
+  purchaseStatus: string;
+  received: boolean;
   paymentStatus: string;
   notes: string;
   items: PurchaseItemApi[];

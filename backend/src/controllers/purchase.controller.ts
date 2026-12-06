@@ -1,6 +1,39 @@
 import type { RequestHandler } from "express";
-import { cancelPurchase, createPurchase, getPurchaseById, listPurchases, listSuppliers, receivePurchase, recordPurchasePayment, updatePurchase } from "../services/purchase.service";
+import {
+  cancelPurchase,
+  createPurchase,
+  getNextPurchaseReferences,
+  getPurchaseById,
+  listPurchasePartOptions,
+  listPurchases,
+  listSuppliers,
+  receivePurchase,
+  recordPurchasePayment,
+  updatePurchase,
+} from "../services/purchase.service";
 import { parseId, sendError, writeAudit } from "../utils/http";
+
+export const getNextPurchaseReferencesHandler: RequestHandler = async (_req, res) => {
+  try {
+    const data = await getNextPurchaseReferences();
+    res.status(200).json({ success: true, data });
+  } catch (error) {
+    console.error("Next purchase reference error:", error);
+    res.status(500).json({ success: false, message: "Unable to generate purchase references." });
+  }
+};
+
+export const listPurchasePartsHandler: RequestHandler = async (req, res) => {
+  try {
+    const data = await listPurchasePartOptions(
+      typeof req.query.search === "string" ? req.query.search : undefined,
+    );
+    res.status(200).json({ success: true, data, count: data.length });
+  } catch (error) {
+    console.error("List purchase parts error:", error);
+    res.status(500).json({ success: false, message: "Unable to load spare parts." });
+  }
+};
 
 export const listPurchasesHandler: RequestHandler = async (_req, res) => {
   try {

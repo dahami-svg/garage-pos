@@ -1,4 +1,4 @@
-import { prisma } from "../config/prisma";
+﻿import { prisma } from "../config/prisma";
 import { applyStockDelta, toCondition, toPositiveInt } from "./stock.service";
 
 export type RepairJobPriority = "Low" | "Medium" | "High" | "Urgent";
@@ -286,7 +286,7 @@ function mapDetail(row: any): RepairJobDetail {
     ...summary,
     email: customer?.email ?? "",
     address: customer?.address ?? "",
-    complaint: row.complaint ?? row.description ?? "",
+    complaint: row.complaint ?? "",
     inspectionNotes: row.inspection_notes ?? "",
     additionalNotes: row.additional_notes ?? "",
     make: vehicle?.make ?? "",
@@ -304,8 +304,13 @@ function mapDetail(row: any): RepairJobDetail {
   };
 }
 
-async function nextCode(table: string, field: string, prefix: string): Promise<string> {
-  const model = (prisma as any)[table];
+async function nextCode(
+  table: string,
+  field: string,
+  prefix: string,
+  client: any = prisma,
+): Promise<string> {
+  const model = client[table];
   const max = await model.aggregate({ _max: { id: true } });
   let n = Number(max?._max?.id ?? 0) + 1;
   let code = `${prefix}-${String(n).padStart(4, "0")}`;
@@ -316,6 +321,33 @@ async function nextCode(table: string, field: string, prefix: string): Promise<s
     existing = await model.findUnique({ where: { [field]: code } });
   }
   return code;
+}
+
+export const WALK_IN_CUSTOMER_NAME = "Walk-in Customer";
+
+/**
+ * Returns the single shared walk-in customer, creating it once if the database
+ * does not have one yet. Existing walk-in records are reused, never duplicated.
+ */
+export async function ensureWalkInCustomer(client: any = prisma) {
+  const existing = await client.customers.findFirst({
+    where: { full_name: WALK_IN_CUSTOMER_NAME },
+    orderBy: { id: "asc" },
+  });
+  if (existing) return existing;
+  return client.customers.create({
+    data: {
+      customer_code: await nextCode("customers", "customer_code", "CUS", client),
+      full_name: WALK_IN_CUSTOMER_NAME,
+      phone: "0000000000",
+      customer_type: "Walk-in",
+      notes: "Default customer used for walk-in repair jobs.",
+    },
+  });
+}
+
+export async function getNextRepairJobCode(): Promise<string> {
+  return nextCode("repair_jobs", "job_code", "JOB");
 }
 
 export type RepairJobFilters = {
@@ -360,6 +392,7 @@ export async function getRepairJobById(id: bigint): Promise<RepairJobDetail | nu
 }
 
 export async function getRepairJobOptions() {
+  const walkIn = await ensureWalkInCustomer();
   const [customers, vehicles, mechanics, parts, vehicleTypes] = await Promise.all([
     prisma.customers.findMany({ orderBy: { full_name: "asc" } }),
     prisma.vehicles.findMany({
@@ -375,6 +408,7 @@ export async function getRepairJobOptions() {
   ]);
 
   return {
+    walkInCustomerId: walkIn.id.toString(),
     customers: customers.map((c) => ({
       id: c.id.toString(),
       name: c.full_name,
@@ -457,23 +491,31 @@ export async function createRepairJob(input: CreateRepairJobInput): Promise<Repa
   if (!customerId) {
     const fullName = input.customer?.fullName?.trim();
     if (!fullName) {
-      throw new Error("Customer name is required.");
+      // No customer supplied: default to the single shared walk-in customer.
+      const walkIn = await ensureWalkInCustomer();
+      customerId = walkIn.id;
+    } else {
+      const phone = input.customer?.phone?.trim() ?? "";
+      if (!phone) {
+        throw new Error("Customer phone number is required.");
+      }
+      const created = await prisma.customers.create({
+        data: {
+          customer_code: await nextCode("customers", "customer_code", "CUS"),
+          full_name: fullName,
+          phone,
+          email: input.customer?.email?.trim() || null,
+          address: input.customer?.address?.trim() || null,
+        },
+      });
+      customerId = created.id;
     }
-    const phone = input.customer?.phone?.trim() ?? "";
-    if (!phone) {
-      throw new Error("Customer phone number is required.");
-    }
-    const created = await prisma.customers.create({
-      data: {
-        customer_code: await nextCode("customers", "customer_code", "CUS"),
-        full_name: fullName,
-        phone,
-        email: input.customer?.email?.trim() || null,
-        address: input.customer?.address?.trim() || null,
-      },
-    });
-    customerId = created.id;
   }
+
+  if (!customerId) {
+    throw new Error("Customer is required.");
+  }
+  const resolvedCustomerId: bigint = customerId;
 
   // Resolve or create the vehicle.
   let vehicleId = toBigIntOrNull(input.vehicle?.id);
@@ -512,7 +554,7 @@ export async function createRepairJob(input: CreateRepairJobInput): Promise<Repa
       const createdVehicle = await prisma.vehicles.create({
         data: {
           vehicle_code: await nextCode("vehicles", "vehicle_code", "VEH"),
-          customer_id: customerId,
+          customer_id: resolvedCustomerId,
           vehicle_type_id: vehicleType.id,
           registration_number: registration,
           model: input.vehicle?.model?.trim() || null,
@@ -534,7 +576,7 @@ export async function createRepairJob(input: CreateRepairJobInput): Promise<Repa
       vehicle_number: registration,
       job_status: statusCode,
       description: input.services?.trim() || input.complaint?.trim() || null,
-      customer_id: customerId,
+      customer_id: resolvedCustomerId,
       vehicle_id: vehicleId,
       mechanic_id: toBigIntOrNull(input.mechanicId),
       priority: normalizePriority(input.priority),
@@ -852,3 +894,4 @@ export async function deleteRepairJob(id: bigint): Promise<void> {
   await prisma.repair_job_labour.deleteMany({ where: { repair_job_id: id } });
   await prisma.repair_jobs.delete({ where: { id } });
 }
+

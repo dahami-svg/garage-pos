@@ -1821,6 +1821,87 @@ footer b {
   margin-top: 12px;
 }
 
+.purchase-part-search {
+  position: relative;
+  padding: 0 19px 14px;
+}
+
+.purchase-part-search .job-search {
+  max-width: 540px;
+}
+
+.purchase-part-results {
+  position: absolute;
+  z-index: 40;
+  top: 46px;
+  left: 19px;
+  width: min(580px, calc(100% - 38px));
+  max-height: 300px;
+  overflow-y: auto;
+  padding: 5px;
+  border: 1px solid var(--color-border);
+  border-radius: 9px;
+  background: var(--color-bg-surface);
+  box-shadow: 0 16px 34px var(--color-shadow-strong);
+}
+
+.purchase-part-results>button {
+  width: 100%;
+  padding: 8px 9px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  text-align: left;
+}
+
+.purchase-part-results>button:hover {
+  background: var(--color-bg-subtle);
+}
+
+.purchase-part-main {
+  min-width: 0;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.purchase-part-main b {
+  overflow: hidden;
+  color: var(--color-text-primary);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.purchase-part-main small {
+  color: var(--color-text-secondary);
+  font-size: 8px;
+}
+
+.purchase-part-stock {
+  flex-shrink: 0;
+  color: var(--color-text-secondary);
+  font-size: 8px;
+}
+
+.purchase-part-price {
+  flex-shrink: 0;
+  color: var(--color-brand);
+  font-size: 9px;
+  font-weight: 600;
+}
+
+.purchase-part-empty {
+  padding: 14px;
+  color: var(--color-text-secondary);
+  font-size: 9px;
+  text-align: center;
+}
+
 .purchase-filters,
 .expense-filters,
 .payment-filters {
@@ -4987,6 +5068,23 @@ footer b {
 
 .stock-modal-part {
   margin-bottom: 16px !important;
+}
+
+.stock-balance-split {
+  margin: -6px 0 16px;
+  padding: 9px 11px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  color: var(--color-text-secondary);
+  border-radius: 7px;
+  background: var(--color-bg-subtle);
+  font-size: 8px;
+}
+
+.stock-balance-split b {
+  color: var(--color-text-primary);
+  font-size: 9px;
 }
 
 .stock-modal-grid {

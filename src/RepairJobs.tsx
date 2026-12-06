@@ -171,6 +171,7 @@ type MechanicOption = {
 };
 
 type Options = {
+  walkInCustomerId?: string;
   customers: CustomerOption[];
   vehicles: VehicleOption[];
   mechanics: MechanicOption[];
@@ -178,6 +179,7 @@ type Options = {
 };
 
 const EMPTY_OPTIONS: Options = {
+  walkInCustomerId: "",
   customers: [],
   vehicles: [],
   mechanics: [],
@@ -227,7 +229,7 @@ function dateInDays(days: number) {
 
 function emptyForm(): JobForm {
   return {
-    customerMode: "new",
+    customerMode: "existing",
     customerId: "",
     customerName: "",
     customerPhone: "",
@@ -338,6 +340,8 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
   const [detail, setDetail] = useState<RepairJobDetail | null>(null);
   const [form, setForm] = useState<JobForm>(emptyForm);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingCode, setEditingCode] = useState<string | null>(null);
+  const [nextJobCode, setNextJobCode] = useState("");
   const [formError, setFormError] = useState("");
   const [loading, setLoading] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -385,6 +389,7 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
       const data = await res.json();
       if (res.ok && data.success) {
         setOptions({
+          walkInCustomerId: data.data.walkInCustomerId ?? "",
           customers: data.data.customers ?? [],
           vehicles: data.data.vehicles ?? [],
           mechanics: data.data.mechanics ?? [],
@@ -396,9 +401,22 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
     }
   }
 
+  async function loadNextJobCode() {
+    try {
+      const res = await fetch(`${API_URL}/repair-jobs/next-code`, { credentials: "include" });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setNextJobCode(data.data.jobCode ?? "");
+      }
+    } catch {
+      /* keep the placeholder when the preview is unavailable */
+    }
+  }
+
   useEffect(() => {
     loadJobs();
     loadOptions();
+    loadNextJobCode();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -467,11 +485,27 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
   }
 
   function openForm() {
-    setForm(emptyForm());
+    const walkIn = options.customers.find((item) => item.id === options.walkInCustomerId);
+    const blank = emptyForm();
+    setForm(
+      walkIn
+        ? {
+            ...blank,
+            customerMode: "existing",
+            customerId: walkIn.id,
+            customerName: walkIn.name,
+            customerPhone: walkIn.phone,
+            customerEmail: walkIn.email,
+            customerAddress: walkIn.address,
+          }
+        : { ...blank, customerMode: "new" },
+    );
     setEditingId(null);
+    setEditingCode(null);
     setFormError("");
     setMode("create");
     setActionJob(null);
+    void loadNextJobCode();
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -502,6 +536,7 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
       estimatedCost: job.cost ? String(job.cost) : "",
     });
     setEditingId(job.numericId);
+    setEditingCode(job.id);
     setFormError("");
     setMode("create");
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -642,6 +677,8 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
       await loadOptions();
       setForm(emptyForm());
       setEditingId(null);
+      setEditingCode(null);
+      void loadNextJobCode();
       setMode("list");
     } catch {
       setFormError("Unable to reach the server. Please try again.");
@@ -773,8 +810,8 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
             <ArrowLeft size={17} />
           </button>
           <div>
-            <span>Repair Jobs / {editing ? editingId : "New Job"}</span>
-            <h2>{editing ? `Edit Repair Job ${editingId}` : "Create New Repair Job"}</h2>
+            <span>Repair Jobs / {editing ? editingCode ?? editingId : "New Job"}</span>
+            <h2>{editing ? `Edit Repair Job ${editingCode ?? editingId}` : "Create New Repair Job"}</h2>
             <p>
               {editing
                 ? "Update the repair details for this job."
@@ -993,7 +1030,7 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
             </div>
             <div className="form-grid form-grid-3">
               <Field label="Job ID">
-                <input value={editing ? editingId ?? "" : "Auto-generated"} disabled />
+                <input value={editing ? editingCode ?? "" : nextJobCode || "Auto-generated"} disabled />
               </Field>
               <Field label="Received Date" required>
                 <input
