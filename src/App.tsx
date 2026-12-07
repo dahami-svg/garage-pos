@@ -1016,7 +1016,7 @@ function App({
               </div>
             </section>*/}
             <footer>
-              © 2026 AutoCare Garage · Colombo, Sri Lanka{" "}
+              © 2026 Chamal Auto Parts · Colombo, Sri Lanka{" "}
               <span>
                 System status: <b>All systems operational</b>
               </span>

@@ -68,7 +68,7 @@ type Config = {
   logo: string;
 };
 const defaults: Config = {
-  business: "AutoCare Garage (Pvt) Ltd",
+  business: "Chamal Auto Parts (Pvt) Ltd",
   address: "128, High Level Road, Nugegoda, Colombo, Sri Lanka",
   phone: "011 281 4500",
   email: "service@autocare.lk",
@@ -78,7 +78,7 @@ const defaults: Config = {
   tax: "0",
   discount: "0",
   terms: "14 Days",
-  footer: "Thank you for choosing AutoCare Garage. We appreciate your business.",
+  footer: "Thank you for choosing Chamal Auto Parts. We appreciate your business.",
   currency: "LKR — Sri Lankan Rupee",
   language: "English",
   dateFormat: "DD MMM YYYY",
@@ -203,7 +203,7 @@ export default function SettingsPage({ notify }: { notify: (m: string) => void }
             <Settings size={18} />
             <span>
               <b>System Settings</b>
-              <small>AutoCare Garage</small>
+              <small>Chamal Auto Parts</small>
             </span>
           </div>
           <nav>
@@ -253,7 +253,7 @@ export default function SettingsPage({ notify }: { notify: (m: string) => void }
                     )}
                   </span>
                   <div>
-                    <b>{config.logo ? "Custom Garage Logo" : "AutoCare Garage Logo"}</b>
+                    <b>{config.logo ? "Custom Garage Logo" : "Chamal Auto Parts Logo"}</b>
                     <small>PNG, JPG or SVG. Recommended 400 × 400 px.</small>
                     <label>
                       <Upload size={13} /> Upload Logo
@@ -741,7 +741,7 @@ export default function SettingsPage({ notify }: { notify: (m: string) => void }
               <Save size={22} />
             </span>
             <h3>Save {section}?</h3>
-            <p>Your changes will be applied to AutoCare Garage immediately.</p>
+            <p>Your changes will be applied to Chamal Auto Parts immediately.</p>
             <div className="modal-actions">
               <button onClick={() => setConfirmSave(false)}>Review</button>
               <button onClick={finishSave}>Save Changes</button>

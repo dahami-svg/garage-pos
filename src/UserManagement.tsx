@@ -1178,7 +1178,7 @@ function UserDialog({
         ) : (
           <p>
             {user.status === "Active"
-              ? "This user will immediately lose access to AutoCare Garage."
+              ? "This user will immediately lose access to Chamal Auto Parts."
               : "This user will be able to sign in and access their assigned modules."}
           </p>
         )}

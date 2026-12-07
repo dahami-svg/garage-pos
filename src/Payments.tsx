@@ -351,7 +351,7 @@ export default function Payments({ notify }: { notify: (m: string) => void }) {
                 <ReceiptText size={23} />
               </span>
               <div>
-                <h3>AutoCare Garage</h3>
+                <h3>Chamal Auto Parts</h3>
                 <p>128, High Level Road, Nugegoda · 011 281 4500</p>
               </div>
             </div>
@@ -411,7 +411,7 @@ export default function Payments({ notify }: { notify: (m: string) => void }) {
               <span />
               <b>Authorized Signature</b>
             </div>
-            <p>This receipt confirms payment received by AutoCare Garage.</p>
+            <p>This receipt confirms payment received by Chamal Auto Parts.</p>
           </footer>
         </article>
         <section className="panel payment-history-panel no-print">

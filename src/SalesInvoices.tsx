@@ -1475,7 +1475,7 @@ export default function SalesInvoices({ notify }: { notify: (message: string) =>
                   <Wrench size={26} />
                 </span>
                 <div>
-                  <strong>AutoCare Garage</strong>
+                  <strong>Chamal Auto Parts</strong>
                   <small>TRUSTED VEHICLE CARE</small>
                 </div>
               </div>

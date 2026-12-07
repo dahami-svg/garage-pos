@@ -4,7 +4,7 @@ import path from "path";
 const SETTINGS_FILE = path.join(process.cwd(), "backend", "system-settings.json");
 
 const defaultSettings = {
-  business: "AutoCare Garage (Pvt) Ltd",
+  business: "Chamal Auto Parts (Pvt) Ltd",
   address: "128, High Level Road, Nugegoda, Colombo, Sri Lanka",
   phone: "011 281 4500",
   email: "service@autocare.lk",
@@ -14,7 +14,7 @@ const defaultSettings = {
   tax: "0",
   discount: "0",
   terms: "14 Days",
-  footer: "Thank you for choosing AutoCare Garage. We appreciate your business.",
+  footer: "Thank you for choosing Chamal Auto Parts. We appreciate your business.",
   currency: "LKR — Sri Lankan Rupee",
   language: "English",
   dateFormat: "DD MMM YYYY",
