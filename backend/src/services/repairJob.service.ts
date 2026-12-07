@@ -1,5 +1,6 @@
 ﻿import { prisma } from "../config/prisma";
 import { applyStockDelta, toCondition, toPositiveInt } from "./stock.service";
+import { syncRepairJobInvoice } from "./repairInvoice.service";
 
 export type RepairJobPriority = "Low" | "Medium" | "High" | "Urgent";
 
@@ -47,11 +48,15 @@ const repairJobInclude = {
   customers: true,
   vehicles: { include: { vehicle_types: true } },
   mechanic: true,
-  repair_job_parts: { include: { parts: true } },
-  repair_job_labour: true,
+  repair_job_parts: { include: { parts: { include: { part_stock: true } } }, orderBy: { id: "asc" as const } },
+  repair_job_labour: { orderBy: { id: "asc" as const } },
   repair_job_status_history: {
     include: { users: { select: { full_name: true } } },
     orderBy: { changed_at: "asc" as const },
+  },
+  invoices: {
+    include: { invoice_items: true, payment_allocations: { include: { payments: true } } },
+    orderBy: { id: "asc" as const },
   },
 };
 
@@ -136,6 +141,10 @@ function toIsoString(value: Date | string | null): string {
   return new Date(value).toISOString();
 }
 
+function round2(n: number) {
+  return Math.round((n + Number.EPSILON) * 100) / 100;
+}
+
 export type RepairJobSummary = {
   numericId: string;
   id: string;
@@ -157,17 +166,25 @@ export type RepairJobSummary = {
   cost: number;
   expectedCompletion: string | null;
   createdAt: string;
+  description: string;
+  invoiceId: string | null;
+  invoiceCode: string;
+  invoiceStatus: string | null;
+  invoiceStatusLabel: string;
 };
 
 export type RepairJobPart = {
   id: string;
+  partId: string;
   code: string;
   name: string;
   condition: string;
+  conditionCode: "BRAND_NEW" | "RECONDITIONED";
   quantity: number;
   unitPrice: number;
   subtotal: number;
-  stockStatus: string;
+  stockStatus: "REQUESTED" | "ISSUED" | "RETURNED";
+  availableStock: number;
 };
 
 export type RepairJobLabour = {
@@ -187,6 +204,21 @@ export type RepairJobHistoryItem = {
   changedAt: string;
 };
 
+export type RepairInvoiceSummary = {
+  id: string;
+  code: string;
+  status: string;
+  subtotal: number;
+  discount: number;
+  additionalCharges: number;
+  total: number;
+  paid: number;
+  balance: number;
+  notes: string;
+  items: Array<{ id: string; description: string; type: string; quantity: number; unitPrice: number; subtotal: number }>;
+  payments: Array<{ id: string; code: string; date: string; amount: number; method: string; status: string }>;
+} | null;
+
 export type RepairJobDetail = RepairJobSummary & {
   email: string;
   address: string;
@@ -205,19 +237,38 @@ export type RepairJobDetail = RepairJobSummary & {
   partsTotal: number;
   labourTotal: number;
   estimatedTotal: number;
+  invoice: RepairInvoiceSummary;
 };
+
+function invoiceStatusLabel(status: string | null | undefined): string {
+  switch (status) {
+    case "PAID":
+      return "Paid";
+    case "PARTIAL":
+      return "Partially Paid";
+    case "CANCELLED":
+      return "Cancelled";
+    case "UNPAID":
+      return "Unpaid";
+    default:
+      return "Not Invoiced";
+  }
+}
 
 function mapSummary(row: any): RepairJobSummary {
   const customer = row.customers;
   const vehicle = row.vehicles;
   const parts = row.repair_job_parts ?? [];
   const labour = row.repair_job_labour ?? [];
-  const partsTotal = parts.reduce((sum: number, p: any) => sum + Number(p.subtotal ?? 0), 0);
+  const partsTotal = parts
+    .filter((p: any) => p.stock_status !== "RETURNED")
+    .reduce((sum: number, p: any) => sum + Number(p.subtotal ?? 0), 0);
   const labourTotal = labour.reduce((sum: number, l: any) => sum + Number(l.subtotal ?? 0), 0);
   const estimated = Number(row.estimated_cost ?? 0);
   const cost = estimated > 0 ? estimated : partsTotal + labourTotal;
   const customerName = customer?.full_name ?? "Walk-in Customer";
   const mechanicName = row.mechanic?.full_name ?? "Unassigned";
+  const invoiceRow = (row.invoices ?? [])[0] ?? null;
 
   return {
     numericId: row.id.toString(),
@@ -240,6 +291,11 @@ function mapSummary(row: any): RepairJobSummary {
     cost,
     expectedCompletion: row.estimated_completion ? toDateInput(row.estimated_completion) : null,
     createdAt: toIsoString(row.created_at),
+    description: row.description ?? row.complaint ?? "",
+    invoiceId: invoiceRow ? invoiceRow.id.toString() : null,
+    invoiceCode: invoiceRow?.invoice_code ?? "",
+    invoiceStatus: invoiceRow?.invoice_status ?? null,
+    invoiceStatusLabel: invoiceStatusLabel(invoiceRow?.invoice_status),
   };
 }
 
@@ -248,16 +304,23 @@ function mapDetail(row: any): RepairJobDetail {
   const customer = row.customers;
   const vehicle = row.vehicles;
 
-  const parts: RepairJobPart[] = (row.repair_job_parts ?? []).map((p: any) => ({
-    id: p.id.toString(),
-    code: p.parts?.part_code ?? "",
-    name: p.parts?.part_name ?? "Part",
-    condition: p.condition_type === "RECONDITIONED" ? "Reconditioned" : "Brand New",
-    quantity: Number(p.quantity ?? 0),
-    unitPrice: Number(p.unit_price ?? 0),
-    subtotal: Number(p.subtotal ?? 0),
-    stockStatus: p.stock_status ?? "REQUESTED",
-  }));
+  const parts: RepairJobPart[] = (row.repair_job_parts ?? []).map((p: any) => {
+    const stocks = p.parts?.part_stock ?? [];
+    const stockRow = stocks.find((s: any) => s.condition_type === p.condition_type);
+    return {
+      id: p.id.toString(),
+      partId: p.part_id?.toString?.() ?? "",
+      code: p.parts?.part_code ?? "",
+      name: p.parts?.part_name ?? "Part",
+      condition: p.condition_type === "RECONDITIONED" ? "Reconditioned" : "Brand New",
+      conditionCode: p.condition_type,
+      quantity: Number(p.quantity ?? 0),
+      unitPrice: Number(p.unit_price ?? 0),
+      subtotal: Number(p.subtotal ?? 0),
+      stockStatus: p.stock_status ?? "REQUESTED",
+      availableStock: Number(stockRow?.quantity ?? 0),
+    };
+  });
 
   const labour: RepairJobLabour[] = (row.repair_job_labour ?? []).map((l: any) => ({
     id: l.id.toString(),
@@ -267,18 +330,48 @@ function mapDetail(row: any): RepairJobDetail {
     subtotal: Number(l.subtotal ?? 0),
   }));
 
-  const history: RepairJobHistoryItem[] = (row.repair_job_status_history ?? []).map(
-    (h: any) => ({
-      id: h.id.toString(),
-      status: statusLabel(h.new_status),
-      oldStatus: h.old_status ? statusLabel(h.old_status) : null,
-      notes: h.notes ?? "",
-      changedBy: h.users?.full_name ?? "System",
-      changedAt: toIsoString(h.changed_at),
-    }),
-  );
+  const history: RepairJobHistoryItem[] = (row.repair_job_status_history ?? []).map((h: any) => ({
+    id: h.id.toString(),
+    status: statusLabel(h.new_status),
+    oldStatus: h.old_status ? statusLabel(h.old_status) : null,
+    notes: h.notes ?? "",
+    changedBy: h.users?.full_name ?? "System",
+    changedAt: toIsoString(h.changed_at),
+  }));
 
-  const partsTotal = parts.reduce((sum, p) => sum + p.subtotal, 0);
+  const invoiceRow = (row.invoices ?? [])[0] ?? null;
+  const invoice: RepairInvoiceSummary = invoiceRow
+    ? {
+        id: invoiceRow.id.toString(),
+        code: invoiceRow.invoice_code,
+        status: invoiceRow.invoice_status,
+        subtotal: Number(invoiceRow.subtotal ?? 0),
+        discount: Number(invoiceRow.discount ?? 0),
+        additionalCharges: Number(invoiceRow.additional_charges ?? 0),
+        total: Number(invoiceRow.total_amount ?? 0),
+        paid: Number(invoiceRow.paid_amount ?? 0),
+        balance: Number(invoiceRow.balance_amount ?? 0),
+        notes: invoiceRow.notes ?? "",
+        items: (invoiceRow.invoice_items ?? []).map((it: any) => ({
+          id: it.id.toString(),
+          description: it.description,
+          type: it.item_type,
+          quantity: Number(it.quantity ?? 0),
+          unitPrice: Number(it.unit_price ?? 0),
+          subtotal: Number(it.subtotal ?? 0),
+        })),
+        payments: (invoiceRow.payment_allocations ?? []).map((a: any) => ({
+          id: a.payments?.id?.toString?.() ?? a.id.toString(),
+          code: a.payments?.payment_code ?? "",
+          date: toDisplayDate(a.payments?.payment_date ?? null),
+          amount: Number(a.allocated_amount ?? 0),
+          method: a.payments?.payment_method ?? "",
+          status: a.payments?.payment_status ?? "",
+        })),
+      }
+    : null;
+
+  const partsTotal = parts.filter((p) => p.stockStatus !== "RETURNED").reduce((sum, p) => sum + p.subtotal, 0);
   const labourTotal = labour.reduce((sum, l) => sum + l.subtotal, 0);
   const estimatedTotal = summary.cost > 0 ? summary.cost : partsTotal + labourTotal;
 
@@ -301,8 +394,12 @@ function mapDetail(row: any): RepairJobDetail {
     partsTotal,
     labourTotal,
     estimatedTotal,
+    invoice,
   };
 }
+import type { Prisma } from "../../../generated/prisma/client";
+
+type Tx = Prisma.TransactionClient;
 
 async function nextCode(
   table: string,
@@ -325,10 +422,6 @@ async function nextCode(
 
 export const WALK_IN_CUSTOMER_NAME = "Walk-in Customer";
 
-/**
- * Returns the single shared walk-in customer, creating it once if the database
- * does not have one yet. Existing walk-in records are reused, never duplicated.
- */
 export async function ensureWalkInCustomer(client: any = prisma) {
   const existing = await client.customers.findFirst({
     where: { full_name: WALK_IN_CUSTOMER_NAME },
@@ -354,7 +447,49 @@ export type RepairJobFilters = {
   search?: string;
   status?: string;
   mechanicId?: string;
+  actorUserId?: string;
+  actorRoles?: string[];
 };
+
+/**
+ * A mechanic may only see jobs assigned to them. Managers, administrators and
+ * cashiers keep the full workshop view because they coordinate every job.
+ */
+async function mechanicScope(userId: string | undefined): Promise<bigint | null> {
+  if (!userId) return null;
+  const employee = await prisma.employees.findFirst({
+    where: { user_id: BigInt(userId) },
+    select: { id: true },
+  });
+  return employee?.id ?? null;
+}
+
+function isMechanicOnly(roles: string[] | undefined) {
+  if (!Array.isArray(roles) || !roles.includes("Mechanic")) return false;
+  return !roles.some((role) => ["Administrator", "Manager", "Cashier", "Storekeeper"].includes(role));
+}
+
+/**
+ * Mechanics may only request/edit parts on repair jobs assigned to them.
+ * Managers, administrators, cashiers and storekeepers are not scoped here.
+ */
+async function assertMechanicAssignment(
+  tx: any,
+  job: { mechanic_id?: bigint | null },
+  userId: bigint | undefined,
+  roles: string[] | undefined,
+) {
+  if (!isMechanicOnly(roles)) return;
+  const employee = userId
+    ? await tx.employees.findFirst({
+        where: { user_id: userId },
+        select: { id: true },
+      })
+    : null;
+  if (!employee || job.mechanic_id !== employee.id) {
+    throw new Error("This repair job is not assigned to you.");
+  }
+}
 
 export async function listRepairJobs(filters: RepairJobFilters = {}): Promise<RepairJobSummary[]> {
   const where: any = {};
@@ -366,6 +501,12 @@ export async function listRepairJobs(filters: RepairJobFilters = {}): Promise<Re
   if (filters.mechanicId) {
     const mechanicId = toBigIntOrNull(filters.mechanicId);
     if (mechanicId) where.mechanic_id = mechanicId;
+  }
+
+  if (isMechanicOnly(filters.actorRoles)) {
+    const scopedMechanicId = await mechanicScope(filters.actorUserId);
+    if (!scopedMechanicId) return [];
+    where.mechanic_id = scopedMechanicId;
   }
 
   if (filters.search && filters.search.trim()) {
@@ -386,9 +527,17 @@ export async function listRepairJobs(filters: RepairJobFilters = {}): Promise<Re
   return rows.map(mapSummary);
 }
 
-export async function getRepairJobById(id: bigint): Promise<RepairJobDetail | null> {
+export async function getRepairJobById(
+  id: bigint,
+  actor?: { userId?: string; roles?: string[] },
+): Promise<RepairJobDetail | null> {
   const row = await prisma.repair_jobs.findUnique({ where: { id }, include: repairJobInclude });
-  return row ? mapDetail(row) : null;
+  if (!row) return null;
+  if (isMechanicOnly(actor?.roles)) {
+    const scopedMechanicId = await mechanicScope(actor?.userId);
+    if (!scopedMechanicId || row.mechanic_id !== scopedMechanicId) return null;
+  }
+  return mapDetail(row);
 }
 
 export async function getRepairJobOptions() {
@@ -399,72 +548,29 @@ export async function getRepairJobOptions() {
       include: { vehicle_types: true, customers: true },
       orderBy: { registration_number: "asc" },
     }),
-    prisma.employees.findMany({
-      where: { is_active: true },
-      orderBy: { full_name: "asc" },
-    }),
-    prisma.parts.findMany({ include: { part_stock: true }, orderBy: { part_name: "asc" } }),
+    prisma.employees.findMany({ where: { is_active: true }, orderBy: { full_name: "asc" } }),
+    prisma.parts.findMany({ include: { part_stock: true }, where: { is_active: true }, orderBy: { part_name: "asc" } }),
     prisma.vehicle_types.findMany({ orderBy: { type_name: "asc" } }),
   ]);
 
   return {
     walkInCustomerId: walkIn.id.toString(),
-    customers: customers.map((c) => ({
-      id: c.id.toString(),
-      name: c.full_name,
-      phone: c.phone,
-      email: c.email ?? "",
-      address: c.address ?? "",
-    })),
-    vehicles: vehicles.map((v) => ({
-      id: v.id.toString(),
-      reg: v.registration_number,
-      model: v.model ?? "",
-      make: v.make ?? "",
-      type: v.vehicle_types?.type_name ?? "Vehicle",
-      customerId: v.customer_id.toString(),
-      customerName: v.customers?.full_name ?? "",
-    })),
-    mechanics: mechanics.map((m) => ({
-      id: m.id.toString(),
-      name: m.full_name,
-      designation: m.position ?? "",
-    })),
+    customers: customers.map((c) => ({ id: c.id.toString(), name: c.full_name, phone: c.phone, email: c.email ?? "", address: c.address ?? "" })),
+    vehicles: vehicles.map((v) => ({ id: v.id.toString(), reg: v.registration_number, model: v.model ?? "", make: v.make ?? "", type: v.vehicle_types?.type_name ?? "Vehicle", customerId: v.customer_id.toString(), customerName: v.customers?.full_name ?? "" })),
+    mechanics: mechanics.map((m) => ({ id: m.id.toString(), name: m.full_name, designation: m.position ?? "" })),
     parts: parts.map((p) => {
       const stocks = (p as any).part_stock ?? [];
       const newQty = Number(stocks.find((s: any) => s.condition_type === "BRAND_NEW")?.quantity ?? 0);
       const reconQty = Number(stocks.find((s: any) => s.condition_type === "RECONDITIONED")?.quantity ?? 0);
-      return {
-        id: p.id.toString(),
-        code: p.part_code,
-        name: p.part_name,
-        sellingPrice: Number(p.selling_price ?? 0),
-        newQty,
-        reconQty,
-        active: Boolean(p.is_active),
-      };
+      return { id: p.id.toString(), code: p.part_code, name: p.part_name, sellingPrice: Number(p.selling_price ?? 0), newQty, reconQty, active: Boolean(p.is_active) };
     }),
     vehicleTypes: vehicleTypes.map((t) => t.type_name),
   };
 }
 
 export type CreateRepairJobInput = {
-  customer?: {
-    id?: string;
-    fullName?: string;
-    phone?: string;
-    email?: string;
-    address?: string;
-  };
-  vehicle?: {
-    id?: string;
-    registrationNumber?: string;
-    model?: string;
-    make?: string;
-    typeName?: string;
-    year?: number | null;
-    colour?: string;
-  };
+  customer?: { id?: string; fullName?: string; phone?: string; email?: string; address?: string; };
+  vehicle?: { id?: string; registrationNumber?: string; model?: string; make?: string; typeName?: string; year?: number | null; colour?: string; };
   receivedAt?: string;
   expectedCompletion?: string;
   priority?: string;
@@ -478,27 +584,19 @@ export type CreateRepairJobInput = {
 };
 
 export async function createRepairJob(input: CreateRepairJobInput): Promise<RepairJobDetail> {
-  // Resolve or create the customer.
   let customerId = toBigIntOrNull(input.customer?.id);
-
   if (customerId) {
     const existingCustomer = await prisma.customers.findUnique({ where: { id: customerId } });
-    if (!existingCustomer) {
-      customerId = null;
-    }
+    if (!existingCustomer) customerId = null;
   }
-
   if (!customerId) {
     const fullName = input.customer?.fullName?.trim();
     if (!fullName) {
-      // No customer supplied: default to the single shared walk-in customer.
       const walkIn = await ensureWalkInCustomer();
       customerId = walkIn.id;
     } else {
       const phone = input.customer?.phone?.trim() ?? "";
-      if (!phone) {
-        throw new Error("Customer phone number is required.");
-      }
+      if (!phone) throw new Error("Customer phone number is required.");
       const created = await prisma.customers.create({
         data: {
           customer_code: await nextCode("customers", "customer_code", "CUS"),
@@ -511,46 +609,26 @@ export async function createRepairJob(input: CreateRepairJobInput): Promise<Repa
       customerId = created.id;
     }
   }
-
-  if (!customerId) {
-    throw new Error("Customer is required.");
-  }
+  if (!customerId) throw new Error("Customer is required.");
   const resolvedCustomerId: bigint = customerId;
 
-  // Resolve or create the vehicle.
   let vehicleId = toBigIntOrNull(input.vehicle?.id);
   let registration = "";
-
   if (vehicleId) {
     const existingVehicle = await prisma.vehicles.findUnique({ where: { id: vehicleId } });
-    if (!existingVehicle) {
-      vehicleId = null;
-    } else {
-      registration = existingVehicle.registration_number;
-    }
+    if (!existingVehicle) vehicleId = null;
+    else registration = existingVehicle.registration_number;
   }
-
   if (!vehicleId) {
     registration = input.vehicle?.registrationNumber?.trim() ?? "";
-    if (!registration) {
-      throw new Error("Vehicle registration number is required.");
-    }
-
-    const existingByReg = await prisma.vehicles.findUnique({
-      where: { registration_number: registration },
-    });
-
+    if (!registration) throw new Error("Vehicle registration number is required.");
+    const existingByReg = await prisma.vehicles.findUnique({ where: { registration_number: registration } });
     if (existingByReg) {
       vehicleId = existingByReg.id;
     } else {
       const typeName = input.vehicle?.typeName?.trim() || "Car";
-      let vehicleType = await prisma.vehicle_types.findUnique({
-        where: { type_name: typeName },
-      });
-      if (!vehicleType) {
-        vehicleType = await prisma.vehicle_types.create({ data: { type_name: typeName } });
-      }
-
+      let vehicleType = await prisma.vehicle_types.findUnique({ where: { type_name: typeName } });
+      if (!vehicleType) vehicleType = await prisma.vehicle_types.create({ data: { type_name: typeName } });
       const createdVehicle = await prisma.vehicles.create({
         data: {
           vehicle_code: await nextCode("vehicles", "vehicle_code", "VEH"),
@@ -569,7 +647,6 @@ export async function createRepairJob(input: CreateRepairJobInput): Promise<Repa
 
   const statusCode = "RECEIVED";
   const jobCode = await nextCode("repair_jobs", "job_code", "JOB");
-
   const job = await prisma.repair_jobs.create({
     data: {
       job_code: jobCode,
@@ -588,21 +665,11 @@ export async function createRepairJob(input: CreateRepairJobInput): Promise<Repa
       ...(input.receivedAt ? { created_at: new Date(input.receivedAt) } : {}),
     },
   });
-
   await prisma.repair_job_status_history.create({
-    data: {
-      repair_job_id: job.id,
-      new_status: statusCode,
-      notes: "Repair job created.",
-      changed_by: input.createdBy ?? null,
-    },
+    data: { repair_job_id: job.id, new_status: statusCode, notes: "Repair job created.", changed_by: input.createdBy ?? null },
   });
 
-  const row = await prisma.repair_jobs.findUnique({
-    where: { id: job.id },
-    include: repairJobInclude,
-  });
-
+  const row = await prisma.repair_jobs.findUnique({ where: { id: job.id }, include: repairJobInclude });
   if (!row) throw new Error("Repair job could not be loaded after creation.");
   return mapDetail(row);
 }
@@ -619,61 +686,92 @@ export type UpdateRepairJobInput = {
   status?: string;
   notes?: string;
   changedBy?: bigint;
+  actorRoles?: string[];
 };
 
-export async function updateRepairJob(
-  id: bigint,
-  input: UpdateRepairJobInput,
-): Promise<RepairJobDetail> {
-  const existing = await prisma.repair_jobs.findUnique({ where: { id } });
-  if (!existing) {
-    throw new Error("Repair job not found.");
+function isManagerOrAdmin(roles: string[] | undefined) {
+  return Array.isArray(roles) && (roles.includes("Administrator") || roles.includes("Manager"));
+}
+
+function canSetSellingPrice(roles: string[] | undefined) {
+  return (
+    Array.isArray(roles) &&
+    roles.some((role) => ["Administrator", "Manager", "Cashier"].includes(role))
+  );
+}
+
+async function assertInvoiceAmendable(tx: any, repairJobId: bigint, actorRoles?: string[]) {
+  const invoice = await tx.invoices.findFirst({
+    where: { repair_job_id: repairJobId },
+    orderBy: { id: "asc" },
+    select: { invoice_status: true },
+  });
+  const locked =
+    invoice?.invoice_status === "PAID" || invoice?.invoice_status === "CANCELLED";
+  if (locked && !isManagerOrAdmin(actorRoles)) {
+    throw new Error(
+      "This repair invoice is finalized. Only an Administrator/Manager can amend it.",
+    );
   }
+  return locked;
+}
+
+function assertJobEditable(job: any, actorRoles?: string[], allowReopen = false) {
+  const status = String(job.job_status ?? "");
+  if (status === "CANCELLED") {
+    if (!isManagerOrAdmin(actorRoles)) throw new Error("Cancelled jobs cannot be modified. An authorized manager/admin must reopen the job.");
+    if (!allowReopen) throw new Error("Cancelled jobs cannot be modified. Reopen the job with an authorized status change first.");
+  }
+  if (status === "COMPLETED" || status === "DELIVERED") {
+    if (!isManagerOrAdmin(actorRoles) || !allowReopen) {
+      throw new Error("Completed/delivered jobs cannot be modified without an authorized reopen/amendment (manager/admin status change).");
+    }
+  }
+}
+
+export async function updateRepairJob(id: bigint, input: UpdateRepairJobInput): Promise<RepairJobDetail> {
+  const existing = await prisma.repair_jobs.findUnique({ where: { id } });
+  if (!existing) throw new Error("Repair job not found.");
+  await assertMechanicAssignment(prisma as any, existing, input.changedBy, input.actorRoles);
+
+  const nextStatusCode = input.status !== undefined ? normalizeStatus(input.status) : null;
+  const reopening = !!nextStatusCode && ["COMPLETED", "DELIVERED", "CANCELLED"].includes(String(existing.job_status)) && !["COMPLETED", "DELIVERED", "CANCELLED"].includes(nextStatusCode);
+  if (reopening && !isManagerOrAdmin(input.actorRoles)) {
+    throw new Error("Only an Administrator/Manager can reopen a completed or cancelled job.");
+  }
+
+  if (nextStatusCode === "CANCELLED" && String(existing.job_status) !== "CANCELLED") {
+    const issuedCount = await prisma.repair_job_parts.count({
+      where: { repair_job_id: id, stock_status: "ISSUED" },
+    });
+    if (issuedCount > 0) {
+      throw new Error("Return all issued parts before cancelling this repair job.");
+    }
+  }
+
+  // Block edits to finalized jobs unless this is an authorized reopen.
+  assertJobEditable(existing, input.actorRoles, reopening);
 
   const data: any = { updated_at: new Date() };
-
-  if (input.expectedCompletion !== undefined) {
-    data.estimated_completion = input.expectedCompletion
-      ? new Date(input.expectedCompletion)
-      : null;
-  }
-  if (input.priority !== undefined) {
-    data.priority = normalizePriority(input.priority);
-  }
-  if (input.mechanicId !== undefined) {
-    data.mechanic_id = toBigIntOrNull(input.mechanicId);
-  }
-  if (input.services !== undefined) {
-    data.description = input.services || null;
-  }
-  if (input.complaint !== undefined) {
-    data.complaint = input.complaint || null;
-  }
-  if (input.inspectionNotes !== undefined) {
-    data.inspection_notes = input.inspectionNotes || null;
-  }
-  if (input.additionalNotes !== undefined) {
-    data.additional_notes = input.additionalNotes || null;
-  }
-  if (input.estimatedCost !== undefined) {
-    data.estimated_cost = input.estimatedCost;
-  }
-
-  let newStatusCode: string | null = null;
-  if (input.status !== undefined) {
-    newStatusCode = normalizeStatus(input.status);
-    data.job_status = newStatusCode;
-  }
+  if (input.expectedCompletion !== undefined) data.estimated_completion = input.expectedCompletion ? new Date(input.expectedCompletion) : null;
+  if (input.priority !== undefined) data.priority = normalizePriority(input.priority);
+  if (input.mechanicId !== undefined) data.mechanic_id = toBigIntOrNull(input.mechanicId);
+  if (input.services !== undefined) data.description = input.services || null;
+  if (input.complaint !== undefined) data.complaint = input.complaint || null;
+  if (input.inspectionNotes !== undefined) data.inspection_notes = input.inspectionNotes || null;
+  if (input.additionalNotes !== undefined) data.additional_notes = input.additionalNotes || null;
+  if (input.estimatedCost !== undefined) data.estimated_cost = input.estimatedCost;
+  if (nextStatusCode) data.job_status = nextStatusCode;
 
   await prisma.repair_jobs.update({ where: { id }, data });
 
-  if (newStatusCode && newStatusCode !== existing.job_status) {
+  if (nextStatusCode && nextStatusCode !== existing.job_status) {
     await prisma.repair_job_status_history.create({
       data: {
         repair_job_id: id,
         old_status: existing.job_status,
-        new_status: newStatusCode,
-        notes: input.notes?.trim() || null,
+        new_status: nextStatusCode,
+        notes: input.notes?.trim() || (reopening ? "Job reopened by authorized user." : null),
         changed_by: input.changedBy ?? null,
       },
     });
@@ -684,59 +782,57 @@ export async function updateRepairJob(
   return mapDetail(row);
 }
 
-export async function updateRepairJobStatus(
-  id: bigint,
-  status: string,
-  notes: string | undefined,
-  changedBy: bigint | undefined,
-): Promise<RepairJobDetail> {
-  return updateRepairJob(id, { status, notes, changedBy });
+export async function updateRepairJobStatus(id: bigint, status: string, notes: string | undefined, changedBy: bigint | undefined, actorRoles?: string[]): Promise<RepairJobDetail> {
+  return updateRepairJob(id, { status, notes, changedBy, actorRoles });
 }
-
-
-
-export type RepairPartInput = {
-  partId: string;
-  condition: string;
-  quantity: number;
-  unitPrice?: number;
-};
 
 async function recalcRepairEstimatedCost(tx: any, repairJobId: bigint) {
   const parts = await tx.repair_job_parts.findMany({ where: { repair_job_id: repairJobId } });
   const labour = await tx.repair_job_labour.findMany({ where: { repair_job_id: repairJobId } });
-  const partsTotal = parts.reduce((sum: number, p: any) => sum + Number(p.subtotal ?? 0), 0);
+  const partsTotal = parts
+    .filter((p: any) => p.stock_status !== "RETURNED")
+    .reduce((sum: number, p: any) => sum + Number(p.subtotal ?? 0), 0);
   const labourTotal = labour.reduce((sum: number, l: any) => sum + Number(l.subtotal ?? 0), 0);
-  const total = Math.round((partsTotal + labourTotal) * 100) / 100;
+  const total = round2(partsTotal + labourTotal);
   await tx.repair_jobs.update({ where: { id: repairJobId }, data: { estimated_cost: total, updated_at: new Date() } });
   return total;
 }
-
-export async function addRepairJobPart(repairJobId: bigint, input: any, userId?: bigint) {
+export async function addRepairJobPart(repairJobId: bigint, input: any, userId?: bigint, actorRoles?: string[]) {
   const partId = toBigIntOrNull(input.partId);
   if (!partId) throw new Error("Part is required.");
   const condition = toCondition(input.condition);
   const quantity = toPositiveInt(input.quantity, "Quantity");
+  const note = String(input.reason ?? input.notes ?? "").trim();
 
   return prisma.$transaction(async (tx) => {
     const job = await tx.repair_jobs.findUnique({ where: { id: repairJobId } });
     if (!job) throw new Error("Repair job not found.");
-    if (["CANCELLED", "DELIVERED"].includes(String(job.job_status))) throw new Error("Parts cannot be added to a cancelled or delivered job.");
+    await assertMechanicAssignment(tx, job, userId, actorRoles);
+    assertJobEditable(job, actorRoles, false);
+    const editableStatuses = ["IN_PROGRESS", "WAITING_FOR_PARTS"];
+    if (!editableStatuses.includes(String(job.job_status)) && !isManagerOrAdmin(actorRoles)) {
+      throw new Error("Parts can only be requested while the job is IN_PROGRESS or WAITING_FOR_PARTS.");
+    }
+
     const part = await tx.parts.findUnique({ where: { id: partId }, include: { part_stock: true } });
     if (!part) throw new Error("Part not found.");
     if (!part.is_active) throw new Error("Inactive parts cannot be requested.");
 
+    // Requests never touch stock. Availability is validated again when the
+    // cashier/storekeeper actually issues the part.
     const stock = (part.part_stock ?? []).find((s: any) => s.condition_type === condition);
     const available = Number(stock?.quantity ?? 0);
-    if (quantity > available) {
-      // allow request creation? prompt says "Prevent issuing more than available quantity" and "Do not deduct stock merely because a part is requested".
-      // But also "Show available stock..." - requesting more than available is risky; block to be safe.
-      throw new Error("Requested quantity exceeds available " + (condition === "BRAND_NEW" ? "brand new" : "reconditioned") + " stock (" + available + ").");
-    }
+    void available;
 
-    const unitPrice = input.unitPrice !== undefined ? Number(input.unitPrice) : Number(part.selling_price ?? 0);
-    if (!Number.isFinite(unitPrice) || unitPrice < 0) throw new Error("Unit price must be valid.");
-    const subtotal = Math.round(quantity * unitPrice * 100) / 100;
+    const requestedPrice =
+      canSetSellingPrice(actorRoles) &&
+      input.unitPrice !== undefined &&
+      input.unitPrice !== null &&
+      input.unitPrice !== ""
+        ? Number(input.unitPrice)
+        : Number(part.selling_price ?? 0);
+    if (!Number.isFinite(requestedPrice) || requestedPrice < 0) throw new Error("Unit price must be valid.");
+    const unitPrice = requestedPrice;
 
     const existing = await tx.repair_job_parts.findFirst({
       where: { repair_job_id: repairJobId, part_id: partId, condition_type: condition, stock_status: "REQUESTED" },
@@ -744,10 +840,10 @@ export async function addRepairJobPart(repairJobId: bigint, input: any, userId?:
 
     if (existing) {
       const newQty = Number(existing.quantity) + quantity;
-      if (newQty > available) throw new Error("Requested quantity exceeds available stock (" + available + ").");
+      const unitPrice = canSetSellingPrice(actorRoles) ? requestedPrice : Number(existing.unit_price ?? requestedPrice);
       await tx.repair_job_parts.update({
         where: { id: existing.id },
-        data: { quantity: newQty, unit_price: unitPrice, subtotal: Math.round(newQty * unitPrice * 100) / 100 },
+        data: { quantity: newQty, unit_price: unitPrice, subtotal: round2(newQty * unitPrice) },
       });
     } else {
       await tx.repair_job_parts.create({
@@ -756,43 +852,143 @@ export async function addRepairJobPart(repairJobId: bigint, input: any, userId?:
           part_id: partId,
           condition_type: condition,
           quantity,
-          unit_price: unitPrice,
-          subtotal,
+          unit_price: requestedPrice,
+          subtotal: round2(quantity * requestedPrice),
           stock_status: "REQUESTED",
         },
       });
     }
 
     await recalcRepairEstimatedCost(tx, repairJobId);
+    // Add history note for audit trail
+    await tx.repair_job_status_history.create({
+      data: {
+        repair_job_id: repairJobId,
+        old_status: job.job_status,
+        new_status: job.job_status,
+        notes: `Part requested: ${part.part_name} (${part.part_code}) x${quantity} [${condition}]${note ? ` - ${note}` : ""}${quantity > available ? ` (awaiting stock: ${available} available)` : ""}`,
+        changed_by: userId ?? null,
+      },
+    });
+
     const row = await tx.repair_jobs.findUnique({ where: { id: repairJobId }, include: repairJobInclude });
+    if (!row) throw new Error("Repair job could not be loaded.");
     return mapDetail(row);
   });
 }
 
-export async function issueRepairJobPart(repairJobPartId: bigint, userId?: bigint, quantityToIssue?: number) {
+export async function updateRepairJobPart(
+  repairJobPartId: bigint,
+  input: any,
+  userId?: bigint,
+  actorRoles?: string[],
+  expectedJobId?: bigint,
+) {
+  return prisma.$transaction(async (tx) => {
+    const line = await tx.repair_job_parts.findUnique({ where: { id: repairJobPartId }, include: { repair_jobs: true, parts: true } });
+    if (!line || (expectedJobId !== undefined && line.repair_job_id !== expectedJobId)) {
+      throw new Error("Repair job part not found for this repair job.");
+    }
+    await assertMechanicAssignment(tx, line.repair_jobs, userId, actorRoles);
+    assertJobEditable(line.repair_jobs, actorRoles, false);
+    if (line.stock_status !== "REQUESTED") throw new Error("Only REQUESTED parts can be edited. Issued/returned lines must be handled via issue/return.");
+
+    const quantity = input.quantity !== undefined ? toPositiveInt(input.quantity, "Quantity") : Number(line.quantity);
+    const unitPrice = canSetSellingPrice(actorRoles) && input.unitPrice !== undefined && input.unitPrice !== ""
+      ? Number(input.unitPrice)
+      : Number(line.unit_price);
+    if (!Number.isFinite(unitPrice) || unitPrice < 0) throw new Error("Unit price must be valid.");
+    const condition = input.condition ? toCondition(input.condition) : line.condition_type;
+
+    await tx.repair_job_parts.update({
+      where: { id: repairJobPartId },
+      data: { quantity, unit_price: unitPrice, subtotal: round2(quantity * unitPrice), condition_type: condition },
+    });
+    await recalcRepairEstimatedCost(tx, line.repair_job_id);
+    await tx.repair_job_status_history.create({
+      data: {
+        repair_job_id: line.repair_job_id,
+        old_status: line.repair_jobs.job_status,
+        new_status: line.repair_jobs.job_status,
+        notes: `Requested part updated: ${line.parts.part_name} (${line.parts.part_code}) x${quantity} [${condition}]`,
+        changed_by: userId ?? null,
+      },
+    });
+    const row = await tx.repair_jobs.findUnique({ where: { id: line.repair_job_id }, include: repairJobInclude });
+    if (!row) throw new Error("Repair job could not be loaded.");
+    return mapDetail(row);
+  });
+}
+
+export async function removeRepairJobPart(
+  repairJobPartId: bigint,
+  userId?: bigint,
+  actorRoles?: string[],
+  expectedJobId?: bigint,
+) {
+  return prisma.$transaction(async (tx) => {
+    const line = await tx.repair_job_parts.findUnique({ where: { id: repairJobPartId }, include: { repair_jobs: true, parts: true } });
+    if (!line || (expectedJobId !== undefined && line.repair_job_id !== expectedJobId)) {
+      throw new Error("Repair job part not found for this repair job.");
+    }
+    await assertMechanicAssignment(tx, line.repair_jobs, userId, actorRoles);
+    assertJobEditable(line.repair_jobs, actorRoles, false);
+    if (line.stock_status !== "REQUESTED") throw new Error("Only REQUESTED parts can be removed. Issued parts must be returned.");
+    await tx.repair_job_parts.delete({ where: { id: repairJobPartId } });
+    await recalcRepairEstimatedCost(tx, line.repair_job_id);
+    await tx.repair_job_status_history.create({
+      data: { repair_job_id: line.repair_job_id, old_status: line.repair_jobs.job_status, new_status: line.repair_jobs.job_status, notes: `Requested part removed: ${line.parts.part_name} (${line.parts.part_code}) x${Number(line.quantity)}`, changed_by: userId ?? null },
+    });
+    const row = await tx.repair_jobs.findUnique({ where: { id: line.repair_job_id }, include: repairJobInclude });
+    if (!row) throw new Error("Repair job could not be loaded.");
+    return mapDetail(row);
+  });
+}
+
+export async function issueRepairJobPart(
+  repairJobPartId: bigint,
+  userId?: bigint,
+  quantityToIssue?: number,
+  actorRoles?: string[],
+  expectedJobId?: bigint,
+) {
   return prisma.$transaction(async (tx) => {
     const line = await tx.repair_job_parts.findUnique({ where: { id: repairJobPartId }, include: { parts: true, repair_jobs: true } });
-    if (!line) throw new Error("Repair job part not found.");
+    if (!line || (expectedJobId !== undefined && line.repair_job_id !== expectedJobId)) {
+      throw new Error("Repair job part not found for this repair job.");
+    }
+    assertJobEditable(line.repair_jobs, actorRoles, false);
+    if (String(line.repair_jobs.job_status) === "CANCELLED") throw new Error("Cannot issue parts for a cancelled job.");
+
     if (line.stock_status === "ISSUED") {
       const row = await tx.repair_jobs.findUnique({ where: { id: line.repair_job_id }, include: repairJobInclude });
+      if (!row) throw new Error("Repair job could not be loaded.");
       return { job: mapDetail(row), alreadyIssued: true };
     }
     if (line.stock_status === "RETURNED") throw new Error("Returned part lines cannot be issued.");
+
     const qty = quantityToIssue !== undefined ? toPositiveInt(quantityToIssue, "Issue quantity") : Number(line.quantity);
     if (qty > Number(line.quantity)) throw new Error("Cannot issue more than requested quantity.");
     const part = line.parts;
     if (!part.is_active) throw new Error("Inactive parts cannot be issued.");
 
+    // Idempotency: if movement already exists for this line, do not deduct again.
     const existingMovement = await tx.stock_movements.findFirst({
       where: { reference_type: "REPAIR_JOB_PART", reference_id: repairJobPartId, movement_type: "REPAIR_ISSUE" },
       select: { id: true },
     });
     if (existingMovement) {
       await tx.repair_job_parts.update({ where: { id: repairJobPartId }, data: { stock_status: "ISSUED" } });
+      await recalcRepairEstimatedCost(tx, line.repair_job_id);
+      await syncRepairJobInvoice(tx, line.repair_job_id, userId ?? null, { allowLocked: true });
       const row = await tx.repair_jobs.findUnique({ where: { id: line.repair_job_id }, include: repairJobInclude });
+      if (!row) throw new Error("Repair job could not be loaded.");
       return { job: mapDetail(row), alreadyIssued: true };
     }
 
+    const invoiceLocked = await assertInvoiceAmendable(tx, line.repair_job_id, actorRoles);
+
+    // Lock/check happens inside applyStockDelta (SELECT FOR UPDATE). This prevents negative stock.
     await applyStockDelta({
       tx,
       partId: line.part_id,
@@ -801,14 +997,15 @@ export async function issueRepairJobPart(repairJobPartId: bigint, userId?: bigin
       movementType: "REPAIR_ISSUE",
       referenceType: "REPAIR_JOB_PART",
       referenceId: repairJobPartId,
-      reason: "Repair issue " + line.repair_jobs.job_code + " / " + part.part_code,
+      reason: `Repair issue ${line.repair_jobs.job_code} / ${part.part_code}`,
       userId: userId ?? null,
     });
 
     if (qty === Number(line.quantity)) {
       await tx.repair_job_parts.update({ where: { id: repairJobPartId }, data: { stock_status: "ISSUED" } });
     } else {
-      await tx.repair_job_parts.update({ where: { id: repairJobPartId }, data: { quantity: qty, subtotal: Math.round(qty * Number(line.unit_price) * 100) / 100, stock_status: "ISSUED" } });
+      // Split: issued portion becomes ISSUED line; remainder stays REQUESTED.
+      await tx.repair_job_parts.update({ where: { id: repairJobPartId }, data: { quantity: qty, subtotal: round2(qty * Number(line.unit_price)), stock_status: "ISSUED" } });
       const remaining = Number(line.quantity) - qty;
       await tx.repair_job_parts.create({
         data: {
@@ -817,33 +1014,53 @@ export async function issueRepairJobPart(repairJobPartId: bigint, userId?: bigin
           condition_type: line.condition_type,
           quantity: remaining,
           unit_price: line.unit_price,
-          subtotal: Math.round(remaining * Number(line.unit_price) * 100) / 100,
+          subtotal: round2(remaining * Number(line.unit_price)),
           stock_status: "REQUESTED",
         },
       });
     }
 
+    await tx.repair_job_status_history.create({
+      data: {
+        repair_job_id: line.repair_job_id,
+        old_status: line.repair_jobs.job_status,
+        new_status: line.repair_jobs.job_status,
+        notes: `Part issued: ${part.part_name} (${part.part_code}) x${qty} [${line.condition_type}]${invoiceLocked ? " (finalized invoice amended by authorized user)" : ""}`,
+        changed_by: userId ?? null,
+      },
+    });
+
     await recalcRepairEstimatedCost(tx, line.repair_job_id);
+    await syncRepairJobInvoice(tx, line.repair_job_id, userId ?? null, { allowLocked: invoiceLocked });
+
     const row = await tx.repair_jobs.findUnique({ where: { id: line.repair_job_id }, include: repairJobInclude });
+    if (!row) throw new Error("Repair job could not be loaded.");
     return { job: mapDetail(row), alreadyIssued: false };
   });
 }
 
-export async function returnRepairJobPart(repairJobPartId: bigint, userId?: bigint, quantityToReturn?: number) {
+export async function returnRepairJobPart(
+  repairJobPartId: bigint,
+  userId?: bigint,
+  quantityToReturn?: number,
+  actorRoles?: string[],
+  expectedJobId?: bigint,
+) {
   return prisma.$transaction(async (tx) => {
     const line = await tx.repair_job_parts.findUnique({ where: { id: repairJobPartId }, include: { parts: true, repair_jobs: true } });
-    if (!line) throw new Error("Repair job part not found.");
+    if (!line || (expectedJobId !== undefined && line.repair_job_id !== expectedJobId)) {
+      throw new Error("Repair job part not found for this repair job.");
+    }
+    assertJobEditable(line.repair_jobs, actorRoles, false);
     if (line.stock_status !== "ISSUED") throw new Error("Only issued parts can be returned.");
-    const qty = quantityToReturn !== undefined ? toPositiveInt(quantityToReturn, "Return quantity") : Number(line.quantity);
-    if (qty > Number(line.quantity)) throw new Error("Cannot return more than the issued quantity.");
 
-    const movements = await tx.stock_movements.findMany({
-      where: { reference_type: "REPAIR_JOB_PART_RETURN", reference_id: repairJobPartId, movement_type: "REPAIR_RETURN" },
-      select: { quantity_change: true },
-    });
-    const alreadyReturned = movements.reduce((s: number, m: any) => s + Number(m.quantity_change ?? 0), 0);
-    const outstanding = Number(line.quantity) - alreadyReturned;
-    if (qty > outstanding) throw new Error("Cannot return more than outstanding issued quantity (" + outstanding + ").");
+    const qty = quantityToReturn !== undefined ? toPositiveInt(quantityToReturn, "Return quantity") : Number(line.quantity);
+    // The line quantity is reduced on every partial return, so it already
+    // represents the outstanding issued quantity.
+    const outstanding = Number(line.quantity);
+    if (qty > outstanding) throw new Error(`Cannot return more than outstanding issued quantity (${outstanding}).`);
+
+    const invoiceLocked = await assertInvoiceAmendable(tx, line.repair_job_id, actorRoles);
 
     await applyStockDelta({
       tx,
@@ -853,7 +1070,7 @@ export async function returnRepairJobPart(repairJobPartId: bigint, userId?: bigi
       movementType: "REPAIR_RETURN",
       referenceType: "REPAIR_JOB_PART_RETURN",
       referenceId: repairJobPartId,
-      reason: "Repair return " + line.repair_jobs.job_code + " / " + line.parts.part_code,
+      reason: `Repair return ${line.repair_jobs.job_code} / ${line.parts.part_code}`,
       userId: userId ?? null,
     });
 
@@ -861,10 +1078,7 @@ export async function returnRepairJobPart(repairJobPartId: bigint, userId?: bigi
     if (remaining === 0) {
       await tx.repair_job_parts.update({ where: { id: repairJobPartId }, data: { stock_status: "RETURNED" } });
     } else {
-      await tx.repair_job_parts.update({
-        where: { id: repairJobPartId },
-        data: { quantity: remaining, subtotal: Math.round(remaining * Number(line.unit_price) * 100) / 100, stock_status: "ISSUED" },
-      });
+      await tx.repair_job_parts.update({ where: { id: repairJobPartId }, data: { quantity: remaining, subtotal: round2(remaining * Number(line.unit_price)), stock_status: "ISSUED" } });
       await tx.repair_job_parts.create({
         data: {
           repair_job_id: line.repair_job_id,
@@ -872,26 +1086,191 @@ export async function returnRepairJobPart(repairJobPartId: bigint, userId?: bigi
           condition_type: line.condition_type,
           quantity: qty,
           unit_price: line.unit_price,
-          subtotal: Math.round(qty * Number(line.unit_price) * 100) / 100,
+          subtotal: round2(qty * Number(line.unit_price)),
           stock_status: "RETURNED",
         },
       });
     }
 
+    await tx.repair_job_status_history.create({
+      data: {
+        repair_job_id: line.repair_job_id,
+        old_status: line.repair_jobs.job_status,
+        new_status: line.repair_jobs.job_status,
+        notes: `Part returned: ${line.parts.part_name} (${line.parts.part_code}) x${qty} [${line.condition_type}]${invoiceLocked ? " (finalized invoice amended by authorized user)" : ""}`,
+        changed_by: userId ?? null,
+      },
+    });
+
     await recalcRepairEstimatedCost(tx, line.repair_job_id);
+    await syncRepairJobInvoice(tx, line.repair_job_id, userId ?? null, { allowLocked: invoiceLocked });
+
     const row = await tx.repair_jobs.findUnique({ where: { id: line.repair_job_id }, include: repairJobInclude });
+    if (!row) throw new Error("Repair job could not be loaded.");
     return mapDetail(row);
   });
 }
-export async function deleteRepairJob(id: bigint): Promise<void> {
-  const existing = await prisma.repair_jobs.findUnique({ where: { id } });
-  if (!existing) {
-    throw new Error("Repair job not found.");
-  }
 
-  await prisma.repair_job_status_history.deleteMany({ where: { repair_job_id: id } });
-  await prisma.repair_job_parts.deleteMany({ where: { repair_job_id: id } });
-  await prisma.repair_job_labour.deleteMany({ where: { repair_job_id: id } });
-  await prisma.repair_jobs.delete({ where: { id } });
+async function syncInvoiceIfPresent(
+  tx: any,
+  repairJobId: bigint,
+  userId: bigint | undefined,
+  allowLocked: boolean,
+) {
+  const existing = await tx.invoices.findFirst({
+    where: { repair_job_id: repairJobId },
+    select: { id: true },
+  });
+  if (!existing) return;
+  await syncRepairJobInvoice(tx, repairJobId, userId ?? null, { allowLocked });
 }
 
+export async function addRepairJobLabour(
+  repairJobId: bigint,
+  input: any,
+  userId?: bigint,
+  actorRoles?: string[],
+) {
+  const description = String(input.description ?? "").trim();
+  if (!description) throw new Error("Labour description is required.");
+  const quantity = toPositiveInt(input.quantity ?? 1, "Quantity");
+  const unitPrice = Number(input.unitPrice ?? 0);
+  if (!Number.isFinite(unitPrice) || unitPrice < 0) {
+    throw new Error("Unit price must be a valid non-negative number.");
+  }
+  const subtotal = round2(quantity * unitPrice);
+
+  return prisma.$transaction(async (tx) => {
+    const job = await tx.repair_jobs.findUnique({ where: { id: repairJobId } });
+    if (!job) throw new Error("Repair job not found.");
+    await assertMechanicAssignment(tx, job, userId, actorRoles);
+    assertJobEditable(job, actorRoles, false);
+    const invoiceLocked = await assertInvoiceAmendable(tx, repairJobId, actorRoles);
+
+    await tx.repair_job_labour.create({
+      data: {
+        repair_job_id: repairJobId,
+        description,
+        quantity,
+        unit_price: unitPrice,
+        subtotal,
+      },
+    });
+    await recalcRepairEstimatedCost(tx, repairJobId);
+    await tx.repair_job_status_history.create({
+      data: {
+        repair_job_id: repairJobId,
+        old_status: job.job_status,
+        new_status: job.job_status,
+        notes: `Labour added: ${description} x${quantity}`,
+        changed_by: userId ?? null,
+      },
+    });
+    await syncInvoiceIfPresent(tx, repairJobId, userId, invoiceLocked);
+
+    const row = await tx.repair_jobs.findUnique({ where: { id: repairJobId }, include: repairJobInclude });
+    if (!row) throw new Error("Repair job could not be loaded.");
+    return mapDetail(row);
+  });
+}
+
+export async function updateRepairJobLabour(
+  repairJobId: bigint,
+  labourId: bigint,
+  input: any,
+  userId?: bigint,
+  actorRoles?: string[],
+) {
+  return prisma.$transaction(async (tx) => {
+    const line = await tx.repair_job_labour.findUnique({ where: { id: labourId } });
+    if (!line || line.repair_job_id !== repairJobId) {
+      throw new Error("Repair job labour line not found for this repair job.");
+    }
+    const job = await tx.repair_jobs.findUnique({ where: { id: repairJobId } });
+    if (!job) throw new Error("Repair job not found.");
+    await assertMechanicAssignment(tx, job, userId, actorRoles);
+    assertJobEditable(job, actorRoles, false);
+    const invoiceLocked = await assertInvoiceAmendable(tx, repairJobId, actorRoles);
+
+    const description =
+      input.description !== undefined ? String(input.description ?? "").trim() : line.description;
+    if (!description) throw new Error("Labour description is required.");
+    const quantity = input.quantity !== undefined ? toPositiveInt(input.quantity, "Quantity") : Number(line.quantity);
+    const unitPrice = input.unitPrice !== undefined ? Number(input.unitPrice) : Number(line.unit_price);
+    if (!Number.isFinite(unitPrice) || unitPrice < 0) {
+      throw new Error("Unit price must be a valid non-negative number.");
+    }
+    const subtotal = round2(quantity * unitPrice);
+
+    await tx.repair_job_labour.update({
+      where: { id: labourId },
+      data: { description, quantity, unit_price: unitPrice, subtotal },
+    });
+    await recalcRepairEstimatedCost(tx, repairJobId);
+    await tx.repair_job_status_history.create({
+      data: {
+        repair_job_id: repairJobId,
+        old_status: job.job_status,
+        new_status: job.job_status,
+        notes: `Labour updated: ${description} x${quantity}`,
+        changed_by: userId ?? null,
+      },
+    });
+    await syncInvoiceIfPresent(tx, repairJobId, userId, invoiceLocked);
+
+    const row = await tx.repair_jobs.findUnique({ where: { id: repairJobId }, include: repairJobInclude });
+    if (!row) throw new Error("Repair job could not be loaded.");
+    return mapDetail(row);
+  });
+}
+
+export async function removeRepairJobLabour(
+  repairJobId: bigint,
+  labourId: bigint,
+  userId?: bigint,
+  actorRoles?: string[],
+) {
+  return prisma.$transaction(async (tx) => {
+    const line = await tx.repair_job_labour.findUnique({ where: { id: labourId } });
+    if (!line || line.repair_job_id !== repairJobId) {
+      throw new Error("Repair job labour line not found for this repair job.");
+    }
+    const job = await tx.repair_jobs.findUnique({ where: { id: repairJobId } });
+    if (!job) throw new Error("Repair job not found.");
+    await assertMechanicAssignment(tx, job, userId, actorRoles);
+    assertJobEditable(job, actorRoles, false);
+    const invoiceLocked = await assertInvoiceAmendable(tx, repairJobId, actorRoles);
+
+    await tx.repair_job_labour.delete({ where: { id: labourId } });
+    await recalcRepairEstimatedCost(tx, repairJobId);
+    await tx.repair_job_status_history.create({
+      data: {
+        repair_job_id: repairJobId,
+        old_status: job.job_status,
+        new_status: job.job_status,
+        notes: `Labour removed: ${line.description} x${Number(line.quantity)}`,
+        changed_by: userId ?? null,
+      },
+    });
+    await syncInvoiceIfPresent(tx, repairJobId, userId, invoiceLocked);
+
+    const row = await tx.repair_jobs.findUnique({ where: { id: repairJobId }, include: repairJobInclude });
+    if (!row) throw new Error("Repair job could not be loaded.");
+    return mapDetail(row);
+  });
+}
+
+export async function deleteRepairJob(id: bigint): Promise<void> {
+  await prisma.$transaction(async (tx) => {
+    const existing = await tx.repair_jobs.findUnique({ where: { id } });
+    if (!existing) throw new Error("Repair job not found.");
+    const invoiceCount = await tx.invoices.count({ where: { repair_job_id: id } });
+    if (invoiceCount > 0) {
+      throw new Error("Repair job has an invoice and cannot be deleted. Keep the record for audit and amend it instead.");
+    }
+    await tx.repair_job_status_history.deleteMany({ where: { repair_job_id: id } });
+    await tx.repair_job_parts.deleteMany({ where: { repair_job_id: id } });
+    await tx.repair_job_labour.deleteMany({ where: { repair_job_id: id } });
+    await tx.repair_jobs.delete({ where: { id } });
+  });
+}

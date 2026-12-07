@@ -1,5 +1,6 @@
 import { prisma } from "../config/prisma";
 import { applyStockDelta, nextCode, toCondition, toMoney, toPositiveInt } from "./stock.service";
+import { createInvoiceForSale } from "./salesInvoice.service";
 
 const include = {
   customers: true,
@@ -88,10 +89,12 @@ export async function createSale(input: any, userId?: bigint) {
     }
 
     // Validate parts active and stock before creating sale
+    const partDetails = new Map<string, { name: string; code: string }>();
     for (const it of items) {
       const part = await tx.parts.findUnique({ where: { id: it.partId }, select: { id: true, is_active: true, part_name: true, part_code: true } });
       if (!part) throw new Error("One or more selected parts were not found.");
       if (!part.is_active) throw new Error(`${part.part_name} is inactive and cannot be sold.`);
+      partDetails.set(it.partId.toString(), { name: part.part_name, code: part.part_code });
       const row = await tx.part_stock.findUnique({ where: { part_id_condition_type: { part_id: it.partId, condition_type: it.condition } } });
       const available = Number(row?.quantity ?? 0);
       if (it.quantity > available) {
@@ -134,6 +137,32 @@ export async function createSale(input: any, userId?: bigint) {
         });
       }
     }
+
+    // A direct sale gets its own invoice linked through `invoices.sale_id`.
+    // Repair invoices never use this path.
+    await createInvoiceForSale(
+      tx,
+      {
+        id: sale.id,
+        customer_id: customerId,
+        sale_date: sale.sale_date,
+        subtotal,
+        discount,
+        total_amount: total,
+        paid_amount: paid,
+        notes: sale.notes,
+      },
+      items.map((it) => ({
+        partId: it.partId,
+        condition: it.condition,
+        quantity: it.quantity,
+        unitPrice: it.unitPrice,
+        subtotal: it.subtotal,
+        name: partDetails.get(it.partId.toString())?.name ?? "Part",
+        code: partDetails.get(it.partId.toString())?.code ?? "",
+      })),
+      userId ?? null,
+    );
 
     const row = await tx.sales.findUnique({ where: { id: sale.id }, include });
     return mapSale(row);

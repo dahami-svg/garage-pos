@@ -1,4 +1,4 @@
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
   ArrowLeft,
@@ -7,10 +7,8 @@ import {
   Car,
   Check,
   ChevronDown,
-  CircleDollarSign,
   CreditCard,
   Download,
-  Edit3,
   Eye,
   FileCheck2,
   FileText,
@@ -29,301 +27,155 @@ import {
   Wrench,
   X,
 } from "lucide-react";
-import { deductStock, getStockBalance, StockCondition } from "./stockStore";
 
-type InvoiceStatus = "Paid" | "Unpaid" | "Partially Paid" | "Draft";
-type InvoiceType = "Repair Invoice" | "Direct Sale";
-type Mode = "list" | "repair" | "direct" | "details";
+const API_URL = "http://localhost:5000/api";
 
-type Invoice = {
-  number: string;
-  date: string;
-  customer: string;
-  phone: string;
-  vehicle: string;
-  type: InvoiceType;
-  subtotal: number;
-  discount: number;
-  total: number;
-  paid: number;
-  status: InvoiceStatus;
-  method: string;
-};
+type InvoiceStatus = "PAID" | "PARTIAL" | "UNPAID" | "CANCELLED";
+type Mode = "list" | "repair" | "direct" | "invoice" | "details";
 
 type InvoiceLine = {
-  description: string;
+  id: string;
+  partId: string | null;
   code: string;
+  description: string;
+  type: string;
   kind: string;
-  condition?: StockCondition;
   quantity: number;
-  price: number;
-  available?: number;
+  unitPrice: number;
+  subtotal: number;
+};
+
+type InvoicePayment = {
+  id: string;
+  code: string;
+  date: string;
+  amount: number;
+  method: string;
+  status: string;
+  reference: string;
+  notes: string;
+  receivedBy: string;
+};
+
+type Invoice = {
+  numericId: string;
+  id: string;
+  date: string;
+  invoiceDate: string;
+  createdAt: string;
+  dueDate: string;
+  customerId: string;
+  customer: string;
+  phone: string;
+  address: string;
+  vehicle: string;
+  vehicleModel: string;
+  type: string;
+  subtotal: number;
+  discount: number;
+  additionalCharges: number;
+  total: number;
+  paid: number;
+  balance: number;
+  status: InvoiceStatus;
+  statusLabel: string;
+  method: string;
+  notes: string;
+  repairJobId: string | null;
+  repairJobCode: string;
+  repairJobStatus: string;
+  repairJobStatusLabel: string;
+  repairJobDescription: string;
+  mechanic: string;
+  saleId: string | null;
+  saleCode: string;
+  items: InvoiceLine[];
+  payments: InvoicePayment[];
+  createdAtText?: string;
+};
+
+type RepairJobOption = {
+  numericId: string;
+  id: string;
+  customer: string;
+  phone: string;
+  reg: string;
+  model: string;
+  mechanic: string;
+  status: string;
+  statusCode: string;
+  cost: number;
+  createdAt: string;
+  date: string;
+  description: string;
+  invoiceId: string | null;
+  invoiceCode: string;
+  invoiceStatus: string | null;
+  invoiceStatusLabel: string;
+};
+
+type CustomerOption = {
+  id: string;
+  name: string;
+  phone: string;
+};
+
+type PartOption = {
+  id: string;
+  code: string;
+  name: string;
+  category: string;
+  brand: string;
+  sellingPrice: number;
+  newQty: number;
+  reconQty: number;
+};
+
+type DirectLine = {
+  partId: string;
+  code: string;
+  name: string;
+  condition: "BRAND_NEW" | "RECONDITIONED";
+  quantity: number;
+  unitPrice: number;
+  available: number;
 };
 
 const formatLkr = (value: number) => `LKR ${Math.round(value).toLocaleString("en-LK")}`;
 
-const initialInvoices: Invoice[] = [
-  {
-    number: "INV-2099",
-    date: "24 May 2026",
-    customer: "Nimal Perera",
-    phone: "077 234 8891",
-    vehicle: "CAA-4587",
-    type: "Repair Invoice",
-    subtotal: 42500,
-    discount: 2500,
-    total: 40000,
-    paid: 25000,
-    status: "Partially Paid",
-    method: "Cash",
-  },
-  {
-    number: "INV-2098",
-    date: "24 May 2026",
-    customer: "Fathima Rizna",
-    phone: "075 330 8677",
-    vehicle: "KX-1945",
-    type: "Repair Invoice",
-    subtotal: 54900,
-    discount: 0,
-    total: 54900,
-    paid: 54900,
-    status: "Paid",
-    method: "Card",
-  },
-  {
-    number: "INV-2097",
-    date: "24 May 2026",
-    customer: "Lanka Fresh Foods",
-    phone: "011 278 4055",
-    vehicle: "WP PV-8804",
-    type: "Repair Invoice",
-    subtotal: 32500,
-    discount: 0,
-    total: 32500,
-    paid: 15000,
-    status: "Partially Paid",
-    method: "Bank Transfer",
-  },
-  {
-    number: "INV-2096",
-    date: "23 May 2026",
-    customer: "Chamika Dias",
-    phone: "077 819 4432",
-    vehicle: "—",
-    type: "Direct Sale",
-    subtotal: 21800,
-    discount: 800,
-    total: 21000,
-    paid: 21000,
-    status: "Paid",
-    method: "Cash",
-  },
-  {
-    number: "INV-2095",
-    date: "23 May 2026",
-    customer: "S. M. Holdings",
-    phone: "011 245 6680",
-    vehicle: "WP CAE-1190",
-    type: "Repair Invoice",
-    subtotal: 68000,
-    discount: 3000,
-    total: 65000,
-    paid: 0,
-    status: "Unpaid",
-    method: "Other",
-  },
-  {
-    number: "INV-2094",
-    date: "22 May 2026",
-    customer: "Tharindu Wijesinghe",
-    phone: "076 445 1098",
-    vehicle: "—",
-    type: "Direct Sale",
-    subtotal: 17700,
-    discount: 0,
-    total: 17700,
-    paid: 0,
-    status: "Draft",
-    method: "Cash",
-  },
-];
+const todayInput = () => {
+  const now = new Date();
+  const offset = now.getTimezoneOffset();
+  return new Date(now.getTime() - offset * 60000).toISOString().slice(0, 10);
+};
 
-const repairLines: InvoiceLine[] = [
-  {
-    description: "Engine diagnostic & tune-up",
-    code: "SRV-ENG-04",
-    kind: "Labour",
-    quantity: 1,
-    price: 8500,
-  },
-  {
-    description: "NGK Iridium Spark Plug",
-    code: "SP-NGK-IFR",
-    kind: "Part",
-    condition: "New",
-    quantity: 4,
-    price: 4250,
-  },
-  {
-    description: "Synthetic Engine Oil 5W-30 4L",
-    code: "EO-5W30-4L",
-    kind: "Part",
-    condition: "New",
-    quantity: 1,
-    price: 12500,
-  },
-  {
-    description: "Oil & filter replacement",
-    code: "SRV-OIL-01",
-    kind: "Labour",
-    quantity: 1,
-    price: 4500,
-  },
-];
-
-const completedJobs = [
-  {
-    id: "JOB-1040",
-    customer: "Nimal Perera",
-    phone: "077 234 8891",
-    vehicle: "CAA-4587",
-    model: "Toyota Prius 2015",
-    completed: "24 May 2026",
-    lines: repairLines,
-  },
-  {
-    id: "JOB-1044",
-    customer: "Fathima Rizna",
-    phone: "075 330 8677",
-    vehicle: "KX-1945",
-    model: "Nissan X-Trail 2016",
-    completed: "22 May 2026",
-    lines: [
-      {
-        description: "Full engine service",
-        code: "SRV-FULL-02",
-        kind: "Labour",
-        quantity: 1,
-        price: 12500,
-      },
-      {
-        description: "Synthetic Engine Oil 5W-30 4L",
-        code: "EO-5W30-4L",
-        kind: "Part",
-        condition: "New" as StockCondition,
-        quantity: 1,
-        price: 14500,
-      },
-      {
-        description: "Front Brake Pad Set",
-        code: "BPA-102",
-        kind: "Part",
-        condition: "New" as StockCondition,
-        quantity: 1,
-        price: 10500,
-      },
-      {
-        description: "Brake service & ",
-        code: "SRV-BRK-03",
-        kind: "Labour",
-        quantity: 1,
-        price: 7500,
-      },
-    ],
-  },
-  {
-    id: "JOB-1038",
-    customer: "Lanka Fresh Foods",
-    phone: "011 278 4055",
-    vehicle: "WP PV-8804",
-    model: "Toyota Hiace 2013",
-    completed: "21 May 2026",
-    lines: [
-      {
-        description: "Commercial vehicle ",
-        code: "SRV-COM-01",
-        kind: "Labour",
-        quantity: 1,
-        price: 9500,
-      },
-      {
-        description: "Synthetic Engine Oil 5W-30 4L",
-        code: "EO-5W30-4L",
-        kind: "Part",
-        condition: "New" as StockCondition,
-        quantity: 2,
-        price: 14500,
-      },
-    ],
-  },
-];
-
-const partsCatalogue: InvoiceLine[] = [
-  {
-    description: "Motorcycle Tyre 90/90-17",
-    code: "TYR-MC-090",
-    kind: "Part",
-    condition: "New",
-    quantity: 1,
-    price: 13500,
-    available: 10,
-  },
-  {
-    description: "Motorcycle Tyre 90/90-17",
-    code: "TYR-MC-090",
-    kind: "Part",
-    condition: "Reconditioned",
-    quantity: 1,
-    price: 7500,
-    available: 4,
-  },
-  {
-    description: "Toyota Genuine Oil Filter",
-    code: "TOF-041",
-    kind: "Part",
-    condition: "New",
-    quantity: 1,
-    price: 4200,
-    available: 2,
-  },
-  {
-    description: "Front Brake Pad Set",
-    code: "BPA-102",
-    kind: "Part",
-    condition: "New",
-    quantity: 1,
-    price: 10500,
-    available: 3,
-  },
-  {
-    description: "A/C Compressor",
-    code: "VAC-230",
-    kind: "Part",
-    condition: "Reconditioned",
-    quantity: 1,
-    price: 87500,
-    available: 1,
-  },
-  {
-    description: "Synthetic Engine Oil 5W-30 4L",
-    code: "EO-5W30-4L",
-    kind: "Part",
-    condition: "New",
-    quantity: 1,
-    price: 14500,
-    available: 28,
-  },
-  {
-    description: "Iridium Spark Plug",
-    code: "SP-NGK-IFR",
-    kind: "Part",
-    condition: "New",
-    quantity: 1,
-    price: 4250,
-    available: 36,
-  },
-];
+function matchesDate(invoice: Invoice, range: string): boolean {
+  if (range === "All Time") return true;
+  const value = invoice.createdAt || invoice.invoiceDate;
+  if (!value) return true;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return true;
+  const now = new Date();
+  if (range === "Today") {
+    return (
+      date.getFullYear() === now.getFullYear() &&
+      date.getMonth() === now.getMonth() &&
+      date.getDate() === now.getDate()
+    );
+  }
+  if (range === "This Week") {
+    const start = new Date(now);
+    start.setHours(0, 0, 0, 0);
+    start.setDate(start.getDate() - start.getDay());
+    return date >= start;
+  }
+  if (range === "Last Month") {
+    const start = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    const end = new Date(now.getFullYear(), now.getMonth(), 1);
+    return date >= start && date < end;
+  }
+  return date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth();
+}
 
 function Field({
   label,
@@ -365,213 +217,580 @@ function Select({
   );
 }
 
-function PaymentBadge({ status }: { status: InvoiceStatus }) {
+function PaymentBadge({ status, label }: { status: InvoiceStatus; label?: string }) {
   const tone =
-    status === "Paid"
+    status === "PAID"
       ? "paid"
-      : status === "Unpaid"
+      : status === "UNPAID"
         ? "unpaid"
-        : status === "Partially Paid"
+        : status === "PARTIAL"
           ? "partial"
           : "draft";
   return (
     <span className={`payment-status ${tone}`}>
       <i />
-      {status}
+      {label ?? status}
     </span>
   );
 }
 
 export default function SalesInvoices({ notify }: { notify: (message: string) => void }) {
-  const [invoices, setInvoices] = useState(initialInvoices);
+  const [invoices, setInvoices] = useState<Invoice[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [mode, setMode] = useState<Mode>("list");
-  const [selectedNumber, setSelectedNumber] = useState(initialInvoices[0].number);
+  const [selectedId, setSelectedId] = useState("");
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("All Types");
   const [statusFilter, setStatusFilter] = useState("All Statuses");
   const [dateFilter, setDateFilter] = useState("This Month");
   const [methodFilter, setMethodFilter] = useState("All Methods");
   const [actionInvoice, setActionInvoice] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  // Invoice editor (adjustments) for a repair invoice.
+  const [editing, setEditing] = useState<Invoice | null>(null);
+  const [editorDiscount, setEditorDiscount] = useState(0);
+  const [editorAdditional, setEditorAdditional] = useState(0);
+  const [editorNotes, setEditorNotes] = useState("");
+
+  // Payment modal.
   const [paymentOpen, setPaymentOpen] = useState(false);
-  const [confirmGenerate, setConfirmGenerate] = useState(false);
   const [paymentAmount, setPaymentAmount] = useState(0);
   const [paymentMethod, setPaymentMethod] = useState("Cash");
   const [paymentReference, setPaymentReference] = useState("");
-  const [discount, setDiscount] = useState(2500);
-  const [additional, setAdditional] = useState(0);
-  const [taxRate, setTaxRate] = useState(0);
-  const [customerMode, setCustomerMode] = useState<"existing" | "new">("existing");
-  const [selectedPart, setSelectedPart] = useState(partsCatalogue[0].code + "-New");
-  const [directLines, setDirectLines] = useState<InvoiceLine[]>([
-    { ...partsCatalogue[2], available: getStockBalance("TOF-041", "New", 2) },
-  ]);
-  const [invoiceLines, setInvoiceLines] = useState(repairLines);
-  const [repairJobId, setRepairJobId] = useState("JOB-1040");
+  const [paymentNotes, setPaymentNotes] = useState("");
+  const [paymentDate, setPaymentDate] = useState(todayInput());
 
-  const selected = invoices.find((invoice) => invoice.number === selectedNumber) ?? invoices[0];
-  const selectedRepair = completedJobs.find((job) => job.id === repairJobId) ?? completedJobs[0];
-  const outstanding = Math.max(0, selected.total - selected.paid);
+  // Repair-job billing list.
+  const [repairJobs, setRepairJobs] = useState<RepairJobOption[]>([]);
+  const [repairJobsLoaded, setRepairJobsLoaded] = useState(false);
+  const [repairSearch, setRepairSearch] = useState("");
+  const [busyJob, setBusyJob] = useState<string | null>(null);
+
+  // Direct sales.
+  const [customers, setCustomers] = useState<CustomerOption[]>([]);
+  const [parts, setParts] = useState<PartOption[]>([]);
+  const [lookupsLoaded, setLookupsLoaded] = useState(false);
+  const [customerMode, setCustomerMode] = useState<"existing" | "new">("existing");
+  const [selectedCustomerId, setSelectedCustomerId] = useState("");
+  const [walkInName, setWalkInName] = useState("");
+  const [walkInPhone, setWalkInPhone] = useState("");
+  const [selectedPartKey, setSelectedPartKey] = useState("");
+  const [directLines, setDirectLines] = useState<DirectLine[]>([]);
+  const [directDiscount, setDirectDiscount] = useState(0);
+  const [directNotes, setDirectNotes] = useState("");
+  const [directSubmitting, setDirectSubmitting] = useState(false);
+
+  const selected = invoices.find((invoice) => invoice.numericId === selectedId) ?? invoices[0];
 
   const filteredInvoices = useMemo(() => {
-    const term = search.toLowerCase();
+    const term = search.trim().toLowerCase();
     return invoices.filter((invoice) => {
-      const matchesSearch = [invoice.number, invoice.customer, invoice.phone].some((value) =>
-        value.toLowerCase().includes(term),
-      );
+      const matchesSearch =
+        !term ||
+        [invoice.id, invoice.customer, invoice.phone, invoice.vehicle, invoice.repairJobCode].some(
+          (value) => value?.toLowerCase().includes(term),
+        );
       return (
         matchesSearch &&
         (typeFilter === "All Types" || invoice.type === typeFilter) &&
-        (statusFilter === "All Statuses" || invoice.status === statusFilter) &&
+        (statusFilter === "All Statuses" || invoice.statusLabel === statusFilter) &&
         (methodFilter === "All Methods" || invoice.method === methodFilter) &&
-        (dateFilter !== "Today" || invoice.date === "24 May 2026")
+        matchesDate(invoice, dateFilter)
       );
     });
   }, [invoices, search, typeFilter, statusFilter, methodFilter, dateFilter]);
 
-  const openDetails = (invoice: Invoice) => {
-    setSelectedNumber(invoice.number);
+  const filteredRepairJobs = useMemo(() => {
+    const term = repairSearch.trim().toLowerCase();
+    return repairJobs.filter((job) => {
+      if (job.statusCode === "CANCELLED") return false;
+      if (!term) return true;
+      return [job.id, job.customer, job.phone, job.reg, job.description, job.mechanic].some((value) =>
+        value?.toLowerCase().includes(term),
+      );
+    });
+  }, [repairJobs, repairSearch]);
+
+  const directSubtotal = directLines.reduce((sum, line) => sum + line.quantity * line.unitPrice, 0);
+  const directTotal = Math.max(0, directSubtotal - directDiscount);
+
+  async function fetchInvoices(): Promise<Invoice[] | null> {
+    const res = await fetch(`${API_URL}/sales/invoices`, { credentials: "include" });
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data?.success) {
+      notify(data?.message || "Unable to load invoices.");
+      return null;
+    }
+    return Array.isArray(data.data) ? (data.data as Invoice[]) : [];
+  }
+
+  async function loadInvoices() {
+    const list = await fetchInvoices();
+    if (list) {
+      setInvoices(list);
+      setSelectedId((current) => current || list[0]?.numericId || "");
+    }
+    setLoaded(true);
+  }
+
+  async function loadRepairJobs() {
+    try {
+      const res = await fetch(`${API_URL}/sales/repair-jobs`, { credentials: "include" });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setRepairJobs(Array.isArray(data.data) ? data.data : []);
+      } else {
+        notify(data.message || "Unable to load repair jobs.");
+      }
+    } catch {
+      notify("Unable to reach the server. Please check the backend.");
+    } finally {
+      setRepairJobsLoaded(true);
+    }
+  }
+
+  async function loadDirectLookups() {
+    try {
+      const [customersRes, partsRes] = await Promise.all([
+        fetch(`${API_URL}/customers`, { credentials: "include" }),
+        fetch(`${API_URL}/sales/parts`, { credentials: "include" }),
+      ]);
+      const customersData = await customersRes.json().catch(() => null);
+      const partsData = await partsRes.json().catch(() => null);
+
+      if (customersRes.ok && customersData?.success) {
+        const rows = Array.isArray(customersData.data) ? customersData.data : [];
+        setCustomers(
+          rows.map((row: any) => ({
+            id: row.numericId,
+            name: row.name,
+            phone: row.phone,
+          })),
+        );
+      }
+      if (partsRes.ok && partsData?.success) {
+        const rows = Array.isArray(partsData.data) ? (partsData.data as PartOption[]) : [];
+        setParts(rows);
+        setSelectedPartKey((current) => current || (rows[0] ? `${rows[0].id}::BRAND_NEW` : ""));
+      }
+    } catch {
+      notify("Unable to load customer and part lists.");
+    } finally {
+      setLookupsLoaded(true);
+    }
+  }
+
+  useEffect(() => {
+    void loadInvoices();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (mode === "repair") void loadRepairJobs();
+    if (mode === "direct" && !lookupsLoaded) void loadDirectLookups();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode]);
+
+  function replaceInvoice(invoice: Invoice) {
+    setInvoices((items) => {
+      const exists = items.some((item) => item.numericId === invoice.numericId);
+      return exists
+        ? items.map((item) => (item.numericId === invoice.numericId ? invoice : item))
+        : [invoice, ...items];
+    });
+    setSelectedId(invoice.numericId);
+  }
+
+  function openDetails(invoice: Invoice) {
+    setSelectedId(invoice.numericId);
     setActionInvoice(null);
+    setEditing(null);
     setMode("details");
     window.scrollTo({ top: 0, behavior: "smooth" });
-  };
+  }
 
-  const openPayment = (invoice = selected) => {
-    if (invoice.status === "Paid") {
-      notify(`${invoice.number} is already fully paid`);
+  async function openInvoiceById(id: string) {
+    const existing = invoices.find((invoice) => invoice.numericId === id);
+    if (existing) {
+      openDetails(existing);
       return;
     }
-    setSelectedNumber(invoice.number);
-    setPaymentAmount(Math.max(0, invoice.total - invoice.paid));
+    try {
+      const res = await fetch(`${API_URL}/sales/invoices/${id}`, { credentials: "include" });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        notify(data.message || "Unable to load the invoice.");
+        return;
+      }
+      replaceInvoice(data.data);
+      openDetails(data.data);
+    } catch {
+      notify("Unable to reach the server.");
+    }
+  }
+
+  function openPayment(invoice = selected) {
+    if (!invoice) return;
+    if (invoice.status === "PAID") {
+      notify(`${invoice.id} is already fully paid`);
+      return;
+    }
+    if (invoice.status === "CANCELLED") {
+      notify(`${invoice.id} is cancelled and cannot receive payments`);
+      return;
+    }
+    setSelectedId(invoice.numericId);
+    setPaymentAmount(Math.max(0, invoice.balance));
     setPaymentReference("");
+    setPaymentNotes("");
+    setPaymentDate(todayInput());
+    setPaymentMethod(invoice.method || "Cash");
     setActionInvoice(null);
     setPaymentOpen(true);
-  };
+  }
 
-  const recordPayment = (event: FormEvent) => {
+  async function recordPayment(event: FormEvent) {
     event.preventDefault();
-    const invoice = invoices.find((item) => item.number === selectedNumber)!;
-    const balance = invoice.total - invoice.paid;
-    if (paymentAmount <= 0 || paymentAmount > balance) {
-      notify(`Payment must be between LKR 1 and ${formatLkr(balance)}`);
+    if (!selected) return;
+    if (paymentAmount <= 0 || paymentAmount > selected.balance) {
+      notify(`Payment must be between LKR 1 and ${formatLkr(selected.balance)}`);
       return;
     }
-    setInvoices((items) =>
-      items.map((item) => {
-        if (item.number !== selectedNumber) return item;
-        const paid = item.paid + paymentAmount;
-        return {
-          ...item,
-          paid,
+    setBusy(true);
+    try {
+      const res = await fetch(`${API_URL}/sales/invoices/${selected.numericId}/payments`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          amount: paymentAmount,
           method: paymentMethod,
-          status: paid >= item.total ? "Paid" : "Partially Paid",
-        };
+          reference: paymentReference,
+          notes: paymentNotes,
+          date: paymentDate,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        notify(data.message || "Unable to record the payment.");
+        return;
+      }
+      replaceInvoice(data.data);
+      setPaymentOpen(false);
+      notify(`${formatLkr(paymentAmount)} payment recorded for ${selected.id}`);
+      await loadInvoices();
+    } catch {
+      notify("Unable to reach the server.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function createRepairInvoice(job: RepairJobOption) {
+    if (job.invoiceId) {
+      await openInvoiceById(job.invoiceId);
+      return;
+    }
+    setBusyJob(job.numericId);
+    try {
+      const res = await fetch(`${API_URL}/sales/invoices/repair-jobs/${job.numericId}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({}),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        notify(data.message || "Unable to create the repair invoice.");
+        return;
+      }
+      const invoice = data.data as Invoice;
+      replaceInvoice(invoice);
+      setEditing(invoice);
+      setEditorDiscount(invoice.discount);
+      setEditorAdditional(invoice.additionalCharges);
+      setEditorNotes(invoice.notes);
+      setMode("invoice");
+      notify(`${invoice.id} created for ${job.id}`);
+      await loadRepairJobs();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } catch {
+      notify("Unable to reach the server.");
+    } finally {
+      setBusyJob(null);
+    }
+  }
+
+  async function saveAdjustments(openAfter: boolean) {
+    if (!editing) return;
+    setBusy(true);
+    try {
+      const res = await fetch(`${API_URL}/sales/invoices/${editing.numericId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          discount: editorDiscount,
+          additionalCharges: editorAdditional,
+          notes: editorNotes,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        notify(data.message || "Unable to save invoice adjustments.");
+        return;
+      }
+      replaceInvoice(data.data);
+      if (openAfter) {
+        openDetails(data.data);
+      } else {
+        setEditing(data.data);
+        notify("Invoice adjustments saved.");
+      }
+    } catch {
+      notify("Unable to reach the server.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function addDirectPart() {
+    const [partId, condition] = selectedPartKey.split("::") as [
+      string,
+      "BRAND_NEW" | "RECONDITIONED",
+    ];
+    const part = parts.find((item) => item.id === partId);
+    if (!part) return;
+    const available = condition === "BRAND_NEW" ? part.newQty : part.reconQty;
+    if (available < 1) {
+      notify(`${part.name} is out of ${condition === "BRAND_NEW" ? "brand new" : "reconditioned"} stock`);
+      return;
+    }
+    setDirectLines((lines) => {
+      const index = lines.findIndex(
+        (line) => line.partId === partId && line.condition === condition,
+      );
+      if (index >= 0) {
+        const next = [...lines];
+        const line = next[index];
+        if (line.quantity + 1 > available) {
+          notify(`Only ${available} units are available for ${part.name}`);
+          return lines;
+        }
+        next[index] = { ...line, quantity: line.quantity + 1 };
+        return next;
+      }
+      return [
+        ...lines,
+        {
+          partId,
+          code: part.code,
+          name: part.name,
+          condition,
+          quantity: 1,
+          unitPrice: part.sellingPrice,
+          available,
+        },
+      ];
+    });
+  }
+
+  function updateDirectQuantity(index: number, value: number) {
+    setDirectLines((lines) =>
+      lines.map((line, lineIndex) => {
+        if (lineIndex !== index) return line;
+        const quantity = Math.max(1, Math.min(line.available, Math.floor(value) || 1));
+        return { ...line, quantity };
       }),
     );
-    setPaymentOpen(false);
-    notify(`${formatLkr(paymentAmount)} payment recorded for ${selectedNumber}`);
-  };
+  }
 
-  const currentLines = mode === "direct" ? directLines : invoiceLines;
-  const subtotal = currentLines.reduce((sum, line) => sum + line.quantity * line.price, 0);
-  const taxable = Math.max(0, subtotal - discount + additional);
-  const tax = taxable * (taxRate / 100);
-  const grandTotal = taxable + tax;
+  function updateDirectPrice(index: number, value: number) {
+    setDirectLines((lines) =>
+      lines.map((line, lineIndex) =>
+        lineIndex === index ? { ...line, unitPrice: Math.max(0, value) } : line,
+      ),
+    );
+  }
 
-  const updateQuantity = (index: number, quantity: number) => {
-    const line = currentLines[index];
-    if (mode === "direct") {
-      const available = getStockBalance(line.code, line.condition!, line.available ?? 0);
-      if (quantity > available) {
-        notify(`Only ${available} ${line.condition?.toLowerCase()} units are available`);
+  async function createDirectSale(event: FormEvent) {
+    event.preventDefault();
+    if (!directLines.length) {
+      notify("Add at least one part before generating the invoice.");
+      return;
+    }
+    if (customerMode === "existing" && !selectedCustomerId) {
+      notify("Please select a customer.");
+      return;
+    }
+    if (customerMode === "new" && (!walkInName.trim() || !walkInPhone.trim())) {
+      notify("Customer name and phone number are required.");
+      return;
+    }
+
+    setDirectSubmitting(true);
+    try {
+      const res = await fetch(`${API_URL}/sales`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          ...(customerMode === "existing"
+            ? { customerId: selectedCustomerId }
+            : { customerName: walkInName.trim(), phone: walkInPhone.trim() }),
+          items: directLines.map((line) => ({
+            partId: line.partId,
+            condition: line.condition,
+            quantity: line.quantity,
+            unitPrice: line.unitPrice,
+          })),
+          discount: directDiscount,
+          notes: directNotes,
+          status: "COMPLETED",
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        notify(data.message || "Unable to create the direct sale invoice.");
         return;
       }
-      setDirectLines((items) =>
-        items.map((item, itemIndex) =>
-          itemIndex === index ? { ...item, quantity: Math.max(1, quantity), available } : item,
-        ),
-      );
-    } else {
-      setInvoiceLines((items) =>
-        items.map((item, itemIndex) =>
-          itemIndex === index ? { ...item, quantity: Math.max(1, quantity) } : item,
-        ),
-      );
-    }
-  };
 
-  const addPart = () => {
-    const [code, condition] = selectedPart.split(/-(?=[^-]+$)/) as [string, StockCondition];
-    const cataloguePart = partsCatalogue.find(
-      (part) => part.code === code && part.condition === condition,
-    );
-    if (!cataloguePart) return;
-    const available = getStockBalance(
-      cataloguePart.code,
-      cataloguePart.condition!,
-      cataloguePart.available ?? 0,
-    );
-    if (available < 1) {
-      notify(`${cataloguePart.description} is out of ${condition.toLowerCase()} stock`);
-      return;
-    }
-    const existing = directLines.findIndex(
-      (line) => line.code === cataloguePart.code && line.condition === cataloguePart.condition,
-    );
-    if (existing >= 0) {
-      updateQuantity(existing, directLines[existing].quantity + 1);
-      return;
-    }
-    setDirectLines((items) => [...items, { ...cataloguePart, available }]);
-  };
-
-  const generateInvoice = () => {
-    if (!currentLines.length) {
-      notify("Add at least one item before generating the invoice");
-      return;
-    }
-    setConfirmGenerate(true);
-  };
-
-  const finalizeInvoice = () => {
-    if (mode === "direct") {
-      const result = deductStock(
-        directLines.map((line) => ({
-          code: line.code,
-          condition: line.condition!,
-          quantity: line.quantity,
-          fallback: line.available ?? 0,
-        })),
-      );
-      if (!result.ok) {
-        setConfirmGenerate(false);
-        notify(`Stock changed. Only ${result.available} units remain for ${result.code}`);
-        return;
+      const saleId = data.data?.numericId as string | undefined;
+      const list = await fetchInvoices();
+      if (list) {
+        setInvoices(list);
+        const invoice = saleId ? list.find((item) => item.saleId === saleId) : undefined;
+        if (invoice) {
+          openDetails(invoice);
+          notify(`${invoice.id} created and stock deducted.`);
+        } else {
+          notify(`${data.data?.id ?? "Sale"} completed and stock deducted.`);
+          setMode("list");
+        }
       }
+      setDirectLines([]);
+      setDirectDiscount(0);
+      setDirectNotes("");
+    } catch {
+      notify("Unable to reach the server.");
+    } finally {
+      setDirectSubmitting(false);
     }
-    const newInvoice: Invoice = {
-      number: "INV-2100",
-      date: "24 May 2026",
-      customer: mode === "direct" ? "Sachini Fernando" : selectedRepair.customer,
-      phone: mode === "direct" ? "071 680 2240" : selectedRepair.phone,
-      vehicle: mode === "direct" ? "—" : selectedRepair.vehicle,
-      type: mode === "direct" ? "Direct Sale" : "Repair Invoice",
-      subtotal,
-      discount,
-      total: grandTotal,
-      paid: 0,
-      status: "Unpaid",
-      method: "Cash",
-    };
-    setInvoices((items) => [newInvoice, ...items.filter((item) => item.number !== "INV-2100")]);
-    setSelectedNumber(newInvoice.number);
-    setConfirmGenerate(false);
-    setMode("details");
-    notify(
-      `${newInvoice.number} generated successfully${newInvoice.type === "Direct Sale" ? " and inventory stock deducted" : ""}`,
-    );
-  };
+  }
 
-  if (mode === "repair" || mode === "direct") {
+  const totalInvoiced = invoices.reduce((sum, invoice) => sum + invoice.total, 0);
+  const totalOutstanding = invoices.reduce(
+    (sum, invoice) => sum + (invoice.status === "CANCELLED" ? 0 : invoice.balance),
+    0,
+  );
+
+  function renderPaymentModal() {
+    if (!paymentOpen || !selected) return null;
+    const balance = selected.balance;
+    return (
+      <div
+        className="modal-backdrop"
+        role="presentation"
+        onMouseDown={() => setPaymentOpen(false)}
+      >
+        <div
+          className="modal-card sales-modal"
+          role="dialog"
+          aria-modal="true"
+          onMouseDown={(event) => event.stopPropagation()}
+        >
+          <button className="modal-close" onClick={() => setPaymentOpen(false)}>
+            <X size={18} />
+          </button>
+          <form onSubmit={recordPayment}>
+            <span className="modal-icon">
+              <Banknote size={23} />
+            </span>
+            <h3>Record Payment</h3>
+            <p>
+              {selected.id} · {selected.customer}
+            </p>
+            <div className="payment-balance">
+              <div>
+                <span>Invoice Total</span>
+                <b>{formatLkr(selected.total)}</b>
+              </div>
+              <div>
+                <span>Already Paid</span>
+                <b>{formatLkr(selected.paid)}</b>
+              </div>
+              <div>
+                <span>Outstanding</span>
+                <strong>{formatLkr(balance)}</strong>
+              </div>
+            </div>
+            <div className="form-grid">
+              <Field label="Amount Paid (LKR)" required>
+                <input
+                  type="number"
+                  min="1"
+                  max={balance}
+                  value={paymentAmount}
+                  onChange={(event) => setPaymentAmount(Number(event.target.value))}
+                  required
+                />
+              </Field>
+              <Field label="Payment Date" required>
+                <input
+                  type="date"
+                  value={paymentDate}
+                  onChange={(event) => setPaymentDate(event.target.value)}
+                  required
+                />
+              </Field>
+              <Field label="Payment Method" required>
+                <Select value={paymentMethod} onChange={(event) => setPaymentMethod(event.target.value)}>
+                  <option>Cash</option>
+                  <option>Card</option>
+                  <option>Bank Transfer</option>
+                  <option>Cheque</option>
+                  <option>Other</option>
+                </Select>
+              </Field>
+              <Field label="Reference Number">
+                <input
+                  value={paymentReference}
+                  onChange={(event) => setPaymentReference(event.target.value)}
+                  placeholder="Receipt or transfer reference"
+                />
+              </Field>
+              <Field label="Notes" wide>
+                <textarea
+                  value={paymentNotes}
+                  onChange={(event) => setPaymentNotes(event.target.value)}
+                  placeholder="Optional payment notes..."
+                />
+              </Field>
+            </div>
+            {paymentAmount > 0 && paymentAmount < balance && (
+              <div className="partial-payment-note">
+                <AlertCircle size={14} /> Partial payment: {formatLkr(balance - paymentAmount)} will
+                remain outstanding.
+              </div>
+            )}
+            <div className="modal-actions">
+              <button type="button" onClick={() => setPaymentOpen(false)}>
+                Cancel
+              </button>
+              <button type="submit" disabled={busy}>
+                {busy ? "Saving…" : "Record Payment"}
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
+  /* ------------------------------ Repair jobs ------------------------------ */
+
+  if (mode === "repair") {
     return (
       <main className="dashboard repair-page sales-page">
         <div className="repair-subheader">
@@ -579,71 +798,356 @@ export default function SalesInvoices({ notify }: { notify: (message: string) =>
             <ArrowLeft size={17} />
           </button>
           <div>
-            <span>Sales & Invoices / New Invoice</span>
-            <h2>{mode === "repair" ? "Create Repair Invoice" : "Create Direct Sales Invoice"}</h2>
-            <p>
-              {mode === "repair"
-                ? "Load a completed repair job and review all billable charges."
-                : "Sell spare parts directly with live condition-level stock validation."}
-            </p>
+            <span>Sales &amp; Invoices / Repair Billing</span>
+            <h2>Billable Repair Jobs</h2>
+            <p>Create an invoice from a repair job or open the invoice that already exists.</p>
           </div>
-          <span className="draft-indicator">INV-2100 · Draft</span>
+          <span className="draft-indicator">{filteredRepairJobs.length} jobs</span>
+        </div>
+
+        <section className="panel">
+          <div className="sales-filters">
+            <label className="job-search">
+              <Search size={15} />
+              <input
+                value={repairSearch}
+                onChange={(event) => setRepairSearch(event.target.value)}
+                placeholder="Search job, customer, vehicle or mechanic..."
+              />
+              {repairSearch && (
+                <button onClick={() => setRepairSearch("")}>
+                  <X size={13} />
+                </button>
+              )}
+            </label>
+            <button className="filter-button" title="Refresh" onClick={() => void loadRepairJobs()}>
+              <Filter size={15} />
+            </button>
+          </div>
+          <div className="repair-table-heading">
+            <div>
+              <h3>Repair Jobs Ready for Billing</h3>
+              <p>
+                Showing {filteredRepairJobs.length} of {repairJobs.length} jobs
+              </p>
+            </div>
+          </div>
+          <div className="table-scroll">
+            <table className="repair-table sales-table">
+              <thead>
+                <tr>
+                  <th>Job ID</th>
+                  <th>Customer</th>
+                  <th>Vehicle</th>
+                  <th>Description</th>
+                  <th>Mechanic</th>
+                  <th>Job Status</th>
+                  <th>Estimated Cost</th>
+                  <th>Created</th>
+                  <th>Invoice</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {filteredRepairJobs.map((job) => (
+                  <tr key={job.numericId}>
+                    <td>
+                      <b>{job.id}</b>
+                    </td>
+                    <td>
+                      <button className="inventory-code" onClick={() => void createRepairInvoice(job)}>
+                        {job.customer}
+                      </button>
+                      <small>{job.phone}</small>
+                    </td>
+                    <td>
+                      {job.reg ? <span className="reg-plate">{job.reg}</span> : "—"}
+                      <small>{job.model}</small>
+                    </td>
+                    <td>{job.description || "—"}</td>
+                    <td>{job.mechanic}</td>
+                    <td>{job.status}</td>
+                    <td>
+                      <b>{formatLkr(job.cost)}</b>
+                    </td>
+                    <td>{job.date}</td>
+                    <td>
+                      {job.invoiceId ? (
+                        <button
+                          className="inventory-code"
+                          onClick={() => void openInvoiceById(job.invoiceId as string)}
+                        >
+                          {job.invoiceCode}
+                        </button>
+                      ) : (
+                        <span className="payment-status draft">
+                          <i />
+                          Not Invoiced
+                        </span>
+                      )}
+                    </td>
+                    <td className="action-cell">
+                      {job.invoiceId ? (
+                        <button
+                          className="view-invoice-button"
+                          onClick={() => void openInvoiceById(job.invoiceId as string)}
+                        >
+                          <Eye size={14} /> View Invoice
+                        </button>
+                      ) : (
+                        <button
+                          className="view-invoice-button"
+                          onClick={() => void createRepairInvoice(job)}
+                          disabled={busyJob === job.numericId}
+                        >
+                          <FilePlus2Icon /> {busyJob === job.numericId ? "Creating…" : "Create Invoice"}
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+                {!filteredRepairJobs.length && (
+                  <tr>
+                    <td colSpan={10} className="no-jobs">
+                      <Wrench size={24} />
+                      <b>{repairJobsLoaded ? "No repair jobs found" : "Loading repair jobs…"}</b>
+                      <span>Newly created repair jobs appear here automatically.</span>
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    );
+  }
+
+  /* --------------------------- Repair invoice editor ------------------------ */
+
+  if (mode === "invoice" && editing) {
+    const subtotal = editing.items.reduce((sum, line) => sum + line.subtotal, 0);
+    const total = Math.max(0, subtotal - editorDiscount + editorAdditional);
+    return (
+      <main className="dashboard repair-page sales-page">
+        <div className="repair-subheader">
+          <button className="back-button" onClick={() => setMode("repair")}>
+            <ArrowLeft size={17} />
+          </button>
+          <div>
+            <span>Sales &amp; Invoices / {editing.id}</span>
+            <h2>
+              {editing.id} <PaymentBadge status={editing.status} label={editing.statusLabel} />
+            </h2>
+            <p>Loaded from repair job {editing.repairJobCode || editing.repairJobId || "—"}.</p>
+          </div>
+          <span className="draft-indicator">{editing.statusLabel}</span>
         </div>
 
         <div className="invoice-create-layout">
           <div>
-            {mode === "repair" ? (
-              <section className="form-card">
-                <div className="form-card-title">
-                  <span>
-                    <Wrench size={19} />
-                  </span>
-                  <div>
-                    <h3>Completed Repair Job</h3>
-                    <p>Select a job to load the customer, vehicle, labour and parts used.</p>
-                  </div>
+            <section className="form-card">
+              <div className="form-card-title">
+                <span>
+                  <Wrench size={19} />
+                </span>
+                <div>
+                  <h3>Repair Job Charges</h3>
+                  <p>Parts and labour are loaded from the linked repair job.</p>
                 </div>
-                <Field label="Select Completed Job" required>
-                  <Select
-                    value={repairJobId}
-                    onChange={(event) => {
-                      const job = completedJobs.find((item) => item.id === event.target.value)!;
-                      setRepairJobId(job.id);
-                      setInvoiceLines(job.lines);
-                      setDiscount(0);
-                    }}
-                  >
-                    <option value="JOB-1040">JOB-1040 — Nimal Perera — CAA-4587</option>
-                    <option value="JOB-1044">JOB-1044 — Fathima Rizna — KX-1945</option>
-                    <option value="JOB-1038">JOB-1038 — Lanka Fresh Foods — WP PV-8804</option>
-                  </Select>
+              </div>
+              <div className="loaded-job">
+                <div>
+                  <span>Customer</span>
+                  <b>{editing.customer}</b>
+                  <small>{editing.phone}</small>
+                </div>
+                <div>
+                  <span>Vehicle</span>
+                  <b>{editing.vehicleModel || "Vehicle"}</b>
+                  <small>{editing.vehicle || "—"}</small>
+                </div>
+                <div>
+                  <span>Job Status</span>
+                  <b className="completed-copy">
+                    <Check size={13} /> {editing.repairJobStatusLabel || "—"}
+                  </b>
+                  <small>{editing.mechanic || "Unassigned"}</small>
+                </div>
+                <div>
+                  <span>Billable Items</span>
+                  <b>{editing.items.length}</b>
+                  <small>Synced automatically</small>
+                </div>
+              </div>
+            </section>
+
+            <section className="form-card invoice-items-card">
+              <div className="form-card-title">
+                <span>
+                  <ReceiptText size={19} />
+                </span>
+                <div>
+                  <h3>Services, Labour &amp; Parts</h3>
+                  <p>Issued parts and recorded labour lines for this job.</p>
+                </div>
+              </div>
+              <div className="table-scroll">
+                <table className="invoice-lines-table">
+                  <thead>
+                    <tr>
+                      <th>Item Description</th>
+                      <th>Code / Type</th>
+                      <th>Quantity</th>
+                      <th>Unit Price</th>
+                      <th>Total</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {editing.items.map((line) => (
+                      <tr key={line.id}>
+                        <td>
+                          <b>{line.description}</b>
+                        </td>
+                        <td>
+                          <b>{line.code || "—"}</b>
+                          <small>{line.kind}</small>
+                        </td>
+                        <td>{line.quantity}</td>
+                        <td>{formatLkr(line.unitPrice)}</td>
+                        <td>
+                          <b>{formatLkr(line.subtotal)}</b>
+                        </td>
+                      </tr>
+                    ))}
+                    {!editing.items.length && (
+                      <tr>
+                        <td colSpan={5} className="empty-invoice-lines">
+                          No billable items were found on this job.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            <section className="form-card">
+              <div className="form-card-title">
+                <span>
+                  <CalendarDays size={19} />
+                </span>
+                <div>
+                  <h3>Invoice Adjustments</h3>
+                  <p>Discount and additional charges are applied to the synced subtotal.</p>
+                </div>
+              </div>
+              <div className="form-grid form-grid-3">
+                <Field label="Discount (LKR)">
+                  <input
+                    min="0"
+                    type="number"
+                    value={editorDiscount}
+                    onChange={(event) => setEditorDiscount(Math.max(0, Number(event.target.value)))}
+                  />
                 </Field>
-                <div className="loaded-job">
-                  <div>
-                    <span>Customer</span>
-                    <b>{selectedRepair.customer}</b>
-                    <small>{selectedRepair.phone}</small>
-                  </div>
-                  <div>
-                    <span>Vehicle</span>
-                    <b>{selectedRepair.model}</b>
-                    <small>{selectedRepair.vehicle}</small>
-                  </div>
-                  <div>
-                    <span>Job Status</span>
-                    <b className="completed-copy">
-                      <Check size={13} /> Completed
-                    </b>
-                    <small>Completed {selectedRepair.completed}</small>
-                  </div>
-                  <div>
-                    <span>Job Total</span>
-                    <b>{formatLkr(subtotal)}</b>
-                    <small>4 billable items</small>
-                  </div>
+                <Field label="Additional Charges (LKR)">
+                  <input
+                    min="0"
+                    type="number"
+                    value={editorAdditional}
+                    onChange={(event) => setEditorAdditional(Math.max(0, Number(event.target.value)))}
+                  />
+                </Field>
+                <Field label="Reference">
+                  <input value={editing.repairJobCode || ""} readOnly />
+                </Field>
+                <Field label="Notes / Terms" wide>
+                  <textarea
+                    value={editorNotes}
+                    onChange={(event) => setEditorNotes(event.target.value)}
+                    placeholder="Optional invoice notes..."
+                  />
+                </Field>
+              </div>
+            </section>
+          </div>
+
+          <aside className="invoice-summary-aside">
+            <article className="detail-card">
+              <div className="detail-card-title">
+                <h3>Invoice Summary</h3>
+              </div>
+              <div className="invoice-calculation">
+                <div>
+                  <span>Subtotal</span>
+                  <b>{formatLkr(subtotal)}</b>
                 </div>
-              </section>
-            ) : (
+                <div>
+                  <span>Discount</span>
+                  <b className="discount-copy">− {formatLkr(Math.min(editorDiscount, subtotal))}</b>
+                </div>
+                <div>
+                  <span>Additional Charges</span>
+                  <b>+ {formatLkr(editorAdditional)}</b>
+                </div>
+                <div className="grand-total">
+                  <span>Grand Total</span>
+                  <strong>{formatLkr(total)}</strong>
+                </div>
+                <div>
+                  <span>Paid</span>
+                  <b>{formatLkr(editing.paid)}</b>
+                </div>
+                <div>
+                  <span>Balance</span>
+                  <b>{formatLkr(Math.max(0, total - editing.paid))}</b>
+                </div>
+              </div>
+            </article>
+          </aside>
+        </div>
+
+        <div className="form-actions invoice-form-actions">
+          <button type="button" onClick={() => setMode("repair")}>
+            Back to Jobs
+          </button>
+          <button type="button" onClick={() => openDetails(editing)}>
+            <Eye size={15} /> Open Invoice
+          </button>
+          <button
+            className="primary-action"
+            type="button"
+            onClick={() => void saveAdjustments(true)}
+            disabled={busy}
+          >
+            <Save size={15} /> {busy ? "Saving…" : "Save & Open Invoice"}
+          </button>
+        </div>
+      </main>
+    );
+  }
+
+  /* ------------------------------- Direct sale ------------------------------ */
+
+  if (mode === "direct") {
+    return (
+      <main className="dashboard repair-page sales-page">
+        <div className="repair-subheader">
+          <button className="back-button" onClick={() => setMode("list")}>
+            <ArrowLeft size={17} />
+          </button>
+          <div>
+            <span>Sales &amp; Invoices / New Invoice</span>
+            <h2>Create Direct Sales Invoice</h2>
+            <p>Sell spare parts directly with live condition-level stock validation.</p>
+          </div>
+          <span className="draft-indicator">Direct Sale</span>
+        </div>
+
+        <form onSubmit={createDirectSale}>
+          <div className="invoice-create-layout">
+            <div>
               <section className="form-card">
                 <div className="form-card-title">
                   <span>
@@ -671,129 +1175,122 @@ export default function SalesInvoices({ notify }: { notify: (message: string) =>
                   </button>
                 </div>
                 <div className="form-grid">
-                  {customerMode === "existing" && (
+                  {customerMode === "existing" ? (
                     <Field label="Select Customer" required wide>
-                      <Select>
-                        <option>Sachini Fernando — 071 680 2240</option>
-                        <option>Chamika Dias — 077 819 4432</option>
-                        <option>Walk-in Customer</option>
+                      <Select
+                        value={selectedCustomerId}
+                        onChange={(event) => setSelectedCustomerId(event.target.value)}
+                      >
+                        <option value="">Select a customer…</option>
+                        {customers.map((customer) => (
+                          <option key={customer.id} value={customer.id}>
+                            {customer.name} — {customer.phone}
+                          </option>
+                        ))}
                       </Select>
                     </Field>
+                  ) : (
+                    <>
+                      <Field label="Customer Name" required>
+                        <input
+                          value={walkInName}
+                          onChange={(event) => setWalkInName(event.target.value)}
+                          placeholder="Full name"
+                        />
+                      </Field>
+                      <Field label="Phone Number" required>
+                        <input
+                          value={walkInPhone}
+                          onChange={(event) => setWalkInPhone(event.target.value)}
+                          placeholder="07X XXX XXXX"
+                        />
+                      </Field>
+                    </>
                   )}
-                  <Field label="Customer Name" required>
-                    <input
-                      defaultValue={customerMode === "existing" ? "Sachini Fernando" : ""}
-                      required
-                      placeholder="Full name"
-                    />
-                  </Field>
-                  <Field label="Phone Number">
-                    <input
-                      defaultValue={customerMode === "existing" ? "071 680 2240" : ""}
-                      placeholder="07X XXX XXXX"
-                    />
-                  </Field>
-                  <Field label="Address" wide>
-                    <input
-                      defaultValue={customerMode === "existing" ? "18, Lake Road, Maharagama" : ""}
-                      placeholder="Customer address"
-                    />
-                  </Field>
                 </div>
               </section>
-            )}
 
-            <section className="form-card invoice-items-card">
-              <div className="form-card-title">
-                <span>{mode === "repair" ? <ReceiptText size={19} /> : <Package size={19} />}</span>
-                <div>
-                  <h3>{mode === "repair" ? "Services, Labour & Parts" : "Spare Parts"}</h3>
-                  <p>
-                    {mode === "repair"
-                      ? "Charges loaded from the selected repair job."
-                      : "Add one or more available inventory items."}
-                  </p>
+              <section className="form-card invoice-items-card">
+                <div className="form-card-title">
+                  <span>
+                    <Package size={19} />
+                  </span>
+                  <div>
+                    <h3>Spare Parts</h3>
+                    <p>Add one or more available inventory items.</p>
+                  </div>
                 </div>
-              </div>
-              {mode === "direct" && (
                 <div className="part-selector">
                   <label>
                     <Search size={15} />
-                    <select value={selectedPart} onChange={(e) => setSelectedPart(e.target.value)}>
-                      {partsCatalogue.map((part) => {
-                        const available = getStockBalance(
-                          part.code,
-                          part.condition!,
-                          part.available ?? 0,
-                        );
-                        return (
-                          <option
-                            key={`${part.code}-${part.condition}`}
-                            value={`${part.code}-${part.condition}`}
-                          >
-                            {part.description} · {part.code} · {part.condition} ({available}{" "}
-                            available)
-                          </option>
-                        );
-                      })}
+                    <select
+                      value={selectedPartKey}
+                      onChange={(event) => setSelectedPartKey(event.target.value)}
+                    >
+                      {parts.map((part) => (
+                        <option key={`${part.id}::BRAND_NEW`} value={`${part.id}::BRAND_NEW`}>
+                          {part.name} · {part.code} · Brand New ({part.newQty} available)
+                        </option>
+                      ))}
+                      {parts.map((part) => (
+                        <option
+                          key={`${part.id}::RECONDITIONED`}
+                          value={`${part.id}::RECONDITIONED`}
+                        >
+                          {part.name} · {part.code} · Reconditioned ({part.reconQty} available)
+                        </option>
+                      ))}
                     </select>
                     <ChevronDown size={14} />
                   </label>
-                  <button type="button" onClick={addPart}>
+                  <button type="button" onClick={addDirectPart}>
                     <Plus size={15} /> Add Part
                   </button>
                 </div>
-              )}
-              <div className="table-scroll">
-                <table className="invoice-lines-table">
-                  <thead>
-                    <tr>
-                      <th>Item Description</th>
-                      <th>Code / Type</th>
-                      {mode === "direct" && <th>Condition</th>}
-                      {mode === "direct" && <th>Available</th>}
-                      <th>Quantity</th>
-                      <th>Unit Price</th>
-                      <th>Total</th>
-                      {mode === "direct" && <th />}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {currentLines.map((line, index) => {
-                      const available = line.condition
-                        ? getStockBalance(line.code, line.condition, line.available ?? 0)
-                        : undefined;
-                      return (
-                        <tr key={`${line.code}-${line.condition ?? index}`}>
+                <div className="table-scroll">
+                  <table className="invoice-lines-table">
+                    <thead>
+                      <tr>
+                        <th>Item Description</th>
+                        <th>Code / Type</th>
+                        <th>Condition</th>
+                        <th>Available</th>
+                        <th>Quantity</th>
+                        <th>Unit Price</th>
+                        <th>Total</th>
+                        <th />
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {directLines.map((line, index) => (
+                        <tr key={`${line.partId}-${line.condition}`}>
                           <td>
-                            <b>{line.description}</b>
+                            <b>{line.name}</b>
                           </td>
                           <td>
                             <b>{line.code}</b>
-                            <small>{line.kind}</small>
+                            <small>Part</small>
                           </td>
-                          {mode === "direct" && (
-                            <td>
-                              <span
-                                className={`condition-badge ${line.condition === "New" ? "new" : "recon"}`}
-                              >
-                                {line.condition}
-                              </span>
-                            </td>
-                          )}
-                          {mode === "direct" && (
-                            <td>
-                              <b className={available! <= 2 ? "low-copy" : ""}>{available} units</b>
-                            </td>
-                          )}
+                          <td>
+                            <span
+                              className={`condition-badge ${line.condition === "BRAND_NEW" ? "new" : "recon"}`}
+                            >
+                              {line.condition === "BRAND_NEW" ? "Brand New" : "Reconditioned"}
+                            </span>
+                          </td>
+                          <td>
+                            <b className={line.available <= 2 ? "low-copy" : ""}>
+                              {line.available} units
+                            </b>
+                          </td>
                           <td>
                             <input
                               className="quantity-input"
                               type="number"
                               min="1"
-                              max={available}
+                              max={line.available}
                               value={line.quantity}
-                              onChange={(e) => updateQuantity(index, Number(e.target.value))}
+                              onChange={(event) => updateDirectQuantity(index, Number(event.target.value))}
                             />
                           </td>
                           <td>
@@ -802,138 +1299,91 @@ export default function SalesInvoices({ notify }: { notify: (message: string) =>
                               <input
                                 type="number"
                                 min="0"
-                                value={line.price}
-                                onChange={(e) => {
-                                  const price = Number(e.target.value);
-                                  if (mode === "direct")
-                                    setDirectLines((items) =>
-                                      items.map((item, i) =>
-                                        i === index ? { ...item, price } : item,
-                                      ),
-                                    );
-                                  else
-                                    setInvoiceLines((items) =>
-                                      items.map((item, i) =>
-                                        i === index ? { ...item, price } : item,
-                                      ),
-                                    );
-                                }}
+                                value={line.unitPrice}
+                                onChange={(event) => updateDirectPrice(index, Number(event.target.value))}
                               />
                             </div>
                           </td>
                           <td>
-                            <b>{formatLkr(line.quantity * line.price)}</b>
+                            <b>{formatLkr(line.quantity * line.unitPrice)}</b>
                           </td>
-                          {mode === "direct" && (
-                            <td>
-                              <button
-                                className="remove-line"
-                                type="button"
-                                onClick={() =>
-                                  setDirectLines((items) => items.filter((_, i) => i !== index))
-                                }
-                              >
-                                <Trash2 size={14} />
-                              </button>
-                            </td>
-                          )}
+                          <td>
+                            <button
+                              className="remove-line"
+                              type="button"
+                              onClick={() =>
+                                setDirectLines((lines) => lines.filter((_, lineIndex) => lineIndex !== index))
+                              }
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          </td>
                         </tr>
-                      );
-                    })}
-                    {!currentLines.length && (
-                      <tr>
-                        <td colSpan={8} className="empty-invoice-lines">
-                          Add a spare part to begin the invoice.
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </section>
+                      ))}
+                      {!directLines.length && (
+                        <tr>
+                          <td colSpan={8} className="empty-invoice-lines">
+                            Add a spare part to begin the invoice.
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
 
-            <section className="form-card">
-              <div className="form-card-title">
-                <span>
-                  <CalendarDays size={19} />
-                </span>
-                <div>
-                  <h3>Invoice Details</h3>
-                  <p>Set dates and any applicable adjustments.</p>
+              <section className="form-card">
+                <div className="form-card-title">
+                  <span>
+                    <CalendarDays size={19} />
+                  </span>
+                  <div>
+                    <h3>Invoice Details</h3>
+                    <p>Set the discount and any notes for this direct sale.</p>
+                  </div>
                 </div>
-              </div>
-              <div className="form-grid form-grid-3">
-                <Field label="Invoice Date" required>
-                  <input type="date" defaultValue="2026-05-24" />
-                </Field>
-                <Field label="Due Date" required>
-                  <input type="date" defaultValue="2026-06-07" />
-                </Field>
-                <Field label="Discount (LKR)">
-                  <input
-                    min="0"
-                    type="number"
-                    value={discount}
-                    onChange={(e) => setDiscount(Math.max(0, Number(e.target.value)))}
-                  />
-                </Field>
-                <Field label="Additional Charges (LKR)">
-                  <input
-                    min="0"
-                    type="number"
-                    value={additional}
-                    onChange={(e) => setAdditional(Math.max(0, Number(e.target.value)))}
-                  />
-                </Field>
-                <Field label="Tax">
-                  <Select
-                    value={String(taxRate)}
-                    onChange={(e) => setTaxRate(Number(e.target.value))}
-                  >
-                    <option value="0">No tax</option>
-                    <option value="8">8%</option>
-                    <option value="15">15%</option>
-                  </Select>
-                </Field>
-                <Field label="Reference">
-                  <input value={mode === "repair" ? repairJobId : "Direct counter sale"} readOnly />
-                </Field>
-                <Field label="Notes / Terms" wide>
-                  <textarea defaultValue="Thank you for choosing Chamal Garage. Parts sold are subject to the supplier's warranty terms." />
-                </Field>
-              </div>
-            </section>
-          </div>
+                <div className="form-grid">
+                  <Field label="Discount (LKR)">
+                    <input
+                      min="0"
+                      type="number"
+                      value={directDiscount}
+                      onChange={(event) => setDirectDiscount(Math.max(0, Number(event.target.value)))}
+                    />
+                  </Field>
+                  <Field label="Notes / Terms" wide>
+                    <textarea
+                      value={directNotes}
+                      onChange={(event) => setDirectNotes(event.target.value)}
+                      placeholder="Optional invoice notes..."
+                    />
+                  </Field>
+                </div>
+              </section>
+            </div>
 
-          <aside className="invoice-summary-aside">
-            <article className="detail-card">
-              <div className="detail-card-title">
-                <h3>Invoice Summary</h3>
-              </div>
-              <div className="invoice-calculation">
-                <div>
-                  <span>Subtotal</span>
-                  <b>{formatLkr(subtotal)}</b>
+            <aside className="invoice-summary-aside">
+              <article className="detail-card">
+                <div className="detail-card-title">
+                  <h3>Invoice Summary</h3>
                 </div>
-                <div>
-                  <span>Discount</span>
-                  <b className="discount-copy">− {formatLkr(Math.min(discount, subtotal))}</b>
+                <div className="invoice-calculation">
+                  <div>
+                    <span>Subtotal</span>
+                    <b>{formatLkr(directSubtotal)}</b>
+                  </div>
+                  <div>
+                    <span>Discount</span>
+                    <b className="discount-copy">
+                      − {formatLkr(Math.min(directDiscount, directSubtotal))}
+                    </b>
+                  </div>
+                  <div className="grand-total">
+                    <span>Grand Total</span>
+                    <strong>{formatLkr(directTotal)}</strong>
+                  </div>
                 </div>
-                <div>
-                  <span>Additional Charges</span>
-                  <b>+ {formatLkr(additional)}</b>
-                </div>
-                <div>
-                  <span>Tax ({taxRate}%)</span>
-                  <b>{formatLkr(tax)}</b>
-                </div>
-                <div className="grand-total">
-                  <span>Grand Total</span>
-                  <strong>{formatLkr(grandTotal)}</strong>
-                </div>
-              </div>
-            </article>
-            {mode === "direct" && (
+              </article>
               <article className="stock-deduction-note">
                 <AlertCircle size={17} />
                 <div>
@@ -944,33 +1394,46 @@ export default function SalesInvoices({ notify }: { notify: (message: string) =>
                   </p>
                 </div>
               </article>
-            )}
-          </aside>
-        </div>
-        <div className="form-actions invoice-form-actions">
-          <button type="button" onClick={() => setMode("list")}>
-            Cancel
-          </button>
-          <button type="button" onClick={() => notify("Invoice saved as draft")}>
-            <Save size={15} /> Save Draft
-          </button>
-          <button type="button" onClick={() => notify("Draft invoice sent to printer")}>
-            <Printer size={15} /> Print
-          </button>
-          <button type="button" onClick={() => notify("PDF download prepared")}>
-            <Download size={15} /> Download PDF
-          </button>
-          <button className="primary-action" type="button" onClick={generateInvoice}>
-            <FileCheck2 size={15} /> Generate Invoice
-          </button>
-        </div>
-        {renderModals()}
+            </aside>
+          </div>
+
+          <div className="form-actions invoice-form-actions">
+            <button type="button" onClick={() => setMode("list")}>
+              Cancel
+            </button>
+            <button
+              className="primary-action"
+              type="submit"
+              disabled={directSubmitting || !directLines.length}
+            >
+              <FileCheck2 size={15} /> {directSubmitting ? "Generating…" : "Generate Invoice"}
+            </button>
+          </div>
+        </form>
       </main>
     );
   }
 
+  /* -------------------------------- Details -------------------------------- */
+
   if (mode === "details") {
-    const previewLines = selected.type === "Direct Sale" ? directLines : repairLines;
+    if (!selected) {
+      return (
+        <main className="dashboard repair-page sales-page">
+          <div className="repair-subheader">
+            <button className="back-button" onClick={() => setMode("list")}>
+              <ArrowLeft size={17} />
+            </button>
+            <div>
+              <span>Sales &amp; Invoices</span>
+              <h2>Invoice not found</h2>
+              <p>The invoice may have been removed. Return to the register.</p>
+            </div>
+          </div>
+        </main>
+      );
+    }
+
     return (
       <main className="dashboard repair-page sales-page">
         <div className="repair-subheader detail-header no-print">
@@ -978,11 +1441,16 @@ export default function SalesInvoices({ notify }: { notify: (message: string) =>
             <ArrowLeft size={17} />
           </button>
           <div>
-            <span>Sales & Invoices / {selected.number}</span>
+            <span>
+              Sales &amp; Invoices / {selected.id}
+            </span>
             <h2>
-              {selected.number} <PaymentBadge status={selected.status} />
+              {selected.id} <PaymentBadge status={selected.status} label={selected.statusLabel} />
             </h2>
-            <p>Issued on {selected.date} by Chamal</p>
+            <p>
+              Issued on {selected.date}
+              {selected.repairJobCode ? ` · Repair job ${selected.repairJobCode}` : ""}
+            </p>
           </div>
           <div className="detail-actions">
             <button onClick={() => notify("PDF download prepared")}>
@@ -991,7 +1459,7 @@ export default function SalesInvoices({ notify }: { notify: (message: string) =>
             <button onClick={() => window.print()}>
               <Printer size={15} /> Print
             </button>
-            {selected.status !== "Paid" && (
+            {selected.status !== "PAID" && selected.status !== "CANCELLED" && (
               <button className="primary-action" onClick={() => openPayment(selected)}>
                 <Banknote size={15} /> Record Payment
               </button>
@@ -1013,7 +1481,7 @@ export default function SalesInvoices({ notify }: { notify: (message: string) =>
               </div>
               <div>
                 <h1>INVOICE</h1>
-                <b>{selected.number}</b>
+                <b>{selected.id}</b>
               </div>
             </header>
             <section className="invoice-garage-details">
@@ -1027,22 +1495,22 @@ export default function SalesInvoices({ notify }: { notify: (message: string) =>
                 <span>Invoice Date</span>
                 <b>{selected.date}</b>
                 <span>Due Date</span>
-                <b>07 Jun 2026</b>
+                <b>{selected.dueDate || "—"}</b>
               </div>
             </section>
             <section className="invoice-bill-grid">
               <div>
                 <small>BILL TO</small>
                 <b>{selected.customer}</b>
-                <span>{selected.phone}</span>
-                <span>42/6, Temple Road, Nugegoda</span>
+                <span>{selected.phone || "—"}</span>
+                <span>{selected.address || "—"}</span>
               </div>
-              {selected.vehicle !== "—" && (
+              {selected.vehicle && (
                 <div>
                   <small>VEHICLE DETAILS</small>
-                  <b>Toyota Prius 2015</b>
+                  <b>{selected.vehicleModel || "Vehicle"}</b>
                   <span>Registration: {selected.vehicle}</span>
-                  <span>Repair Job: JOB-1040</span>
+                  {selected.repairJobCode && <span>Repair Job: {selected.repairJobCode}</span>}
                 </div>
               )}
             </section>
@@ -1058,31 +1526,41 @@ export default function SalesInvoices({ notify }: { notify: (message: string) =>
                 </tr>
               </thead>
               <tbody>
-                {previewLines.map((line, index) => (
-                  <tr key={`${line.code}-${index}`}>
+                {selected.items.map((line, index) => (
+                  <tr key={line.id}>
                     <td>{index + 1}</td>
                     <td>
                       <b>{line.description}</b>
                       <small>
                         {line.code}
-                        {line.condition ? ` · ${line.condition}` : ""}
+                        {line.kind ? ` · ${line.kind}` : ""}
                       </small>
                     </td>
                     <td>{line.kind}</td>
                     <td>{line.quantity}</td>
-                    <td>{formatLkr(line.price)}</td>
+                    <td>{formatLkr(line.unitPrice)}</td>
                     <td>
-                      <b>{formatLkr(line.price * line.quantity)}</b>
+                      <b>{formatLkr(line.subtotal)}</b>
                     </td>
                   </tr>
                 ))}
+                {!selected.items.length && (
+                  <tr>
+                    <td colSpan={6}>No invoice items recorded.</td>
+                  </tr>
+                )}
               </tbody>
             </table>
             <section className="invoice-document-totals">
               <div>
                 <b>Payment Information</b>
                 <span>Method: {selected.method}</span>
-                <span>Reference: {selected.paid ? "PAY-0837" : "Not paid"}</span>
+                <span>
+                  Reference:{" "}
+                  {selected.payments.length
+                    ? selected.payments[selected.payments.length - 1].reference || "—"
+                    : "Not paid"}
+                </span>
               </div>
               <dl>
                 <div>
@@ -1092,6 +1570,10 @@ export default function SalesInvoices({ notify }: { notify: (message: string) =>
                 <div>
                   <dt>Discount</dt>
                   <dd>− {formatLkr(selected.discount)}</dd>
+                </div>
+                <div>
+                  <dt>Additional Charges</dt>
+                  <dd>+ {formatLkr(selected.additionalCharges)}</dd>
                 </div>
                 <div className="document-total">
                   <dt>Total</dt>
@@ -1103,20 +1585,22 @@ export default function SalesInvoices({ notify }: { notify: (message: string) =>
                 </div>
                 <div className="document-balance">
                   <dt>Balance Due</dt>
-                  <dd>{formatLkr(selected.total - selected.paid)}</dd>
+                  <dd>{formatLkr(selected.balance)}</dd>
                 </div>
               </dl>
             </section>
             <section className="payment-history">
               <h3>Payment History</h3>
-              {selected.paid > 0 ? (
-                <div>
-                  <span>24 May 2026</span>
-                  <b>{formatLkr(selected.paid)}</b>
-                  <span>{selected.method}</span>
-                  <span>PAY-0837</span>
-                  <span>Recorded by Chamal</span>
-                </div>
+              {selected.payments.length ? (
+                selected.payments.map((payment) => (
+                  <div key={payment.id}>
+                    <span>{payment.date}</span>
+                    <b>{formatLkr(payment.amount)}</b>
+                    <span>{payment.method}</span>
+                    <span>{payment.code}</span>
+                    <span>{payment.receivedBy || "System"}</span>
+                  </div>
+                ))
               ) : (
                 <p>No payments recorded for this invoice.</p>
               )}
@@ -1142,147 +1626,21 @@ export default function SalesInvoices({ notify }: { notify: (message: string) =>
             </footer>
           </article>
         </div>
-        {renderModals()}
+        {renderPaymentModal()}
       </main>
     );
   }
 
-  function renderModals() {
-    if (!paymentOpen && !confirmGenerate) return null;
-    const invoice = invoices.find((item) => item.number === selectedNumber) ?? selected;
-    const balance = invoice.total - invoice.paid;
-    return (
-      <div
-        className="modal-backdrop"
-        role="presentation"
-        onMouseDown={() => {
-          setPaymentOpen(false);
-          setConfirmGenerate(false);
-        }}
-      >
-        <div
-          className="modal-card sales-modal"
-          role="dialog"
-          aria-modal="true"
-          onMouseDown={(e) => e.stopPropagation()}
-        >
-          <button
-            className="modal-close"
-            onClick={() => {
-              setPaymentOpen(false);
-              setConfirmGenerate(false);
-            }}
-          >
-            <X size={18} />
-          </button>
-          {confirmGenerate ? (
-            <>
-              <span className="modal-icon">
-                <FileCheck2 size={23} />
-              </span>
-              <h3>Generate final invoice?</h3>
-              <p>
-                {mode === "direct"
-                  ? "This will finalize INV-2100 and permanently deduct the selected quantities from the correct inventory condition."
-                  : "This will finalize INV-2100 for the selected completed repair job."}
-              </p>
-              <div className="confirm-total">
-                <span>Invoice total</span>
-                <strong>{formatLkr(grandTotal)}</strong>
-              </div>
-              <div className="modal-actions">
-                <button onClick={() => setConfirmGenerate(false)}>Review Invoice</button>
-                <button onClick={finalizeInvoice}>Generate Invoice</button>
-              </div>
-            </>
-          ) : (
-            <form onSubmit={recordPayment}>
-              <span className="modal-icon">
-                <Banknote size={23} />
-              </span>
-              <h3>Record Payment</h3>
-              <p>
-                {invoice.number} · {invoice.customer}
-              </p>
-              <div className="payment-balance">
-                <div>
-                  <span>Invoice Total</span>
-                  <b>{formatLkr(invoice.total)}</b>
-                </div>
-                <div>
-                  <span>Already Paid</span>
-                  <b>{formatLkr(invoice.paid)}</b>
-                </div>
-                <div>
-                  <span>Outstanding</span>
-                  <strong>{formatLkr(balance)}</strong>
-                </div>
-              </div>
-              <div className="form-grid">
-                <Field label="Amount Paid (LKR)" required>
-                  <input
-                    type="number"
-                    min="1"
-                    max={balance}
-                    value={paymentAmount}
-                    onChange={(e) => setPaymentAmount(Number(e.target.value))}
-                    required
-                  />
-                </Field>
-                <Field label="Payment Date" required>
-                  <input type="date" defaultValue="2026-05-24" required />
-                </Field>
-                <Field label="Payment Method" required>
-                  <Select value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value)}>
-                    <option>Cash</option>
-                    <option>Card</option>
-                    <option>Bank Transfer</option>
-                    <option>Other</option>
-                  </Select>
-                </Field>
-                <Field label="Reference Number">
-                  <input
-                    value={paymentReference}
-                    onChange={(e) => setPaymentReference(e.target.value)}
-                    placeholder="Receipt or transfer reference"
-                  />
-                </Field>
-                <Field label="Notes" wide>
-                  <textarea placeholder="Optional payment notes..." />
-                </Field>
-              </div>
-              {paymentAmount > 0 && paymentAmount < balance && (
-                <div className="partial-payment-note">
-                  <AlertCircle size={14} /> Partial payment: {formatLkr(balance - paymentAmount)}{" "}
-                  will remain outstanding.
-                </div>
-              )}
-              <div className="modal-actions">
-                <button type="button" onClick={() => setPaymentOpen(false)}>
-                  Cancel
-                </button>
-                <button type="submit">Record Payment</button>
-              </div>
-            </form>
-          )}
-        </div>
-      </div>
-    );
-  }
+  /* --------------------------------- List ---------------------------------- */
 
-  const totalInvoiced = invoices.reduce((sum, invoice) => sum + invoice.total, 0);
-  const totalOutstanding = invoices.reduce((sum, invoice) => sum + invoice.total - invoice.paid, 0);
   return (
     <main className="dashboard repair-page sales-page">
       <div className="repair-header sales-header">
         <div>
-          <h2>Sales & Invoices</h2>
+          <h2>Sales &amp; Invoices</h2>
           <p>Create invoices, collect payments and monitor outstanding customer balances.</p>
         </div>
         <div>
-          {/*<button onClick={() => openPayment(invoices.find((item) => item.status !== "Paid")!)}>
-            <Banknote size={15} /> Record Payment
-          </button>*/}
           <button onClick={() => setMode("direct")}>
             <ShoppingCart size={15} /> Direct Sales Invoice
           </button>
@@ -1293,33 +1651,33 @@ export default function SalesInvoices({ notify }: { notify: (message: string) =>
       </div>
       <section className="inventory-summary sales-summary">
         {[
-
+          {
+            label: "Invoices",
+            value: invoices.length,
+            note: formatLkr(totalInvoiced) + " invoiced",
+            icon: FileCheck2,
+            tone: "blue",
+          },
           {
             label: "Paid Invoices",
-            value: invoices.filter((item) => item.status === "Paid").length,
-            note: formatLkr(75900),
+            value: invoices.filter((item) => item.status === "PAID").length,
+            note: formatLkr(invoices.reduce((sum, item) => sum + item.paid, 0)),
             icon: FileCheck2,
             tone: "green",
           },
           {
-            label: "Unpaid Invoices",
-            value: invoices.filter((item) => item.status === "Unpaid").length,
+            label: "Outstanding Invoices",
+            value: invoices.filter((item) => item.status === "UNPAID" || item.status === "PARTIAL")
+              .length,
             note: "Requires follow-up",
             icon: FileText,
             tone: "red",
           },
           {
-            label: "Partially Paid",
-            value: invoices.filter((item) => item.status === "Partially Paid").length,
-            note: "Payments in progress",
-            icon: WalletCards,
-            tone: "violet",
-          },
-          {
             label: "Outstanding Amount",
             value: formatLkr(totalOutstanding),
             note: "Across active invoices",
-            icon: AlertCircle,
+            icon: WalletCards,
             tone: "orange",
           },
         ].map(({ label, value, note, icon: Icon, tone }) => (
@@ -1335,14 +1693,14 @@ export default function SalesInvoices({ notify }: { notify: (message: string) =>
           </article>
         ))}
       </section>
-      <section className="panel sales-panel">
+      <section className="panel">
         <div className="sales-filters">
           <label className="job-search">
             <Search size={15} />
             <input
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search invoice, customer or phone..."
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search invoice, customer, phone or job..."
             />
             {search && (
               <button onClick={() => setSearch("")}>
@@ -1351,32 +1709,32 @@ export default function SalesInvoices({ notify }: { notify: (message: string) =>
             )}
           </label>
           {[
-            [
-              "Invoice Type",
-              typeFilter,
-              setTypeFilter,
-              ["All Types", "Repair Invoice", "Direct Sale"],
-            ],
+            ["Invoice Type", typeFilter, setTypeFilter, ["All Types", "Repair Invoice", "Direct Sale"]],
             [
               "Payment Status",
               statusFilter,
               setStatusFilter,
-              ["All Statuses", "Paid", "Unpaid", "Partially Paid", "Draft"],
+              ["All Statuses", "Paid", "Unpaid", "Partially Paid", "Cancelled"],
             ],
-            ["Date", dateFilter, setDateFilter, ["This Month", "Today", "This Week", "Last Month"]],
+            [
+              "Date",
+              dateFilter,
+              setDateFilter,
+              ["This Month", "Today", "This Week", "Last Month", "All Time"],
+            ],
             [
               "Payment Method",
               methodFilter,
               setMethodFilter,
-              ["All Methods", "Cash", "Card", "Bank Transfer", "Other"],
+              ["All Methods", "Cash", "Card", "Bank Transfer", "Cheque", "Other"],
             ],
           ].map(([label, value, setter, options]) => (
             <label key={label as string}>
               <span>{label as string}</span>
               <select
                 value={value as string}
-                onChange={(e) =>
-                  (setter as React.Dispatch<React.SetStateAction<string>>)(e.target.value)
+                onChange={(event) =>
+                  (setter as React.Dispatch<React.SetStateAction<string>>)(event.target.value)
                 }
               >
                 {(options as string[]).map((option) => (
@@ -1407,8 +1765,8 @@ export default function SalesInvoices({ notify }: { notify: (message: string) =>
               Showing {filteredInvoices.length} of {invoices.length} invoices
             </p>
           </div>
-          <button onClick={() => notify("Invoice register exported")}>
-            <Download size={14} /> Export
+          <button onClick={() => void loadInvoices()}>
+            <Download size={14} /> Refresh
           </button>
         </div>
         <div className="table-scroll">
@@ -1431,11 +1789,12 @@ export default function SalesInvoices({ notify }: { notify: (message: string) =>
             </thead>
             <tbody>
               {filteredInvoices.map((invoice) => (
-                <tr key={invoice.number}>
+                <tr key={invoice.numericId}>
                   <td>
                     <button className="inventory-code" onClick={() => openDetails(invoice)}>
-                      {invoice.number}
+                      {invoice.id}
                     </button>
+                    {invoice.repairJobCode && <small>{invoice.repairJobCode}</small>}
                   </td>
                   <td>{invoice.date}</td>
                   <td>
@@ -1443,16 +1802,14 @@ export default function SalesInvoices({ notify }: { notify: (message: string) =>
                     <small>{invoice.phone}</small>
                   </td>
                   <td>
-                    {invoice.vehicle === "—" ? (
-                      "—"
-                    ) : (
+                    {invoice.vehicle ? (
                       <span className="reg-plate">{invoice.vehicle}</span>
+                    ) : (
+                      "—"
                     )}
                   </td>
                   <td>
-                    <span
-                      className={`invoice-type ${invoice.type === "Direct Sale" ? "direct" : ""}`}
-                    >
+                    <span className={`invoice-type ${invoice.type === "Direct Sale" ? "direct" : ""}`}>
                       {invoice.type === "Direct Sale" ? (
                         <ShoppingCart size={12} />
                       ) : (
@@ -1468,44 +1825,34 @@ export default function SalesInvoices({ notify }: { notify: (message: string) =>
                   </td>
                   <td className="paid-copy">{formatLkr(invoice.paid)}</td>
                   <td>
-                    <b className={invoice.total - invoice.paid > 0 ? "balance-copy" : ""}>
-                      {formatLkr(invoice.total - invoice.paid)}
+                    <b className={invoice.balance > 0 ? "balance-copy" : ""}>
+                      {formatLkr(invoice.balance)}
                     </b>
                   </td>
                   <td>
-                    <PaymentBadge status={invoice.status} />
+                    <PaymentBadge status={invoice.status} label={invoice.statusLabel} />
                   </td>
                   <td className="action-cell">
                     <button
                       className="row-menu"
                       onClick={() =>
-                        setActionInvoice(actionInvoice === invoice.number ? null : invoice.number)
+                        setActionInvoice(actionInvoice === invoice.numericId ? null : invoice.numericId)
                       }
                     >
                       <MoreHorizontal size={17} />
                     </button>
-                    {actionInvoice === invoice.number && (
+                    {actionInvoice === invoice.numericId && (
                       <div className="job-actions-menu sales-actions">
                         <button onClick={() => openDetails(invoice)}>
                           <Eye size={14} /> View Invoice
                         </button>
-                        {invoice.status === "Draft" && (
-                          <button
-                            onClick={() => {
-                              setMode(invoice.type === "Direct Sale" ? "direct" : "repair");
-                              setActionInvoice(null);
-                            }}
-                          >
-                            <Edit3 size={14} /> Edit Draft
-                          </button>
-                        )}
-                        <button onClick={() => notify(`${invoice.number} sent to printer`)}>
+                        <button onClick={() => notify(`${invoice.id} sent to printer`)}>
                           <Printer size={14} /> Print
                         </button>
-                        <button onClick={() => notify(`${invoice.number} PDF download prepared`)}>
+                        <button onClick={() => notify(`${invoice.id} PDF download prepared`)}>
                           <Download size={14} /> Download PDF
                         </button>
-                        {invoice.status !== "Paid" && (
+                        {invoice.status !== "PAID" && invoice.status !== "CANCELLED" && (
                           <button onClick={() => openPayment(invoice)}>
                             <Banknote size={14} /> Record Payment
                           </button>
@@ -1519,8 +1866,8 @@ export default function SalesInvoices({ notify }: { notify: (message: string) =>
                 <tr>
                   <td colSpan={12} className="no-jobs">
                     <ReceiptText size={24} />
-                    <b>No invoices found</b>
-                    <span>Try changing or resetting the filters.</span>
+                    <b>{loaded ? "No invoices found" : "Loading invoices…"}</b>
+                    <span>Create a repair invoice or a direct sales invoice to get started.</span>
                   </td>
                 </tr>
               )}
@@ -1538,7 +1885,11 @@ export default function SalesInvoices({ notify }: { notify: (message: string) =>
           </div>
         </div>
       </section>
-      {renderModals()}
+      {renderPaymentModal()}
     </main>
   );
+}
+
+function FilePlus2Icon() {
+  return <FileText size={14} />;
 }

@@ -25,6 +25,7 @@ import {
   Save,
   Search,
   Settings2,
+  Trash2,
   User,
   UserCheck,
   Wrench,
@@ -171,7 +172,6 @@ type MechanicOption = {
 };
 
 type Options = {
-  walkInCustomerId?: string;
   customers: CustomerOption[];
   vehicles: VehicleOption[];
   mechanics: MechanicOption[];
@@ -179,7 +179,6 @@ type Options = {
 };
 
 const EMPTY_OPTIONS: Options = {
-  walkInCustomerId: "",
   customers: [],
   vehicles: [],
   mechanics: [],
@@ -229,7 +228,7 @@ function dateInDays(days: number) {
 
 function emptyForm(): JobForm {
   return {
-    customerMode: "existing",
+    customerMode: "new",
     customerId: "",
     customerName: "",
     customerPhone: "",
@@ -340,8 +339,6 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
   const [detail, setDetail] = useState<RepairJobDetail | null>(null);
   const [form, setForm] = useState<JobForm>(emptyForm);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [editingCode, setEditingCode] = useState<string | null>(null);
-  const [nextJobCode, setNextJobCode] = useState("");
   const [formError, setFormError] = useState("");
   const [loading, setLoading] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -355,6 +352,13 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
   const [savingStatus, setSavingStatus] = useState(false);
   const [savingMechanic, setSavingMechanic] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [labourForm, setLabourForm] = useState({
+    id: "",
+    description: "",
+    quantity: "1",
+    unitPrice: "",
+  });
+  const [savingLabour, setSavingLabour] = useState(false);
 
   // Action-level permissions. Module access is already enforced by the page
   // gate in App.tsx; these flags additionally hide destructive actions that
@@ -389,7 +393,6 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
       const data = await res.json();
       if (res.ok && data.success) {
         setOptions({
-          walkInCustomerId: data.data.walkInCustomerId ?? "",
           customers: data.data.customers ?? [],
           vehicles: data.data.vehicles ?? [],
           mechanics: data.data.mechanics ?? [],
@@ -401,22 +404,9 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
     }
   }
 
-  async function loadNextJobCode() {
-    try {
-      const res = await fetch(`${API_URL}/repair-jobs/next-code`, { credentials: "include" });
-      const data = await res.json();
-      if (res.ok && data.success) {
-        setNextJobCode(data.data.jobCode ?? "");
-      }
-    } catch {
-      /* keep the placeholder when the preview is unavailable */
-    }
-  }
-
   useEffect(() => {
     loadJobs();
     loadOptions();
-    loadNextJobCode();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -485,27 +475,11 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
   }
 
   function openForm() {
-    const walkIn = options.customers.find((item) => item.id === options.walkInCustomerId);
-    const blank = emptyForm();
-    setForm(
-      walkIn
-        ? {
-            ...blank,
-            customerMode: "existing",
-            customerId: walkIn.id,
-            customerName: walkIn.name,
-            customerPhone: walkIn.phone,
-            customerEmail: walkIn.email,
-            customerAddress: walkIn.address,
-          }
-        : { ...blank, customerMode: "new" },
-    );
+    setForm(emptyForm());
     setEditingId(null);
-    setEditingCode(null);
     setFormError("");
     setMode("create");
     setActionJob(null);
-    void loadNextJobCode();
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -536,7 +510,6 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
       estimatedCost: job.cost ? String(job.cost) : "",
     });
     setEditingId(job.numericId);
-    setEditingCode(job.id);
     setFormError("");
     setMode("create");
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -677,8 +650,6 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
       await loadOptions();
       setForm(emptyForm());
       setEditingId(null);
-      setEditingCode(null);
-      void loadNextJobCode();
       setMode("list");
     } catch {
       setFormError("Unable to reach the server. Please try again.");
@@ -774,6 +745,72 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
     }
   }
 
+  async function saveLabour() {
+    if (!detail) return;
+    const description = labourForm.description.trim();
+    const quantity = Math.max(1, Math.floor(Number(labourForm.quantity) || 1));
+    const unitPrice = Math.max(0, Number(labourForm.unitPrice) || 0);
+    if (!description) {
+      notify("Enter a labour description before saving.");
+      return;
+    }
+    setSavingLabour(true);
+    try {
+      const editingLabour = Boolean(labourForm.id);
+      const res = await fetch(
+        editingLabour
+          ? `${API_URL}/repair-jobs/${detail.numericId}/labour/${labourForm.id}`
+          : `${API_URL}/repair-jobs/${detail.numericId}/labour`,
+        {
+          method: editingLabour ? "PATCH" : "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({ description, quantity, unitPrice }),
+        },
+      );
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        notify(data.message || "Unable to save labour.");
+        return;
+      }
+      setDetail(data.data);
+      setLabourForm({ id: "", description: "", quantity: "1", unitPrice: "" });
+      notify(editingLabour ? "Labour updated and invoice synced." : "Labour added to the job.");
+      await loadJobs();
+    } catch {
+      notify("Unable to reach the server.");
+    } finally {
+      setSavingLabour(false);
+    }
+  }
+
+  async function removeLabour(labourId: string) {
+    if (!detail) return;
+    if (!window.confirm("Remove this labour line from the repair job?")) return;
+    setSavingLabour(true);
+    try {
+      const res = await fetch(`${API_URL}/repair-jobs/${detail.numericId}/labour/${labourId}`, {
+        method: "DELETE",
+        credentials: "include",
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        notify(data.message || "Unable to remove labour.");
+        return;
+      }
+      setDetail(data.data);
+      if (labourForm.id === labourId) {
+        setLabourForm({ id: "", description: "", quantity: "1", unitPrice: "" });
+      }
+      notify("Labour removed and invoice synced.");
+      await loadJobs();
+    } catch {
+      notify("Unable to reach the server.");
+    } finally {
+      setSavingLabour(false);
+    }
+  }
+
   async function deleteJob(id: string) {
     if (!detail) return;
     if (!window.confirm(`Delete repair job ${detail.id}? This cannot be undone.`)) return;
@@ -810,8 +847,8 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
             <ArrowLeft size={17} />
           </button>
           <div>
-            <span>Repair Jobs / {editing ? editingCode ?? editingId : "New Job"}</span>
-            <h2>{editing ? `Edit Repair Job ${editingCode ?? editingId}` : "Create New Repair Job"}</h2>
+            <span>Repair Jobs / {editing ? editingId : "New Job"}</span>
+            <h2>{editing ? `Edit Repair Job ${editingId}` : "Create New Repair Job"}</h2>
             <p>
               {editing
                 ? "Update the repair details for this job."
@@ -1030,7 +1067,7 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
             </div>
             <div className="form-grid form-grid-3">
               <Field label="Job ID">
-                <input value={editing ? editingCode ?? "" : nextJobCode || "Auto-generated"} disabled />
+                <input value={editing ? editingId ?? "" : "Auto-generated"} disabled />
               </Field>
               <Field label="Received Date" required>
                 <input
@@ -1363,6 +1400,32 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
                       <td>
                         <b>{item.description}</b>
                         <small>Labour</small>
+                        {canEditRepairs && (
+                          <span className="labour-row-actions">
+                            <button
+                              type="button"
+                              title="Edit labour"
+                              onClick={() =>
+                                setLabourForm({
+                                  id: item.id,
+                                  description: item.description,
+                                  quantity: String(item.quantity),
+                                  unitPrice: String(item.unitPrice),
+                                })
+                              }
+                            >
+                              <Edit3 size={13} />
+                            </button>
+                            <button
+                              type="button"
+                              title="Remove labour"
+                              onClick={() => void removeLabour(item.id)}
+                              disabled={savingLabour}
+                            >
+                              <Trash2 size={13} />
+                            </button>
+                          </span>
+                        )}
                       </td>
                       <td>
                         <span className="item-type service">Service</span>
@@ -1401,6 +1464,71 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
                   )}
                 </tbody>
               </table>
+              {canEditRepairs && (
+                <div className="labour-editor">
+                  <div className="labour-editor-grid">
+                    <label>
+                      <span>Labour Description</span>
+                      <input
+                        value={labourForm.description}
+                        onChange={(event) =>
+                          setLabourForm((current) => ({ ...current, description: event.target.value }))
+                        }
+                        placeholder="e.g. Brake pad replacement"
+                      />
+                    </label>
+                    <label>
+                      <span>Quantity</span>
+                      <input
+                        type="number"
+                        min="1"
+                        value={labourForm.quantity}
+                        onChange={(event) =>
+                          setLabourForm((current) => ({ ...current, quantity: event.target.value }))
+                        }
+                      />
+                    </label>
+                    <label>
+                      <span>Unit Cost (LKR)</span>
+                      <input
+                        type="number"
+                        min="0"
+                        value={labourForm.unitPrice}
+                        onChange={(event) =>
+                          setLabourForm((current) => ({ ...current, unitPrice: event.target.value }))
+                        }
+                        placeholder="0"
+                      />
+                    </label>
+                  </div>
+                  <div className="labour-editor-actions">
+                    <small>
+                      {labourForm.id
+                        ? "Editing an existing labour line — the linked invoice resyncs on save."
+                        : "Labour lines sync to the repair invoice automatically."}
+                    </small>
+                    {labourForm.id && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setLabourForm({ id: "", description: "", quantity: "1", unitPrice: "" })
+                        }
+                      >
+                        Cancel
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="primary-action"
+                      onClick={() => void saveLabour()}
+                      disabled={savingLabour}
+                    >
+                      <Plus size={14} />{" "}
+                      {savingLabour ? "Saving…" : labourForm.id ? "Save Labour" : "Add Labour"}
+                    </button>
+                  </div>
+                </div>
+              )}
             </article>
           </div>
 

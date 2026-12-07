@@ -1,4 +1,4 @@
-import type { RequestHandler } from "express";
+﻿import type { RequestHandler } from "express";
 import { prisma } from "../config/prisma";
 
 type AuthUser = {
@@ -92,6 +92,36 @@ export function requirePermission(permissionKey: string): RequestHandler {
         success: false,
         message: "Permission check could not be completed.",
       });
+    }
+  };
+}
+
+/**
+ * Allows access when the user has ANY of the listed permissions.
+ * Used where a workflow legitimately spans modules (e.g. cashier/storekeeper
+ * participating in repair parts flow) without granting broad extra permissions.
+ */
+export function requireAnyPermission(permissionKeys: string[]): RequestHandler {
+  return async (_req, res, next) => {
+    try {
+      const authUser = res.locals.authUser as AuthUser | undefined;
+      if (!authUser) {
+        res.status(401).json({ success: false, message: "Please sign in to continue." });
+        return;
+      }
+      for (const key of permissionKeys) {
+        if (await userHasPermission(authUser, key)) {
+          next();
+          return;
+        }
+      }
+      res.status(403).json({
+        success: false,
+        message: "Forbidden: You do not have permission to perform this action.",
+      });
+    } catch (error) {
+      console.error("Permission middleware error:", error);
+      res.status(500).json({ success: false, message: "Permission check could not be completed." });
     }
   };
 }
