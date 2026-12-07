@@ -32,6 +32,7 @@ import {
   Wrench,
   X,
 } from "lucide-react";
+import { SearchableSelect } from "./SearchableSelect";
 
 const API_URL = "http://localhost:5000/api";
 
@@ -102,13 +103,23 @@ type RepairJob = {
 
 type RepairJobPart = {
   id: string;
+  partId: string;
   code: string;
   name: string;
   condition: string;
+  conditionCode: ConditionCode;
   quantity: number;
   unitPrice: number;
   subtotal: number;
   stockStatus: string;
+  availableStock: number;
+};
+
+type PartEditor = {
+  id: string;
+  quantity: string;
+  unitPrice: string;
+  condition: ConditionCode;
 };
 
 type RepairJobLabour = {
@@ -389,6 +400,12 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
   const [draftParts, setDraftParts] = useState<DraftPart[]>([]);
   const [partSearch, setPartSearch] = useState("");
   const [partSearchOpen, setPartSearchOpen] = useState(false);
+  const [optionsLoading, setOptionsLoading] = useState(false);
+  const [optionsError, setOptionsError] = useState("");
+  const [optionsLoaded, setOptionsLoaded] = useState(false);
+  const [existingParts, setExistingParts] = useState<RepairJobPart[]>([]);
+  const [partEditor, setPartEditor] = useState<PartEditor | null>(null);
+  const [savingPart, setSavingPart] = useState(false);
 
   // Action-level permissions. Module access is already enforced by the page
   // gate in App.tsx; these flags additionally hide destructive actions that
@@ -398,6 +415,8 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
     canEditRepairs &&
     Array.isArray(roles) &&
     (roles.includes("Administrator") || roles.includes("Manager"));
+  const canIssueParts =
+    typeof can === "function" && (can("sales.view") || can("inventory.view"));
 
   async function loadJobs() {
     try {
@@ -418,20 +437,36 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
   }
 
   async function loadOptions() {
+    setOptionsLoading(true);
+    setOptionsError("");
     try {
       const res = await fetch(`${API_URL}/repair-jobs/options`, { credentials: "include" });
-      const data = await res.json();
-      if (res.ok && data.success) {
-        setOptions({
-          customers: data.data.customers ?? [],
-          vehicles: data.data.vehicles ?? [],
-          mechanics: data.data.mechanics ?? [],
-          parts: data.data.parts ?? [],
-          vehicleTypes: data.data.vehicleTypes ?? [],
-        });
+      let data: any = null;
+      try {
+        data = await res.json();
+      } catch {
+        data = null;
       }
+      if (res.status === 401) {
+        setOptionsError("Your session expired. Sign in again to load customers, vehicles and parts.");
+        return;
+      }
+      if (!res.ok || !data?.success) {
+        setOptionsError(data?.message || "Unable to load customers, vehicles, mechanics and parts.");
+        return;
+      }
+      setOptions({
+        customers: data.data?.customers ?? [],
+        vehicles: data.data?.vehicles ?? [],
+        mechanics: data.data?.mechanics ?? [],
+        parts: data.data?.parts ?? [],
+        vehicleTypes: data.data?.vehicleTypes ?? [],
+      });
     } catch {
-      /* options stay empty; user can still create new records */
+      setOptionsError("Unable to reach the server to load dropdown data. Check the backend and retry.");
+    } finally {
+      setOptionsLoading(false);
+      setOptionsLoaded(true);
     }
   }
 
@@ -503,15 +538,47 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
 
   const partResults = useMemo(() => {
     const term = partSearch.trim().toLowerCase();
-    if (!term) return [];
-    return options.parts
+    const active = options.parts.filter((part) => part.active);
+    if (!term) return active.slice(0, 50);
+    return active
       .filter(
         (part) =>
-          part.active &&
-          (part.code.toLowerCase().includes(term) || part.name.toLowerCase().includes(term)),
+          part.code.toLowerCase().includes(term) || part.name.toLowerCase().includes(term),
       )
-      .slice(0, 8);
+      .slice(0, 12);
   }, [options.parts, partSearch]);
+
+  const customerSelectOptions = useMemo(
+    () =>
+      options.customers.map((customer) => ({
+        label: customer.name,
+        value: customer.id,
+        detail: [customer.phone, customer.email].filter(Boolean).join(" · ") || undefined,
+      })),
+    [options.customers],
+  );
+
+  const vehicleSelectOptions = useMemo(() => {
+    const scoped =
+      form.customerMode === "existing" && form.customerId
+        ? options.vehicles.filter((vehicle) => vehicle.customerId === form.customerId)
+        : options.vehicles;
+    return scoped.map((vehicle) => ({
+      label: vehicle.reg,
+      value: vehicle.id,
+      detail: [vehicle.make, vehicle.model, vehicle.type].filter(Boolean).join(" · "),
+    }));
+  }, [options.vehicles, form.customerMode, form.customerId]);
+
+  const mechanicSelectOptions = useMemo(
+    () =>
+      options.mechanics.map((mechanicOption) => ({
+        label: mechanicOption.name,
+        value: mechanicOption.id,
+        detail: mechanicOption.designation,
+      })),
+    [options.mechanics],
+  );
 
   const draftPartsTotal = useMemo(
     () =>
@@ -598,6 +665,8 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
     setEditingId(null);
     setFormError("");
     resetDraftParts();
+    setExistingParts([]);
+    setPartEditor(null);
     setMode("create");
     setActionJob(null);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -632,6 +701,8 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
     setEditingId(job.numericId);
     setFormError("");
     resetDraftParts();
+    setExistingParts(job.parts ?? []);
+    setPartEditor(null);
     setMode("create");
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -955,6 +1026,108 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
     }
   }
 
+  async function runPartRequest(
+    path: string,
+    method: "POST" | "PATCH" | "DELETE",
+    body: unknown,
+    successMessage: string,
+  ) {
+    if (!detail) return;
+    setSavingPart(true);
+    try {
+      const res = await fetch(`${API_URL}/repair-jobs/${detail.numericId}/parts${path}`, {
+        method,
+        headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+        credentials: "include",
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+      let data: any = null;
+      try {
+        data = await res.json();
+      } catch {
+        data = null;
+      }
+      if (!res.ok || !data?.success) {
+        notify(data?.message || "Unable to update the spare part.");
+        return;
+      }
+      setDetail(data.data);
+      setExistingParts(data.data.parts ?? []);
+      setPartEditor(null);
+      notify(successMessage);
+      await Promise.all([loadJobs(), loadOptions()]);
+    } catch {
+      notify("Unable to reach the server.");
+    } finally {
+      setSavingPart(false);
+    }
+  }
+
+  async function addPartToExistingJob(part: PartOption) {
+    if (!detail) return;
+    setPartSearch("");
+    setPartSearchOpen(false);
+    await runPartRequest(
+      "",
+      "POST",
+      {
+        partId: part.id,
+        condition: "BRAND_NEW",
+        quantity: 1,
+        unitPrice: part.sellingPrice,
+      },
+      `${part.name} requested for this job.`,
+    );
+  }
+
+  async function saveExistingPart(line: RepairJobPart) {
+    if (!partEditor || partEditor.id !== line.id) return;
+    const quantity = Number(partEditor.quantity);
+    if (!Number.isInteger(quantity) || quantity <= 0) {
+      notify("Enter a valid quantity.");
+      return;
+    }
+    const unitPrice = Number(partEditor.unitPrice);
+    if (!Number.isFinite(unitPrice) || unitPrice < 0) {
+      notify("Enter a valid unit price.");
+      return;
+    }
+    await runPartRequest(
+      `/${line.id}`,
+      "PATCH",
+      { quantity, unitPrice, condition: partEditor.condition },
+      "Requested part updated.",
+    );
+  }
+
+  async function removeExistingPart(line: RepairJobPart) {
+    if (line.stockStatus !== "REQUESTED") {
+      notify("Only requested parts can be removed. Issued parts must be returned.");
+      return;
+    }
+    if (!window.confirm(`Remove ${line.name} (${line.code}) from this job?`)) return;
+    await runPartRequest(`/${line.id}`, "DELETE", undefined, "Requested part removed.");
+  }
+
+  async function issueExistingPart(line: RepairJobPart) {
+    await runPartRequest(
+      `/${line.id}/issue`,
+      "POST",
+      {},
+      "Part issued and stock deducted.",
+    );
+  }
+
+  async function returnExistingPart(line: RepairJobPart) {
+    if (!window.confirm(`Return ${line.quantity} × ${line.name} to stock?`)) return;
+    await runPartRequest(
+      `/${line.id}/return`,
+      "POST",
+      {},
+      "Part returned and stock restored.",
+    );
+  }
+
   async function deleteJob(id: string) {
     if (!detail) return;
     if (!window.confirm(`Delete repair job ${detail.id}? This cannot be undone.`)) return;
@@ -1011,6 +1184,15 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
             </div>
           )}
 
+          {optionsError && (
+            <div className="login-error" role="alert">
+              <span>{optionsError}</span>
+              <button type="button" onClick={() => void loadOptions()} disabled={optionsLoading}>
+                {optionsLoading ? "Retrying…" : "Retry"}
+              </button>
+            </div>
+          )}
+
           <section className="form-card">
             <div className="form-card-title">
               <span>
@@ -1043,16 +1225,22 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
 
             <div className="form-grid">
               {form.customerMode === "existing" && !editing && (
-                <Field label="Select Customer" required wide>
-                  <Select value={form.customerId} onChange={selectCustomer}>
-                    <option value="">Select a customer…</option>
-                    {options.customers.map((customer) => (
-                      <option key={customer.id} value={customer.id}>
-                        {customer.name} — {customer.phone}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
+                <div className="wide">
+                  <SearchableSelect
+                    label="Select Customer"
+                    placeholder="Search customer by name, phone or email..."
+                    value={form.customerId}
+                    onChange={selectCustomer}
+                    options={customerSelectOptions}
+                    loading={optionsLoading}
+                    required
+                    noResultsMessage={
+                      optionsLoaded
+                        ? "No active customers found. Register a new customer instead."
+                        : "Loading customers…"
+                    }
+                  />
+                </div>
               )}
 
               <Field label="Customer Name" required>
@@ -1125,16 +1313,28 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
 
             <div className="form-grid form-grid-3">
               {form.vehicleMode === "existing" && !editing && (
-                <Field label="Select Vehicle" required wide>
-                  <Select value={form.vehicleId} onChange={selectVehicle}>
-                    <option value="">Select a vehicle…</option>
-                    {options.vehicles.map((vehicle) => (
-                      <option key={vehicle.id} value={vehicle.id}>
-                        {vehicle.reg} — {vehicle.make} {vehicle.model}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
+                <div className="wide">
+                  <SearchableSelect
+                    label="Select Vehicle"
+                    placeholder={
+                      form.customerId
+                        ? "Search this customer's vehicles by registration..."
+                        : "Search vehicle by registration, make or model..."
+                    }
+                    value={form.vehicleId}
+                    onChange={selectVehicle}
+                    options={vehicleSelectOptions}
+                    loading={optionsLoading}
+                    required
+                    noResultsMessage={
+                      form.customerId
+                        ? "No vehicles registered for this customer yet."
+                        : optionsLoaded
+                          ? "No vehicles registered yet."
+                          : "Loading vehicles…"
+                    }
+                  />
+                </div>
               )}
 
               <Field label="Registration Number" required>
@@ -1239,19 +1439,21 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
                   ))}
                 </Select>
               </Field>
-              <Field label="Assign Mechanic">
-                <Select
+              <div>
+                <SearchableSelect
+                  label="Assign Mechanic"
+                  placeholder="Search active mechanics by name..."
                   value={form.mechanicId}
                   onChange={(value) => updateForm({ mechanicId: value })}
-                >
-                  <option value="">Unassigned</option>
-                  {options.mechanics.map((mechanicOption) => (
-                    <option key={mechanicOption.id} value={mechanicOption.id}>
-                      {mechanicOption.name}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
+                  options={mechanicSelectOptions}
+                  loading={optionsLoading}
+                  noResultsMessage={
+                    optionsLoaded
+                      ? "No active employees found. Add employees in Employee Management."
+                      : "Loading mechanics…"
+                  }
+                />
+              </div>
               <Field label="Required Services">
                 <Select
                   value={form.services}
@@ -1333,11 +1535,24 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
                     </button>
                   )}
                 </label>
-                {partSearchOpen && partSearch.trim() && (
+                {partSearchOpen && (
                   <div className="purchase-part-results">
-                    {partResults.length === 0 ? (
+                    {optionsLoading ? (
+                      <div className="purchase-part-empty">Loading spare parts…</div>
+                    ) : optionsError ? (
                       <div className="purchase-part-empty">
-                        No matching spare parts. Add the part in Inventory first.
+                        {optionsError}{" "}
+                        <button type="button" onClick={() => void loadOptions()}>
+                          Retry
+                        </button>
+                      </div>
+                    ) : options.parts.length === 0 ? (
+                      <div className="purchase-part-empty">
+                        No spare parts in inventory yet. Add parts in the Inventory module first.
+                      </div>
+                    ) : partResults.length === 0 ? (
+                      <div className="purchase-part-empty">
+                        No matching spare parts. Try a different code or name.
                       </div>
                     ) : (
                       partResults.map((part) => (
@@ -1487,6 +1702,301 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
                   <span>Estimated Job Total</span>
                   <strong>{lkr(estimatedJobTotal)}</strong>
                 </div>
+              </div>
+            </section>
+          )}
+
+          {editing && (
+            <section className="form-card spare-parts-card">
+              <div className="form-card-title">
+                <span>
+                  <Package size={19} />
+                </span>
+                <div>
+                  <h3>Spare Parts</h3>
+                  <p>
+                    Requested parts can be edited or removed. Issued parts are locked and must be
+                    returned to stock — they are never edited or deleted.
+                  </p>
+                </div>
+              </div>
+
+              {optionsError && (
+                <div className="login-error" role="alert">
+                  <span>{optionsError}</span>
+                  <button type="button" onClick={() => void loadOptions()} disabled={optionsLoading}>
+                    {optionsLoading ? "Retrying…" : "Retry"}
+                  </button>
+                </div>
+              )}
+
+              <div className="purchase-part-search spare-parts-search">
+                <label className="job-search">
+                  <Search size={15} />
+                  <input
+                    value={partSearch}
+                    onChange={(event) => {
+                      setPartSearch(event.target.value);
+                      setPartSearchOpen(true);
+                    }}
+                    onFocus={() => setPartSearchOpen(true)}
+                    placeholder="Search spare parts to request for this job..."
+                  />
+                  {partSearch && (
+                    <button type="button" onClick={() => setPartSearch("")}>
+                      <X size={13} />
+                    </button>
+                  )}
+                </label>
+                {partSearchOpen && (
+                  <div className="purchase-part-results">
+                    {optionsLoading ? (
+                      <div className="purchase-part-empty">Loading spare parts…</div>
+                    ) : optionsError ? (
+                      <div className="purchase-part-empty">Spare parts could not be loaded.</div>
+                    ) : options.parts.length === 0 ? (
+                      <div className="purchase-part-empty">
+                        No spare parts in inventory yet. Add parts in the Inventory module first.
+                      </div>
+                    ) : partResults.length === 0 ? (
+                      <div className="purchase-part-empty">
+                        No matching spare parts. Try a different code or name.
+                      </div>
+                    ) : (
+                      partResults.map((part) => (
+                        <button
+                          key={part.id}
+                          type="button"
+                          disabled={savingPart}
+                          onClick={() => void addPartToExistingJob(part)}
+                        >
+                          <span className="purchase-part-main">
+                            <b>{part.name}</b>
+                            <small>{part.code}</small>
+                          </span>
+                          <span className="purchase-part-stock">
+                            New {part.newQty} · Recon {part.reconQty}
+                          </span>
+                          <span className="purchase-part-price">{lkr(part.sellingPrice)}</span>
+                          <Plus size={14} />
+                        </button>
+                      ))
+                    )}
+                  </div>
+                )}
+              </div>
+
+              <div className="table-scroll">
+                <table className="invoice-lines-table purchase-lines spare-parts-table">
+                  <thead>
+                    <tr>
+                      <th>Part Code</th>
+                      <th>Part Name</th>
+                      <th>Condition</th>
+                      <th>Quantity</th>
+                      <th>Unit Price</th>
+                      <th>Subtotal</th>
+                      <th>Status</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {existingParts.map((line) => {
+                      const editable = line.stockStatus === "REQUESTED";
+                      const rowEditing = partEditor?.id === line.id;
+                      const editor = rowEditing ? partEditor : null;
+                      const quantity = editor
+                        ? Math.max(0, Number(editor.quantity) || 0)
+                        : line.quantity;
+                      const unitPrice = editor
+                        ? Math.max(0, Number(editor.unitPrice) || 0)
+                        : line.unitPrice;
+                      return (
+                        <tr key={line.id}>
+                          <td>
+                            <b>{line.code}</b>
+                          </td>
+                          <td>
+                            <b>{line.name}</b>
+                            <small>
+                              Available: New {line.conditionCode === "BRAND_NEW" ? line.availableStock : "—"} ·
+                              Recon {line.conditionCode === "RECONDITIONED" ? line.availableStock : "—"}
+                            </small>
+                          </td>
+                          <td>
+                            {editable && editor ? (
+                              <select
+                                value={editor.condition}
+                                onChange={(event) =>
+                                  setPartEditor((current) =>
+                                    current
+                                      ? {
+                                          ...current,
+                                          condition: event.target.value as ConditionCode,
+                                        }
+                                      : current,
+                                  )
+                                }
+                              >
+                                <option value="BRAND_NEW">Brand New</option>
+                                <option value="RECONDITIONED">Reconditioned</option>
+                              </select>
+                            ) : (
+                              <span
+                                className={`item-type ${
+                                  line.conditionCode === "BRAND_NEW" ? "part" : "service"
+                                }`}
+                              >
+                                {line.condition}
+                              </span>
+                            )}
+                          </td>
+                          <td>
+                            {editable && editor ? (
+                              <input
+                                className="quantity-input"
+                                type="number"
+                                min="1"
+                                step="1"
+                                value={editor.quantity}
+                                onChange={(event) =>
+                                  setPartEditor((current) =>
+                                    current ? { ...current, quantity: event.target.value } : current,
+                                  )
+                                }
+                              />
+                            ) : (
+                              line.quantity
+                            )}
+                          </td>
+                          <td>
+                            {editable && editor ? (
+                              <div className="price-input">
+                                <span>LKR</span>
+                                <input
+                                  type="number"
+                                  min="0"
+                                  step="0.01"
+                                  value={editor.unitPrice}
+                                  onChange={(event) =>
+                                    setPartEditor((current) =>
+                                      current
+                                        ? { ...current, unitPrice: event.target.value }
+                                        : current,
+                                    )
+                                  }
+                                />
+                              </div>
+                            ) : (
+                              lkr(line.unitPrice)
+                            )}
+                          </td>
+                          <td>
+                            <b>{lkr(quantity * unitPrice)}</b>
+                          </td>
+                          <td>
+                            <span
+                              className={`status-chip ${
+                                line.stockStatus === "ISSUED"
+                                  ? "warning"
+                                  : line.stockStatus === "RETURNED"
+                                    ? "danger"
+                                    : "info"
+                              }`}
+                            >
+                              <span />
+                              {line.stockStatus === "REQUESTED"
+                                ? "Requested"
+                                : line.stockStatus === "ISSUED"
+                                  ? "Issued"
+                                  : line.stockStatus === "RETURNED"
+                                    ? "Returned"
+                                    : line.stockStatus}
+                            </span>
+                          </td>
+                          <td className="part-row-actions">
+                            {editable && editor ? (
+                              <>
+                                <button
+                                  type="button"
+                                  title="Save changes"
+                                  onClick={() => void saveExistingPart(line)}
+                                  disabled={savingPart}
+                                >
+                                  <Save size={13} />
+                                </button>
+                                <button
+                                  type="button"
+                                  title="Cancel edit"
+                                  onClick={() => setPartEditor(null)}
+                                  disabled={savingPart}
+                                >
+                                  <X size={13} />
+                                </button>
+                              </>
+                            ) : editable ? (
+                              <button
+                                type="button"
+                                title="Edit requested part"
+                                onClick={() =>
+                                  setPartEditor({
+                                    id: line.id,
+                                    quantity: String(line.quantity),
+                                    unitPrice: String(line.unitPrice),
+                                    condition: line.conditionCode,
+                                  })
+                                }
+                                disabled={savingPart}
+                              >
+                                <Edit3 size={13} />
+                              </button>
+                            ) : null}
+                            {editable && (
+                              <button
+                                type="button"
+                                title="Remove requested part"
+                                onClick={() => void removeExistingPart(line)}
+                                disabled={savingPart}
+                              >
+                                <Trash2 size={13} />
+                              </button>
+                            )}
+                            {editable && canIssueParts && (
+                              <button
+                                type="button"
+                                className="part-issue-button"
+                                onClick={() => void issueExistingPart(line)}
+                                disabled={savingPart}
+                              >
+                                Issue
+                              </button>
+                            )}
+                            {line.stockStatus === "ISSUED" && canIssueParts && (
+                              <button
+                                type="button"
+                                className="part-return-button"
+                                onClick={() => void returnExistingPart(line)}
+                                disabled={savingPart}
+                              >
+                                Return
+                              </button>
+                            )}
+                            {line.stockStatus === "RETURNED" && <small>No actions</small>}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                    {existingParts.length === 0 && (
+                      <tr>
+                        <td colSpan={8} className="no-jobs">
+                          <Package size={22} />
+                          <b>No spare parts on this job</b>
+                          <span>Search above to request a part for this repair job.</span>
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
               </div>
             </section>
           )}
@@ -1782,6 +2292,16 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
                       </td>
                       <td>
                         <span className="item-type part">Part</span>
+                        <small>
+                          {item.condition} ·{" "}
+                          {item.stockStatus === "REQUESTED"
+                            ? "Requested"
+                            : item.stockStatus === "ISSUED"
+                              ? "Issued"
+                              : item.stockStatus === "RETURNED"
+                                ? "Returned"
+                                : item.stockStatus}
+                        </small>
                       </td>
                       <td>{item.quantity}</td>
                       <td>{lkr(item.unitPrice)}</td>
@@ -1897,14 +2417,19 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
                 </div>
               </div>
               <div className="form-actions" style={{ marginTop: 16 }}>
-                <Select value={assignMechanicId} onChange={setAssignMechanicId}>
-                  <option value="">Unassigned</option>
-                  {options.mechanics.map((mechanicOption) => (
-                    <option key={mechanicOption.id} value={mechanicOption.id}>
-                      {mechanicOption.name}
-                    </option>
-                  ))}
-                </Select>
+                <SearchableSelect
+                  label="Assign Mechanic"
+                  placeholder="Search active mechanics by name..."
+                  value={assignMechanicId}
+                  onChange={setAssignMechanicId}
+                  options={mechanicSelectOptions}
+                  loading={optionsLoading}
+                  noResultsMessage={
+                    optionsLoaded
+                      ? "No active employees found. Add employees in Employee Management."
+                      : "Loading mechanics…"
+                  }
+                />
                 <button onClick={saveMechanic} disabled={savingMechanic}>
                   {savingMechanic ? "Saving…" : "Assign"}
                 </button>

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type FocusEvent, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent } from "react";
 import { Search, ChevronDown, X } from "lucide-react";
 
 type Option = {
@@ -7,10 +7,19 @@ type Option = {
   detail?: string;
 };
 
+/**
+ * Shared searchable picker.
+ *
+ * The visible text always reflects the currently selected `value` while the
+ * control is closed, so edit forms show the saved record instead of an empty
+ * box. Focusing the control starts a fresh search (full option list), and
+ * blurring without choosing restores the selected label.
+ */
 export function SearchableSelect({
   value,
   onChange,
   options,
+  label,
   placeholder = "Search...",
   noResultsMessage = "No results found",
   loading = false,
@@ -21,6 +30,7 @@ export function SearchableSelect({
   value: string;
   onChange: (value: string) => void;
   options: Option[];
+  label?: string;
   placeholder?: string;
   noResultsMessage?: string;
   loading?: boolean;
@@ -34,9 +44,34 @@ export function SearchableSelect({
   const inputRef = useRef<HTMLInputElement>(null);
   const wrapperRef = useRef<HTMLDivElement>(null);
 
+  const selected = useMemo(
+    () => options.find((option) => option.value === value),
+    [options, value],
+  );
+
+  // Keep the closed control in sync with the external value (edit forms,
+  // programmatic selection, options arriving after mount).
+  useEffect(() => {
+    if (!open) {
+      setQuery(selected?.label ?? "");
+    }
+  }, [open, selected]);
+
+  // Close when clicking outside so a typed-but-unselected search cannot linger.
+  useEffect(() => {
+    if (!open) return;
+    function onPointerDown(event: MouseEvent) {
+      if (!wrapperRef.current?.contains(event.target as Node)) {
+        setOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", onPointerDown);
+    return () => document.removeEventListener("mousedown", onPointerDown);
+  }, [open]);
+
   const filtered = useMemo(() => {
     const term = query.toLowerCase().trim();
-    if (!term) return options.slice(0, 20);
+    if (!term) return options;
     return options.filter(
       (o) =>
         o.label.toLowerCase().includes(term) ||
@@ -54,7 +89,7 @@ export function SearchableSelect({
   };
 
   const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter" && e.target) {
+    if (e.key === "Enter") {
       e.preventDefault();
       if (filtered[highlightIndex]) {
         selectOption(filtered[highlightIndex]);
@@ -65,10 +100,12 @@ export function SearchableSelect({
     }
     if (e.key === "Escape") {
       setOpen(false);
+      setQuery(selected?.label ?? "");
       return;
     }
     if (e.key === "ArrowDown") {
       e.preventDefault();
+      setOpen(true);
       setHighlightIndex((i) => Math.min(i + 1, filtered.length - 1));
       return;
     }
@@ -83,7 +120,7 @@ export function SearchableSelect({
     <span className="searchable-select-wrap" ref={wrapperRef}>
       <label className="job-field">
         <span>
-          {placeholder}
+          {label ?? placeholder}
           {required && <em>*</em>}
         </span>
         <div className="searchable-select-input-wrap">
@@ -100,24 +137,34 @@ export function SearchableSelect({
               setOpen(true);
               setHighlightIndex(-1);
             }}
-            onFocus={() => setOpen(true)}
-            onBlur={(e: FocusEvent<HTMLInputElement>) => {
-              // Delay close so click on option registers
+            onFocus={() => {
+              setOpen(true);
+              setQuery("");
+              setHighlightIndex(-1);
+            }}
+            onBlur={(_e: FocusEvent<HTMLInputElement>) => {
+              // Delay close so a click on an option can register first.
               setTimeout(() => setOpen(false), 150);
             }}
             onKeyDown={handleKeyDown}
             placeholder={placeholder}
             disabled={disabled}
-            className={`searchable-select-input ${
-              error ? "input-error" : ""
-            }`}
+            className={`searchable-select-input ${error ? "input-error" : ""}`}
+            aria-haspopup="listbox"
+            aria-expanded={open}
           />
-          {query && open && (
+          {(query || value) && (
             <button
               type="button"
-              onClick={() => setQuery("")}
+              onClick={() => {
+                onChange("");
+                setQuery("");
+                setOpen(true);
+                setHighlightIndex(-1);
+                inputRef.current?.focus();
+              }}
               className="searchable-clear"
-              aria-label="Clear"
+              aria-label="Clear selection"
             >
               <X size={14} />
             </button>
@@ -125,24 +172,34 @@ export function SearchableSelect({
         </div>
         {error && <small className="error-copy">{error}</small>}
       </label>
-      {open && !loading && (
-        <div className="searchable-dropdown">
-          {filtered.length === 0 ? (
-            <div className="searchable-empty">{noResultsMessage}</div>
+      {open && (
+        <div className="searchable-dropdown" role="listbox">
+          {loading ? (
+            <div className="searchable-empty">
+              <Search size={14} className="animate-spin" /> Loading…
+            </div>
+          ) : filtered.length === 0 ? (
+            <div className="searchable-empty">
+              {options.length === 0 ? noResultsMessage : "No matching records."}
+            </div>
           ) : (
             filtered.map((option, i) => (
               <button
                 key={option.value}
                 type="button"
+                role="option"
+                aria-selected={option.value === value}
                 onClick={() => selectOption(option)}
                 onMouseEnter={() => setHighlightIndex(i)}
                 className={`searchable-option ${
                   highlightIndex === i ? "searchable-option-active" : ""
-                }`}
+                } ${option.value === value ? "searchable-option-selected" : ""}`}
               >
                 <div className="searchable-option-main">
                   <strong>{option.label}</strong>
-                  {option.value && <span className="searchable-option-value">{option.value}</span>}
+                  {option.value && !/^\d+$/.test(option.value) && (
+                    <span className="searchable-option-value">{option.value}</span>
+                  )}
                 </div>
                 {option.detail && (
                   <span className="searchable-option-detail">{option.detail}</span>
