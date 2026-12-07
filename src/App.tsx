@@ -383,6 +383,24 @@ function App({
   const [modal, setModal] = useState<string | null>(null);
   const [toast, setToast] = useState("");
   const [refreshing, setRefreshing] = useState(false);
+  const [systemLogo, setSystemLogo] = useState("");
+  const [systemBusinessName, setSystemBusinessName] = useState("CHAMAL AUTO PARTS");
+
+  useEffect(() => {
+    async function loadSystemSettings() {
+      try {
+        const res = await fetch("http://localhost:5000/api/settings", { credentials: "include" });
+        const data = await res.json().catch(() => null);
+        if (res.ok && data?.success && data?.data) {
+          if (data.data.logo) setSystemLogo(data.data.logo);
+          if (data.data.business) setSystemBusinessName(data.data.business);
+        }
+      } catch (err) {
+        console.error("Failed to load global settings in App:", err);
+      }
+    }
+    void loadSystemSettings();
+  }, []);
 
   const displayName = user.fullName?.trim() || user.username;
 
@@ -512,10 +530,14 @@ function App({
       <aside className={`sidebar ${sidebarOpen ? "open" : ""}`}>
         <div className="brand">
           <div className="brand-mark">
-            <Wrench size={22} strokeWidth={2.4} />
+            {systemLogo ? (
+              <img src={systemLogo} alt="Logo" style={{ width: 28, height: 28, objectFit: "contain", borderRadius: 4 }} />
+            ) : (
+              <Wrench size={22} strokeWidth={2.4} />
+            )}
           </div>
           <div>
-            <strong>CHAMAL AUTO PARTS</strong>
+            <strong>{systemBusinessName}</strong>
             {/*<span>GARAGE</span>*/}
           </div>
         </div>
@@ -558,7 +580,7 @@ function App({
           <div className="page-heading">
             <h1>{currentPage}</h1>
             <div>
-              <span>CHAMAL AUTO PARTS</span>
+              <span>{systemBusinessName}</span>
               <ChevronRight size={13} />
               <b>{currentPage}</b>
             </div>

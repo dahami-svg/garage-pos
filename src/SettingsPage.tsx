@@ -1,4 +1,4 @@
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import {
   Bell,
   Building2,
@@ -26,6 +26,8 @@ import {
   Upload,
   X,
 } from "lucide-react";
+
+const API_URL = "http://localhost:5000/api";
 
 type Section =
   | "Garage Profile"
@@ -63,6 +65,7 @@ type Config = {
   repairAlerts: boolean;
   dailySummary: boolean;
   autoBackup: boolean;
+  logo: string;
 };
 const defaults: Config = {
   business: "AutoCare Garage (Pvt) Ltd",
@@ -93,6 +96,7 @@ const defaults: Config = {
   repairAlerts: true,
   dailySummary: false,
   autoBackup: true,
+  logo: "",
 };
 const nav: [Section, typeof Building2, string][] = [
   ["Garage Profile", Building2, "Business identity and contact details"],
@@ -112,6 +116,22 @@ export default function SettingsPage({ notify }: { notify: (m: string) => void }
     [newPassword, setNewPassword] = useState(""),
     [confirmPassword, setConfirmPassword] = useState(""),
     [passwordError, setPasswordError] = useState("");
+  useEffect(() => {
+    async function loadSettings() {
+      try {
+        const res = await fetch(`${API_URL}/settings`, { credentials: "include" });
+        const data = await res.json().catch(() => null);
+        if (res.ok && data?.success && data?.data) {
+          setConfig((current) => ({ ...current, ...data.data }));
+          setSaved((current) => ({ ...current, ...data.data }));
+        }
+      } catch (error) {
+        console.error("Failed to load settings:", error);
+      }
+    }
+    void loadSettings();
+  }, []);
+
   const update = <K extends keyof Config>(key: K, value: Config[K]) =>
     setConfig((c) => ({ ...c, [key]: value }));
   const save = (e: FormEvent) => {
@@ -132,14 +152,32 @@ export default function SettingsPage({ notify }: { notify: (m: string) => void }
     }
     setConfirmSave(true);
   };
-  const finishSave = () => {
+  const finishSave = async () => {
+    try {
+      const res = await fetch(`${API_URL}/settings`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify(config),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.success) {
+        notify(data?.message || (res.status === 413 ? "Logo file is too large. Please upload a smaller image." : "Failed to save settings to database."));
+        return;
+      }
+    } catch (error) {
+      console.error("Save settings error:", error);
+      notify("Failed to connect to backend server.");
+      return;
+    }
+
     setSaved(config);
     setConfirmSave(false);
     setPasswordError("");
     setCurrentPassword("");
     setNewPassword("");
     setConfirmPassword("");
-    notify(`${section} saved successfully`);
+    notify(`${section} saved successfully to database`);
   };
   const cancel = () => {
     setConfig(saved);
@@ -207,20 +245,39 @@ export default function SettingsPage({ notify }: { notify: (m: string) => void }
                   </div>
                 </div>
                 <div className="logo-upload">
-                  <span>{logo ? <ImagePlus size={30} /> : <Building2 size={30} />}</span>
+                  <span>
+                    {config.logo ? (
+                      <img src={config.logo} alt="Garage Logo" style={{ width: 48, height: 48, objectFit: "contain", borderRadius: 6 }} />
+                    ) : (
+                      <Building2 size={30} />
+                    )}
+                  </span>
                   <div>
-                    <b>{logo || "Chaml Auto Psrts logo"}</b>
+                    <b>{config.logo ? "Custom Garage Logo" : "AutoCare Garage Logo"}</b>
                     <small>PNG, JPG or SVG. Recommended 400 × 400 px.</small>
                     <label>
                       <Upload size={13} /> Upload Logo
                       <input
                         type="file"
                         accept="image/*"
-                        onChange={(e) => setLogo(e.target.files?.[0]?.name ?? "")}
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (file) {
+                            const reader = new FileReader();
+                            reader.onload = (uploadEvent) => {
+                              const result = uploadEvent.target?.result as string;
+                              if (result) {
+                                update("logo", result);
+                                notify("Logo uploaded successfully");
+                              }
+                            };
+                            reader.readAsDataURL(file);
+                          }
+                        }}
                       />
                     </label>
-                    {logo && (
-                      <button type="button" onClick={() => setLogo("")}>
+                    {config.logo && (
+                      <button type="button" onClick={() => update("logo", "")}>
                         Remove
                       </button>
                     )}
