@@ -999,8 +999,12 @@ export default function Inventory({ notify }: { notify: (message: string) => voi
                     <h3>{selected.name}</h3>
                     <p>{selected.description}</p>
                     <div>
-                      <ConditionBadge condition="New" />
-                      {selected.reconQty > 0 && <ConditionBadge condition="Reconditioned" />}
+                      {selected.newQty > 0 || selected.reconQty === 0 ? (
+                        <ConditionBadge condition="New" />
+                      ) : null}
+                      {selected.reconQty > 0 ? (
+                        <ConditionBadge condition="Reconditioned" />
+                      ) : null}
                     </div>
                   </div>
                 </div>
@@ -1076,16 +1080,20 @@ export default function Inventory({ notify }: { notify: (message: string) => voi
                   <small>units across both conditions</small>
                 </div>
                 <div className="condition-balances">
-                  <div>
-                    <ConditionBadge condition="New" />
-                    <strong>{selected.newQty}</strong>
-                    <span>units</span>
-                  </div>
-                  <div>
-                    <ConditionBadge condition="Reconditioned" />
-                    <strong>{selected.reconQty}</strong>
-                    <span>units</span>
-                  </div>
+                  {(selected.newQty > 0 || selected.reconQty === 0) && (
+                    <div>
+                      <ConditionBadge condition="New" />
+                      <strong>{selected.newQty}</strong>
+                      <span>units</span>
+                    </div>
+                  )}
+                  {selected.reconQty > 0 && (
+                    <div>
+                      <ConditionBadge condition="Reconditioned" />
+                      <strong>{selected.reconQty}</strong>
+                      <span>units</span>
+                    </div>
+                  )}
                 </div>
                 <div className="minimum-row">
                   <span>Minimum stock level</span>
@@ -1550,14 +1558,18 @@ export default function Inventory({ notify }: { notify: (message: string) => voi
                     </td>
                     <td>
                       <div className="split-stock">
-                        <span>
-                          <ConditionBadge condition="New" />
-                          <b>{part.newQty}</b>
-                        </span>
-                        <span>
-                          <ConditionBadge condition="Reconditioned" />
-                          <b>{part.reconQty}</b>
-                        </span>
+                        {(part.newQty > 0 || part.reconQty === 0) && (
+                          <span>
+                            <ConditionBadge condition="New" />
+                            <b>{part.newQty}</b>
+                          </span>
+                        )}
+                        {part.reconQty > 0 && (
+                          <span>
+                            <ConditionBadge condition="Reconditioned" />
+                            <b>{part.reconQty}</b>
+                          </span>
+                        )}
                       </div>
                     </td>
                     <td>{formatLkr(part.purchase)}</td>
