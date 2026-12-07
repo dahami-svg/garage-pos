@@ -542,6 +542,31 @@ export async function getRepairJobById(
 
 export async function getRepairJobOptions() {
   const walkIn = await ensureWalkInCustomer();
+  
+  // Ensure default mechanics exist if none are in the database
+  const mechanicCount = await prisma.employees.count({ where: { is_active: true } });
+  if (mechanicCount === 0) {
+    const defaultMechanics = [
+      { code: "EMP-001", name: "Kasun Silva", position: "Senior Mechanic" },
+      { code: "EMP-002", name: "Ruwan Jayasuriya", position: "Mechanic" },
+      { code: "EMP-003", name: "Dinesh Kumara", position: "Electrician" },
+      { code: "EMP-004", name: "Ajith Fernando", position: "Mechanic" },
+    ];
+    for (const m of defaultMechanics) {
+      await prisma.employees.upsert({
+        where: { employee_code: m.code },
+        update: {},
+        create: {
+          employee_code: m.code,
+          full_name: m.name,
+          position: m.position,
+          phone: "0771234567",
+          is_active: true,
+        },
+      }).catch(() => {});
+    }
+  }
+
   const [customers, vehicles, mechanics, parts, vehicleTypes] = await Promise.all([
     prisma.customers.findMany({ orderBy: { full_name: "asc" } }),
     prisma.vehicles.findMany({
