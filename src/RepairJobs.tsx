@@ -397,6 +397,7 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
     unitPrice: "",
   });
   const [savingLabour, setSavingLabour] = useState(false);
+  const [labourSearchOpen, setLabourSearchOpen] = useState(false);
   const [draftParts, setDraftParts] = useState<DraftPart[]>([]);
   const [partSearch, setPartSearch] = useState("");
   const [partSearchOpen, setPartSearchOpen] = useState(false);
@@ -547,6 +548,18 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
       )
       .slice(0, 12);
   }, [options.parts, partSearch]);
+
+  const labourPartResults = useMemo(() => {
+    const term = labourForm.description.trim().toLowerCase();
+    const active = options.parts.filter((part) => part.active);
+    if (!term) return active.slice(0, 15);
+    return active
+      .filter(
+        (part) =>
+          part.code.toLowerCase().includes(term) || part.name.toLowerCase().includes(term),
+      )
+      .slice(0, 12);
+  }, [options.parts, labourForm.description]);
 
   const customerSelectOptions = useMemo(
     () =>
@@ -2324,15 +2337,50 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
               {canEditRepairs && (
                 <div className="labour-editor">
                   <div className="labour-editor-grid">
-                    <label>
-                      <span>Labour Description</span>
+                    <label style={{ position: "relative" }}>
+                      <span>Labour Description / Inventory Search</span>
                       <input
                         value={labourForm.description}
-                        onChange={(event) =>
-                          setLabourForm((current) => ({ ...current, description: event.target.value }))
-                        }
-                        placeholder="e.g. Brake pad replacement"
+                        onChange={(event) => {
+                          setLabourForm((current) => ({ ...current, description: event.target.value }));
+                          setLabourSearchOpen(true);
+                        }}
+                        onFocus={() => setLabourSearchOpen(true)}
+                        placeholder="Search inventory products or type labour description..."
                       />
+                      {labourSearchOpen && (
+                        <div className="labour-part-results">
+                          {optionsLoading ? (
+                            <div className="purchase-part-empty">Loading inventory products…</div>
+                          ) : options.parts.length === 0 ? (
+                            <div className="purchase-part-empty">No inventory products in stock.</div>
+                          ) : labourPartResults.length === 0 ? (
+                            <div className="purchase-part-empty">No matching inventory products.</div>
+                          ) : (
+                            labourPartResults.map((part) => (
+                              <button
+                                key={`labour-item-${part.id}`}
+                                type="button"
+                                onClick={() => {
+                                  setLabourForm((current) => ({
+                                    ...current,
+                                    description: part.name,
+                                    unitPrice: part.sellingPrice ? String(part.sellingPrice) : current.unitPrice,
+                                  }));
+                                  setLabourSearchOpen(false);
+                                }}
+                              >
+                                <span className="purchase-part-main">
+                                  <b>{part.name}</b>
+                                  <small>{part.code} · Stock: New {part.newQty} · Recon {part.reconQty}</small>
+                                </span>
+                                <span className="purchase-part-price">{lkr(part.sellingPrice)}</span>
+                                <Plus size={14} />
+                              </button>
+                            ))
+                          )}
+                        </div>
+                      )}
                     </label>
                     <label>
                       <span>Quantity</span>
