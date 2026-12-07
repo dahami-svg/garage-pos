@@ -19,6 +19,7 @@ import {
   Mail,
   MapPin,
   MoreHorizontal,
+  Package,
   Phone,
   Plus,
   Printer,
@@ -171,10 +172,35 @@ type MechanicOption = {
   designation: string;
 };
 
+type PartOption = {
+  id: string;
+  code: string;
+  name: string;
+  sellingPrice: number;
+  newQty: number;
+  reconQty: number;
+  active: boolean;
+};
+
+type ConditionCode = "BRAND_NEW" | "RECONDITIONED";
+
+type DraftPart = {
+  key: string;
+  partId: string;
+  code: string;
+  name: string;
+  condition: ConditionCode;
+  quantity: string;
+  unitPrice: string;
+  newQty: number;
+  reconQty: number;
+};
+
 type Options = {
   customers: CustomerOption[];
   vehicles: VehicleOption[];
   mechanics: MechanicOption[];
+  parts: PartOption[];
   vehicleTypes: string[];
 };
 
@@ -182,6 +208,7 @@ const EMPTY_OPTIONS: Options = {
   customers: [],
   vehicles: [],
   mechanics: [],
+  parts: [],
   vehicleTypes: [],
 };
 
@@ -359,6 +386,9 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
     unitPrice: "",
   });
   const [savingLabour, setSavingLabour] = useState(false);
+  const [draftParts, setDraftParts] = useState<DraftPart[]>([]);
+  const [partSearch, setPartSearch] = useState("");
+  const [partSearchOpen, setPartSearchOpen] = useState(false);
 
   // Action-level permissions. Module access is already enforced by the page
   // gate in App.tsx; these flags additionally hide destructive actions that
@@ -396,6 +426,7 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
           customers: data.data.customers ?? [],
           vehicles: data.data.vehicles ?? [],
           mechanics: data.data.mechanics ?? [],
+          parts: data.data.parts ?? [],
           vehicleTypes: data.data.vehicleTypes ?? [],
         });
       }
@@ -470,14 +501,103 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
     [jobs],
   );
 
+  const partResults = useMemo(() => {
+    const term = partSearch.trim().toLowerCase();
+    if (!term) return [];
+    return options.parts
+      .filter(
+        (part) =>
+          part.active &&
+          (part.code.toLowerCase().includes(term) || part.name.toLowerCase().includes(term)),
+      )
+      .slice(0, 8);
+  }, [options.parts, partSearch]);
+
+  const draftPartsTotal = useMemo(
+    () =>
+      draftParts.reduce((sum, line) => {
+        const quantity = Math.max(0, Number(line.quantity) || 0);
+        const unitPrice = Math.max(0, Number(line.unitPrice) || 0);
+        return sum + quantity * unitPrice;
+      }, 0),
+    [draftParts],
+  );
+
+  const otherCharges = Math.max(0, Number(form.estimatedCost) || 0);
+  const estimatedJobTotal = draftPartsTotal + otherCharges;
+
   function updateForm(patch: Partial<JobForm>) {
     setForm((current) => ({ ...current, ...patch }));
+  }
+
+  function addDraftPart(part: PartOption) {
+    setDraftParts((current) => {
+      const key = `${part.id}:BRAND_NEW`;
+      const existing = current.find((line) => line.key === key);
+      if (existing) {
+        const quantity = Math.max(0, Math.floor(Number(existing.quantity) || 0)) + 1;
+        return current.map((line) => (line.key === key ? { ...line, quantity: String(quantity) } : line));
+      }
+      return [
+        ...current,
+        {
+          key,
+          partId: part.id,
+          code: part.code,
+          name: part.name,
+          condition: "BRAND_NEW",
+          quantity: "1",
+          unitPrice: String(part.sellingPrice),
+          newQty: part.newQty,
+          reconQty: part.reconQty,
+        },
+      ];
+    });
+    setPartSearch("");
+    setPartSearchOpen(false);
+  }
+
+  function updateDraftPart(key: string, patch: Partial<DraftPart>) {
+    setDraftParts((current) =>
+      current.map((line) => (line.key === key ? { ...line, ...patch } : line)),
+    );
+  }
+
+  function changeDraftPartCondition(key: string, condition: ConditionCode) {
+    setDraftParts((current) => {
+      const line = current.find((item) => item.key === key);
+      if (!line) return current;
+      const targetKey = `${line.partId}:${condition}`;
+      const duplicate = current.find((item) => item.key === targetKey && item.key !== key);
+      if (duplicate) {
+        const quantity =
+          Math.max(0, Math.floor(Number(duplicate.quantity) || 0)) +
+          Math.max(0, Math.floor(Number(line.quantity) || 0));
+        return current
+          .filter((item) => item.key !== key)
+          .map((item) => (item.key === targetKey ? { ...item, quantity: String(quantity || 1) } : item));
+      }
+      return current.map((item) =>
+        item.key === key ? { ...item, key: targetKey, condition } : item,
+      );
+    });
+  }
+
+  function removeDraftPart(key: string) {
+    setDraftParts((current) => current.filter((line) => line.key !== key));
+  }
+
+  function resetDraftParts() {
+    setDraftParts([]);
+    setPartSearch("");
+    setPartSearchOpen(false);
   }
 
   function openForm() {
     setForm(emptyForm());
     setEditingId(null);
     setFormError("");
+    resetDraftParts();
     setMode("create");
     setActionJob(null);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -511,6 +631,7 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
     });
     setEditingId(job.numericId);
     setFormError("");
+    resetDraftParts();
     setMode("create");
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -580,6 +701,21 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
       }
 
       // Customer complaint is optional.
+
+      if (draftParts.length > 0) {
+        for (const line of draftParts) {
+          const quantity = Number(line.quantity);
+          if (!Number.isInteger(quantity) || quantity <= 0) {
+            setFormError(`Enter a valid quantity for ${line.name} (${line.code}).`);
+            return;
+          }
+          const unitPrice = Number(line.unitPrice);
+          if (!Number.isFinite(unitPrice) || unitPrice < 0) {
+            setFormError(`Enter a valid unit price for ${line.name} (${line.code}).`);
+            return;
+          }
+        }
+      }
     }
 
     setLoading(true);
@@ -621,6 +757,13 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
               },
           receivedAt: form.receivedDate,
           ...repairFields,
+          otherCharges: otherCharges,
+          parts: draftParts.map((line) => ({
+            partId: line.partId,
+            condition: line.condition,
+            quantity: Math.floor(Number(line.quantity) || 0),
+            unitPrice: Number(line.unitPrice) || 0,
+          })),
         };
 
       const res = await fetch(
@@ -649,6 +792,7 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
       await loadJobs();
       await loadOptions();
       setForm(emptyForm());
+      resetDraftParts();
       setEditingId(null);
       setMode("list");
     } catch {
@@ -1118,18 +1262,20 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
                   ))}
                 </Select>
               </Field>
-              <Field label="Estimated Cost" wide>
-                <div className="input-suffix">
-                  <input
-                    type="number"
-                    min="0"
-                    value={form.estimatedCost}
-                    onChange={(event) => updateForm({ estimatedCost: event.target.value })}
-                    placeholder="0"
-                  />
-                  <span>LKR</span>
-                </div>
-              </Field>
+              {editing && (
+                <Field label="Estimated Cost" wide>
+                  <div className="input-suffix">
+                    <input
+                      type="number"
+                      min="0"
+                      value={form.estimatedCost}
+                      onChange={(event) => updateForm({ estimatedCost: event.target.value })}
+                      placeholder="0"
+                    />
+                    <span>LKR</span>
+                  </div>
+                </Field>
+              )}
               <Field label="Customer Complaint" wide>
                 <textarea
                   value={form.complaint}
@@ -1153,6 +1299,197 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
               </Field>
             </div>
           </section>
+
+          {!editing && (
+            <section className="form-card spare-parts-card">
+              <div className="form-card-title">
+                <span>
+                  <Package size={19} />
+                </span>
+                <div>
+                  <h3>Spare Parts</h3>
+                  <p>
+                    Search existing inventory and add spare parts. Stock is only deducted when a
+                    part is issued to the mechanic.
+                  </p>
+                </div>
+              </div>
+
+              <div className="purchase-part-search spare-parts-search">
+                <label className="job-search">
+                  <Search size={15} />
+                  <input
+                    value={partSearch}
+                    onChange={(event) => {
+                      setPartSearch(event.target.value);
+                      setPartSearchOpen(true);
+                    }}
+                    onFocus={() => setPartSearchOpen(true)}
+                    placeholder="Search spare parts by part code or part name..."
+                  />
+                  {partSearch && (
+                    <button type="button" onClick={() => setPartSearch("")}>
+                      <X size={13} />
+                    </button>
+                  )}
+                </label>
+                {partSearchOpen && partSearch.trim() && (
+                  <div className="purchase-part-results">
+                    {partResults.length === 0 ? (
+                      <div className="purchase-part-empty">
+                        No matching spare parts. Add the part in Inventory first.
+                      </div>
+                    ) : (
+                      partResults.map((part) => (
+                        <button
+                          key={part.id}
+                          type="button"
+                          onClick={() => addDraftPart(part)}
+                        >
+                          <span className="purchase-part-main">
+                            <b>{part.name}</b>
+                            <small>{part.code}</small>
+                          </span>
+                          <span className="purchase-part-stock">
+                            New {part.newQty} · Recon {part.reconQty}
+                          </span>
+                          <span className="purchase-part-price">
+                            {lkr(part.sellingPrice)}
+                          </span>
+                          <Plus size={14} />
+                        </button>
+                      ))
+                    )}
+                  </div>
+                )}
+              </div>
+
+              <div className="table-scroll">
+                <table className="invoice-lines-table purchase-lines spare-parts-table">
+                  <thead>
+                    <tr>
+                      <th>Part Code</th>
+                      <th>Part Name</th>
+                      <th>Condition</th>
+                      <th>Quantity</th>
+                      <th>Unit Price</th>
+                      <th>Subtotal</th>
+                      <th>Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {draftParts.map((line) => {
+                      const quantity = Math.max(0, Number(line.quantity) || 0);
+                      const unitPrice = Math.max(0, Number(line.unitPrice) || 0);
+                      return (
+                        <tr key={line.key}>
+                          <td>
+                            <b>{line.code}</b>
+                          </td>
+                          <td>
+                            <b>{line.name}</b>
+                            <small>
+                              Available: New {line.newQty} · Recon {line.reconQty}
+                            </small>
+                          </td>
+                          <td>
+                            <select
+                              value={line.condition}
+                              onChange={(event) =>
+                                changeDraftPartCondition(
+                                  line.key,
+                                  event.target.value as ConditionCode,
+                                )
+                              }
+                            >
+                              <option value="BRAND_NEW">Brand New</option>
+                              <option value="RECONDITIONED">Reconditioned</option>
+                            </select>
+                          </td>
+                          <td>
+                            <input
+                              className="quantity-input"
+                              type="number"
+                              min="1"
+                              step="1"
+                              value={line.quantity}
+                              onChange={(event) =>
+                                updateDraftPart(line.key, { quantity: event.target.value })
+                              }
+                            />
+                          </td>
+                          <td>
+                            <div className="price-input">
+                              <span>LKR</span>
+                              <input
+                                type="number"
+                                min="0"
+                                step="0.01"
+                                value={line.unitPrice}
+                                onChange={(event) =>
+                                  updateDraftPart(line.key, { unitPrice: event.target.value })
+                                }
+                              />
+                            </div>
+                          </td>
+                          <td>
+                            <b>{lkr(quantity * unitPrice)}</b>
+                          </td>
+                          <td>
+                            <button
+                              type="button"
+                              className="remove-line"
+                              title="Remove part"
+                              onClick={() => removeDraftPart(line.key)}
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                    {draftParts.length === 0 && (
+                      <tr>
+                        <td colSpan={7} className="no-jobs">
+                          <Package size={22} />
+                          <b>No spare parts added</b>
+                          <span>Search above to add parts to this repair job.</span>
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="spare-parts-summary">
+                <div>
+                  <span>Spare Parts Total</span>
+                  <b>{lkr(draftPartsTotal)}</b>
+                </div>
+                <div>
+                  <span>Labour Total</span>
+                  <b>{lkr(0)}</b>
+                </div>
+                <div className="spare-charge-input">
+                  <span>Other Charges</span>
+                  <div className="input-suffix">
+                    <input
+                      type="number"
+                      min="0"
+                      value={form.estimatedCost}
+                      onChange={(event) => updateForm({ estimatedCost: event.target.value })}
+                      placeholder="0"
+                    />
+                    <span>LKR</span>
+                  </div>
+                </div>
+                <div className="spare-total">
+                  <span>Estimated Job Total</span>
+                  <strong>{lkr(estimatedJobTotal)}</strong>
+                </div>
+              </div>
+            </section>
+          )}
 
           <div className="form-actions">
             <button type="button" onClick={() => setMode("list")} disabled={loading}>

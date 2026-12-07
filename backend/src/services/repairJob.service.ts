@@ -1,5 +1,5 @@
 ﻿import { prisma } from "../config/prisma";
-import { applyStockDelta, toCondition, toPositiveInt } from "./stock.service";
+import { applyStockDelta, toCondition, toPositiveInt, type Condition } from "./stock.service";
 import { syncRepairJobInvoice } from "./repairInvoice.service";
 
 export type RepairJobPriority = "Low" | "Medium" | "High" | "Urgent";
@@ -568,6 +568,13 @@ export async function getRepairJobOptions() {
   };
 }
 
+export type CreateRepairJobPartInput = {
+  partId?: string;
+  condition?: string;
+  quantity?: number | string;
+  unitPrice?: number | string | null;
+};
+
 export type CreateRepairJobInput = {
   customer?: { id?: string; fullName?: string; phone?: string; email?: string; address?: string; };
   vehicle?: { id?: string; registrationNumber?: string; model?: string; make?: string; typeName?: string; year?: number | null; colour?: string; };
@@ -580,10 +587,68 @@ export type CreateRepairJobInput = {
   inspectionNotes?: string;
   additionalNotes?: string;
   estimatedCost?: number;
+  parts?: CreateRepairJobPartInput[];
+  otherCharges?: number;
+  actorRoles?: string[];
   createdBy?: bigint;
 };
 
+type NormalizedCreatePart = {
+  partId: bigint;
+  condition: Condition;
+  quantity: number;
+  unitPrice: number | null;
+};
+
+/**
+ * Validates the spare parts supplied with a new repair job and merges duplicate
+ * part/condition lines. The frontend already combines duplicates, but the API
+ * must be safe on its own because callers can post arbitrary JSON.
+ */
+function normalizeCreateParts(raw: unknown): NormalizedCreatePart[] {
+  if (raw === undefined || raw === null) return [];
+  if (!Array.isArray(raw)) throw new Error("Spare parts must be a list.");
+  const merged = new Map<string, NormalizedCreatePart>();
+
+  raw.forEach((entry, index) => {
+    if (!entry || typeof entry !== "object") {
+      throw new Error(`Spare part line ${index + 1} is invalid.`);
+    }
+    const record = entry as Record<string, unknown>;
+    const partId = toBigIntOrNull(record.partId);
+    if (!partId) throw new Error(`Spare part line ${index + 1} is missing a valid part.`);
+    const condition = toCondition(record.condition);
+    const quantity = toPositiveInt(record.quantity, "Quantity");
+
+    let unitPrice: number | null = null;
+    if (record.unitPrice !== undefined && record.unitPrice !== null && record.unitPrice !== "") {
+      const parsed = Number(record.unitPrice);
+      if (!Number.isFinite(parsed) || parsed < 0) {
+        throw new Error("Unit price must be a valid non-negative number.");
+      }
+      unitPrice = round2(parsed);
+    }
+
+    const key = `${partId.toString()}:${condition}`;
+    const existing = merged.get(key);
+    if (existing) {
+      existing.quantity += quantity;
+      if (unitPrice !== null) existing.unitPrice = unitPrice;
+    } else {
+      merged.set(key, { partId, condition, quantity, unitPrice });
+    }
+  });
+
+  return [...merged.values()];
+}
+
 export async function createRepairJob(input: CreateRepairJobInput): Promise<RepairJobDetail> {
+  const requestedParts = normalizeCreateParts(input.parts);
+  const otherCharges = Number(input.otherCharges ?? 0);
+  if (!Number.isFinite(otherCharges) || otherCharges < 0) {
+    throw new Error("Other charges must be a valid non-negative number.");
+  }
+  const canPriceParts = canSetSellingPrice(input.actorRoles);
   let customerId = toBigIntOrNull(input.customer?.id);
   if (customerId) {
     const existingCustomer = await prisma.customers.findUnique({ where: { id: customerId } });
@@ -646,30 +711,103 @@ export async function createRepairJob(input: CreateRepairJobInput): Promise<Repa
   }
 
   const statusCode = "RECEIVED";
-  const jobCode = await nextCode("repair_jobs", "job_code", "JOB");
-  const job = await prisma.repair_jobs.create({
-    data: {
-      job_code: jobCode,
-      vehicle_number: registration,
-      job_status: statusCode,
-      description: input.services?.trim() || input.complaint?.trim() || null,
-      customer_id: resolvedCustomerId,
-      vehicle_id: vehicleId,
-      mechanic_id: toBigIntOrNull(input.mechanicId),
-      priority: normalizePriority(input.priority),
-      complaint: input.complaint?.trim() || null,
-      inspection_notes: input.inspectionNotes?.trim() || null,
-      additional_notes: input.additionalNotes?.trim() || null,
-      estimated_completion: input.expectedCompletion ? new Date(input.expectedCompletion) : null,
-      estimated_cost: input.estimatedCost ?? 0,
-      ...(input.receivedAt ? { created_at: new Date(input.receivedAt) } : {}),
-    },
-  });
-  await prisma.repair_job_status_history.create({
-    data: { repair_job_id: job.id, new_status: statusCode, notes: "Repair job created.", changed_by: input.createdBy ?? null },
+
+  // The repair job and its spare-part lines are created together so a partial
+  // failure never leaves a job without the parts the cashier submitted.
+  const jobId = await prisma.$transaction(async (tx) => {
+    const partIds = requestedParts.map((line) => line.partId);
+    const partRows = partIds.length
+      ? await tx.parts.findMany({
+          where: { id: { in: partIds } },
+          include: { part_stock: true },
+        })
+      : [];
+    const partsById = new Map(partRows.map((part) => [part.id.toString(), part]));
+
+    const lines = requestedParts.map((line) => {
+      const part = partsById.get(line.partId.toString());
+      if (!part) throw new Error("One of the selected spare parts no longer exists.");
+      if (!part.is_active) {
+        throw new Error(`Part ${part.part_code} is inactive and cannot be added.`);
+      }
+      // Only cashiers, managers and administrators may override the catalogue
+      // selling price. Everyone else uses the stored part price.
+      const unitPrice =
+        canPriceParts && line.unitPrice !== null
+          ? line.unitPrice
+          : round2(Number(part.selling_price ?? 0));
+      if (!Number.isFinite(unitPrice) || unitPrice < 0) {
+        throw new Error("Unit price must be a valid non-negative number.");
+      }
+      return {
+        partId: line.partId,
+        condition: line.condition,
+        quantity: line.quantity,
+        unitPrice,
+        subtotal: round2(line.quantity * unitPrice),
+      };
+    });
+
+    const partsTotal = round2(lines.reduce((sum, line) => sum + line.subtotal, 0));
+    // Never trust a frontend total. When parts are supplied the backend owns
+    // the calculation: parts + labour (none yet at creation) + other charges.
+    const estimatedCost =
+      lines.length > 0
+        ? round2(partsTotal + otherCharges)
+        : round2(Number(input.estimatedCost ?? otherCharges));
+
+    const jobCode = await nextCode("repair_jobs", "job_code", "JOB", tx);
+    const job = await tx.repair_jobs.create({
+      data: {
+        job_code: jobCode,
+        vehicle_number: registration,
+        job_status: statusCode,
+        description: input.services?.trim() || input.complaint?.trim() || null,
+        customer_id: resolvedCustomerId,
+        vehicle_id: vehicleId,
+        mechanic_id: toBigIntOrNull(input.mechanicId),
+        priority: normalizePriority(input.priority),
+        complaint: input.complaint?.trim() || null,
+        inspection_notes: input.inspectionNotes?.trim() || null,
+        additional_notes: input.additionalNotes?.trim() || null,
+        estimated_completion: input.expectedCompletion ? new Date(input.expectedCompletion) : null,
+        estimated_cost: estimatedCost,
+        ...(input.receivedAt ? { created_at: new Date(input.receivedAt) } : {}),
+      },
+    });
+
+    if (lines.length > 0) {
+      // Requested parts never touch stock. Inventory only changes when the
+      // part is explicitly issued through the existing issue workflow.
+      await tx.repair_job_parts.createMany({
+        data: lines.map((line) => ({
+          repair_job_id: job.id,
+          part_id: line.partId,
+          condition_type: line.condition,
+          quantity: line.quantity,
+          unit_price: line.unitPrice,
+          subtotal: line.subtotal,
+          stock_status: "REQUESTED" as const,
+        })),
+      });
+    }
+
+    await tx.repair_job_status_history.create({
+      data: {
+        repair_job_id: job.id,
+        new_status: statusCode,
+        notes:
+          lines.length > 0
+            ? `Repair job created with ${lines.length} requested spare-part line(s).`
+            : "Repair job created.",
+        changed_by: input.createdBy ?? null,
+      },
+    });
+
+    return job.id;
   });
 
-  const row = await prisma.repair_jobs.findUnique({ where: { id: job.id }, include: repairJobInclude });
+  const row = await prisma.repair_jobs.findUnique({ where: { id: jobId }, include: repairJobInclude });
   if (!row) throw new Error("Repair job could not be loaded after creation.");
   return mapDetail(row);
 }

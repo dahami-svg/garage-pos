@@ -110,7 +110,7 @@ export const getRepairJobHandler: RequestHandler = async (req, res) => {
 export const createRepairJobHandler: RequestHandler = async (req, res) => {
   try {
     const body = (req.body ?? {}) as any;
-    const { userId } = actor(req, res);
+    const { userId, roles } = actor(req, res);
     const input: CreateRepairJobInput = {
       customer: body.customer && typeof body.customer === "object" ? body.customer : undefined,
       vehicle: body.vehicle && typeof body.vehicle === "object" ? body.vehicle : undefined,
@@ -123,6 +123,9 @@ export const createRepairJobHandler: RequestHandler = async (req, res) => {
       inspectionNotes: typeof body.inspectionNotes === "string" ? body.inspectionNotes : undefined,
       additionalNotes: typeof body.additionalNotes === "string" ? body.additionalNotes : undefined,
       estimatedCost: body.estimatedCost === undefined || body.estimatedCost === null ? undefined : Number(body.estimatedCost),
+      parts: Array.isArray(body.parts) ? body.parts : undefined,
+      otherCharges: body.otherCharges === undefined || body.otherCharges === null ? undefined : Number(body.otherCharges),
+      actorRoles: roles,
       createdBy: userId,
     };
     const job = await createRepairJob(input);

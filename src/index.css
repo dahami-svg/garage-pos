@@ -9563,3 +9563,113 @@ footer b {
     grid-column: 1 / -1;
   }
 }
+
+/* Repair job create form — spare parts picker */
+.spare-parts-search {
+  position: relative;
+  margin-bottom: 12px;
+  padding: 0;
+}
+
+.spare-parts-search .purchase-part-results {
+  top: 41px;
+  left: 0;
+  width: 100%;
+}
+
+.spare-parts-search .purchase-part-results>button {
+  cursor: pointer;
+}
+
+.spare-parts-search .purchase-part-results>button>svg {
+  flex-shrink: 0;
+  color: #2563eb;
+}
+
+.spare-parts-table {
+  min-width: 720px;
+}
+
+.spare-parts-table td>select {
+  height: 30px;
+  padding: 0 7px;
+  color: var(--color-text-secondary);
+  border: 1px solid var(--color-border);
+  border-radius: 5px;
+  outline: none;
+  background: var(--color-bg-surface);
+  font-size: 8px;
+}
+
+.spare-parts-summary {
+  margin-top: 12px;
+  padding: 12px 14px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(150px, 1.2fr);
+  align-items: end;
+  gap: 12px;
+  border: 1px solid #eef1f5;
+  border-radius: 9px;
+  background: #fbfcfe;
+}
+
+.spare-parts-summary>div {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.spare-parts-summary>div>span {
+  color: #7b8798;
+  font-size: 7px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.spare-parts-summary b {
+  color: var(--color-text-heading);
+  font-size: 11px;
+}
+
+.spare-parts-summary .input-suffix input {
+  width: 100%;
+  height: 31px;
+  padding: 0 34px 0 9px;
+  color: #344157;
+  border: 1px solid #e3e8ef;
+  border-radius: 7px;
+  outline: none;
+  background: #fff;
+  font-size: 9px;
+}
+
+.spare-parts-summary .input-suffix span {
+  top: 9px;
+}
+
+.spare-parts-summary .spare-total {
+  align-items: flex-end;
+  padding-left: 12px;
+  border-left: 1px solid #e8edf4;
+  text-align: right;
+}
+
+.spare-parts-summary .spare-total strong {
+  color: #2563eb;
+  font-size: 15px;
+}
+
+@media (max-width: 860px) {
+  .spare-parts-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .spare-parts-summary .spare-total {
+    align-items: flex-start;
+    padding-left: 0;
+    border-left: 0;
+    text-align: left;
+  }
+}
