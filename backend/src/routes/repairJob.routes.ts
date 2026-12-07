@@ -1,5 +1,6 @@
 ﻿import { Router } from "express";
 import {
+  addRepairJobLabourHandler,
   addRepairJobPartHandler,
   createRepairJobHandler,
   deleteRepairJobHandler,
@@ -8,10 +9,12 @@ import {
   getNextRepairJobCodeHandler,
   issueRepairJobPartHandler,
   listRepairJobsHandler,
+  removeRepairJobLabourHandler,
   removeRepairJobPartHandler,
   returnRepairJobPartHandler,
   updateRepairJobHandler,
   updateRepairJobInvoiceHandler,
+  updateRepairJobLabourHandler,
   updateRepairJobPartHandler,
   updateRepairJobStatusHandler,
 } from "../controllers/repairJob.controller";
@@ -51,6 +54,13 @@ router.patch("/:id/parts/:partId", canEditParts, updateRepairJobPartHandler);
 router.delete("/:id/parts/:partId", canEditParts, removeRepairJobPartHandler);
 router.post("/:id/parts/:partId/issue", canIssueStock, issueRepairJobPartHandler);
 router.post("/:id/parts/:partId/return", canIssueStock, returnRepairJobPartHandler);
+
+// Labour lines are part of the repair job (mechanics/cashiers can record work
+// performed). Financial amendments to a finalized invoice stay restricted in
+// the service layer.
+router.post("/:id/labour", canEditJob, addRepairJobLabourHandler);
+router.patch("/:id/labour/:labourId", canEditJob, updateRepairJobLabourHandler);
+router.delete("/:id/labour/:labourId", canEditJob, removeRepairJobLabourHandler);
 
 // Permanent removal is limited to Administrators and Managers.
 router.delete("/:id", requirePermission(REPAIRS_PERMISSION), requireRole("Administrator", "Manager"), deleteRepairJobHandler);

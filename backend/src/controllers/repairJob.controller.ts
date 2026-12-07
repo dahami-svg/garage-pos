@@ -1,6 +1,7 @@
 ﻿import type { Request, RequestHandler, Response } from "express";
 import { prisma } from "../config/prisma";
 import {
+  addRepairJobLabour,
   addRepairJobPart,
   createRepairJob,
   deleteRepairJob,
@@ -9,9 +10,11 @@ import {
   getNextRepairJobCode,
   issueRepairJobPart,
   listRepairJobs,
+  removeRepairJobLabour,
   removeRepairJobPart,
   returnRepairJobPart,
   updateRepairJob,
+  updateRepairJobLabour,
   updateRepairJobPart,
   updateRepairJobStatus,
   type CreateRepairJobInput,
@@ -252,6 +255,43 @@ export const returnRepairJobPartHandler: RequestHandler = async (req, res) => {
     await writeAudit(req, res, "REPAIR_PART_RETURN", jobId, `Returned repair job part ${partId} on ${job.id}`);
     res.status(200).json({ success: true, message: "Part returned and stock restored.", data: job });
   } catch (error) { sendError(res, error, "Unable to return part."); }
+};
+
+export const addRepairJobLabourHandler: RequestHandler = async (req, res) => {
+  try {
+    const jobId = parseId(req.params.id);
+    if (!jobId) { res.status(400).json({ success: false, message: "Invalid repair job id." }); return; }
+    const { userId, roles } = actor(req, res);
+    const job = await addRepairJobLabour(jobId, req.body ?? {}, userId, roles);
+    await writeAudit(req, res, "REPAIR_LABOUR_ADD", jobId, `Added labour to repair job ${job.id}`);
+    res.status(201).json({ success: true, message: "Labour added to repair job.", data: job });
+  } catch (error) { sendError(res, error, "Unable to add labour."); }
+};
+
+export const updateRepairJobLabourHandler: RequestHandler = async (req, res) => {
+  try {
+    const jobId = parseId(req.params.id);
+    const labourId = parseId(req.params.labourId);
+    if (!jobId) { res.status(400).json({ success: false, message: "Invalid repair job id." }); return; }
+    if (!labourId) { res.status(400).json({ success: false, message: "Invalid labour line id." }); return; }
+    const { userId, roles } = actor(req, res);
+    const job = await updateRepairJobLabour(jobId, labourId, req.body ?? {}, userId, roles);
+    await writeAudit(req, res, "REPAIR_LABOUR_UPDATE", jobId, `Updated labour ${labourId} on repair job ${job.id}`);
+    res.status(200).json({ success: true, message: "Labour updated.", data: job });
+  } catch (error) { sendError(res, error, "Unable to update labour."); }
+};
+
+export const removeRepairJobLabourHandler: RequestHandler = async (req, res) => {
+  try {
+    const jobId = parseId(req.params.id);
+    const labourId = parseId(req.params.labourId);
+    if (!jobId) { res.status(400).json({ success: false, message: "Invalid repair job id." }); return; }
+    if (!labourId) { res.status(400).json({ success: false, message: "Invalid labour line id." }); return; }
+    const { userId, roles } = actor(req, res);
+    const job = await removeRepairJobLabour(jobId, labourId, userId, roles);
+    await writeAudit(req, res, "REPAIR_LABOUR_REMOVE", jobId, `Removed labour ${labourId} from repair job ${job.id}`);
+    res.status(200).json({ success: true, message: "Labour removed.", data: job });
+  } catch (error) { sendError(res, error, "Unable to remove labour."); }
 };
 
 export const updateRepairJobInvoiceHandler: RequestHandler = async (req, res) => {

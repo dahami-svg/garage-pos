@@ -166,6 +166,11 @@ export type RepairJobSummary = {
   cost: number;
   expectedCompletion: string | null;
   createdAt: string;
+  description: string;
+  invoiceId: string | null;
+  invoiceCode: string;
+  invoiceStatus: string | null;
+  invoiceStatusLabel: string;
 };
 
 export type RepairJobPart = {
@@ -235,6 +240,21 @@ export type RepairJobDetail = RepairJobSummary & {
   invoice: RepairInvoiceSummary;
 };
 
+function invoiceStatusLabel(status: string | null | undefined): string {
+  switch (status) {
+    case "PAID":
+      return "Paid";
+    case "PARTIAL":
+      return "Partially Paid";
+    case "CANCELLED":
+      return "Cancelled";
+    case "UNPAID":
+      return "Unpaid";
+    default:
+      return "Not Invoiced";
+  }
+}
+
 function mapSummary(row: any): RepairJobSummary {
   const customer = row.customers;
   const vehicle = row.vehicles;
@@ -248,6 +268,7 @@ function mapSummary(row: any): RepairJobSummary {
   const cost = estimated > 0 ? estimated : partsTotal + labourTotal;
   const customerName = customer?.full_name ?? "Walk-in Customer";
   const mechanicName = row.mechanic?.full_name ?? "Unassigned";
+  const invoiceRow = (row.invoices ?? [])[0] ?? null;
 
   return {
     numericId: row.id.toString(),
@@ -270,6 +291,11 @@ function mapSummary(row: any): RepairJobSummary {
     cost,
     expectedCompletion: row.estimated_completion ? toDateInput(row.estimated_completion) : null,
     createdAt: toIsoString(row.created_at),
+    description: row.description ?? row.complaint ?? "",
+    invoiceId: invoiceRow ? invoiceRow.id.toString() : null,
+    invoiceCode: invoiceRow?.invoice_code ?? "",
+    invoiceStatus: invoiceRow?.invoice_status ?? null,
+    invoiceStatusLabel: invoiceStatusLabel(invoiceRow?.invoice_status),
   };
 }
 
@@ -1080,6 +1106,155 @@ export async function returnRepairJobPart(
     await syncRepairJobInvoice(tx, line.repair_job_id, userId ?? null, { allowLocked: invoiceLocked });
 
     const row = await tx.repair_jobs.findUnique({ where: { id: line.repair_job_id }, include: repairJobInclude });
+    if (!row) throw new Error("Repair job could not be loaded.");
+    return mapDetail(row);
+  });
+}
+
+async function syncInvoiceIfPresent(
+  tx: any,
+  repairJobId: bigint,
+  userId: bigint | undefined,
+  allowLocked: boolean,
+) {
+  const existing = await tx.invoices.findFirst({
+    where: { repair_job_id: repairJobId },
+    select: { id: true },
+  });
+  if (!existing) return;
+  await syncRepairJobInvoice(tx, repairJobId, userId ?? null, { allowLocked });
+}
+
+export async function addRepairJobLabour(
+  repairJobId: bigint,
+  input: any,
+  userId?: bigint,
+  actorRoles?: string[],
+) {
+  const description = String(input.description ?? "").trim();
+  if (!description) throw new Error("Labour description is required.");
+  const quantity = toPositiveInt(input.quantity ?? 1, "Quantity");
+  const unitPrice = Number(input.unitPrice ?? 0);
+  if (!Number.isFinite(unitPrice) || unitPrice < 0) {
+    throw new Error("Unit price must be a valid non-negative number.");
+  }
+  const subtotal = round2(quantity * unitPrice);
+
+  return prisma.$transaction(async (tx) => {
+    const job = await tx.repair_jobs.findUnique({ where: { id: repairJobId } });
+    if (!job) throw new Error("Repair job not found.");
+    await assertMechanicAssignment(tx, job, userId, actorRoles);
+    assertJobEditable(job, actorRoles, false);
+    const invoiceLocked = await assertInvoiceAmendable(tx, repairJobId, actorRoles);
+
+    await tx.repair_job_labour.create({
+      data: {
+        repair_job_id: repairJobId,
+        description,
+        quantity,
+        unit_price: unitPrice,
+        subtotal,
+      },
+    });
+    await recalcRepairEstimatedCost(tx, repairJobId);
+    await tx.repair_job_status_history.create({
+      data: {
+        repair_job_id: repairJobId,
+        old_status: job.job_status,
+        new_status: job.job_status,
+        notes: `Labour added: ${description} x${quantity}`,
+        changed_by: userId ?? null,
+      },
+    });
+    await syncInvoiceIfPresent(tx, repairJobId, userId, invoiceLocked);
+
+    const row = await tx.repair_jobs.findUnique({ where: { id: repairJobId }, include: repairJobInclude });
+    if (!row) throw new Error("Repair job could not be loaded.");
+    return mapDetail(row);
+  });
+}
+
+export async function updateRepairJobLabour(
+  repairJobId: bigint,
+  labourId: bigint,
+  input: any,
+  userId?: bigint,
+  actorRoles?: string[],
+) {
+  return prisma.$transaction(async (tx) => {
+    const line = await tx.repair_job_labour.findUnique({ where: { id: labourId } });
+    if (!line || line.repair_job_id !== repairJobId) {
+      throw new Error("Repair job labour line not found for this repair job.");
+    }
+    const job = await tx.repair_jobs.findUnique({ where: { id: repairJobId } });
+    if (!job) throw new Error("Repair job not found.");
+    await assertMechanicAssignment(tx, job, userId, actorRoles);
+    assertJobEditable(job, actorRoles, false);
+    const invoiceLocked = await assertInvoiceAmendable(tx, repairJobId, actorRoles);
+
+    const description =
+      input.description !== undefined ? String(input.description ?? "").trim() : line.description;
+    if (!description) throw new Error("Labour description is required.");
+    const quantity = input.quantity !== undefined ? toPositiveInt(input.quantity, "Quantity") : Number(line.quantity);
+    const unitPrice = input.unitPrice !== undefined ? Number(input.unitPrice) : Number(line.unit_price);
+    if (!Number.isFinite(unitPrice) || unitPrice < 0) {
+      throw new Error("Unit price must be a valid non-negative number.");
+    }
+    const subtotal = round2(quantity * unitPrice);
+
+    await tx.repair_job_labour.update({
+      where: { id: labourId },
+      data: { description, quantity, unit_price: unitPrice, subtotal },
+    });
+    await recalcRepairEstimatedCost(tx, repairJobId);
+    await tx.repair_job_status_history.create({
+      data: {
+        repair_job_id: repairJobId,
+        old_status: job.job_status,
+        new_status: job.job_status,
+        notes: `Labour updated: ${description} x${quantity}`,
+        changed_by: userId ?? null,
+      },
+    });
+    await syncInvoiceIfPresent(tx, repairJobId, userId, invoiceLocked);
+
+    const row = await tx.repair_jobs.findUnique({ where: { id: repairJobId }, include: repairJobInclude });
+    if (!row) throw new Error("Repair job could not be loaded.");
+    return mapDetail(row);
+  });
+}
+
+export async function removeRepairJobLabour(
+  repairJobId: bigint,
+  labourId: bigint,
+  userId?: bigint,
+  actorRoles?: string[],
+) {
+  return prisma.$transaction(async (tx) => {
+    const line = await tx.repair_job_labour.findUnique({ where: { id: labourId } });
+    if (!line || line.repair_job_id !== repairJobId) {
+      throw new Error("Repair job labour line not found for this repair job.");
+    }
+    const job = await tx.repair_jobs.findUnique({ where: { id: repairJobId } });
+    if (!job) throw new Error("Repair job not found.");
+    await assertMechanicAssignment(tx, job, userId, actorRoles);
+    assertJobEditable(job, actorRoles, false);
+    const invoiceLocked = await assertInvoiceAmendable(tx, repairJobId, actorRoles);
+
+    await tx.repair_job_labour.delete({ where: { id: labourId } });
+    await recalcRepairEstimatedCost(tx, repairJobId);
+    await tx.repair_job_status_history.create({
+      data: {
+        repair_job_id: repairJobId,
+        old_status: job.job_status,
+        new_status: job.job_status,
+        notes: `Labour removed: ${line.description} x${Number(line.quantity)}`,
+        changed_by: userId ?? null,
+      },
+    });
+    await syncInvoiceIfPresent(tx, repairJobId, userId, invoiceLocked);
+
+    const row = await tx.repair_jobs.findUnique({ where: { id: repairJobId }, include: repairJobInclude });
     if (!row) throw new Error("Repair job could not be loaded.");
     return mapDetail(row);
   });
