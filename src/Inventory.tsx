@@ -51,7 +51,6 @@ type InventoryPart = {
   active: boolean;
   color: string;
   rackNo: string;
-  rankNo?: string;
 };
 
 type HistoryItem = {
@@ -441,7 +440,6 @@ export default function Inventory({ notify }: { notify: (message: string) => voi
   const [adjustmentId, setAdjustmentId] = useState("Auto-generated");
   const [adjustmentReason, setAdjustmentReason] = useState("Physical count correction");
   const [adjustmentNotes, setAdjustmentNotes] = useState("");
-  const [partRankNo, setPartRankNo] = useState("");
   const [purchasePrice, setPurchasePrice] = useState(10500);
   const [sellingPrice, setSellingPrice] = useState(13500);
   const [partCode, setPartCode] = useState("");
@@ -510,7 +508,6 @@ export default function Inventory({ notify }: { notify: (message: string) => voi
     setPurchasePrice(5000);
     setSellingPrice(7500);
     setPartRackNo("A-01");
-    setPartRankNo("01");
     setPartSupplier(suppliers[0]?.name ?? "");
     setMode("create");
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -843,13 +840,6 @@ export default function Inventory({ notify }: { notify: (message: string) => voi
                   value={partRackNo}
                   onChange={(e) => setPartRackNo(e.target.value)}
                   placeholder="Enter Rack No"
-                />
-              </Field>
-              <Field label="Rank No">
-                <input
-                  value={partRankNo}
-                  onChange={(e) => setPartRankNo(e.target.value)}
-                  placeholder="Enter Rank No (optional)"
                 />
               </Field>
               <Field label="Supplier" wide>

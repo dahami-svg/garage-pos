@@ -77,7 +77,7 @@ export type InventoryPart = {
   active: boolean;
   color: string;
   rackNo: string;
-  rankNo?: string;
+
 };
 export type Supplier = {
   id: string;

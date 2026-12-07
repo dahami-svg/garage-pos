@@ -992,7 +992,7 @@ function App({
               </section>
             )}
 
-            {/*<section className="quick-section">
+            <section className="quick-section">
               <div className="section-title">
                 <div>
                   <h3>Quick Actions</h3>
@@ -1004,7 +1004,25 @@ function App({
                   <button
                     className={primary ? "primary" : ""}
                     key={label}
-                    onClick={() => setModal(label)}
+                    onClick={() => {
+                      if (label === "Create Invoice") {
+                        goTo("Sales & Invoices");
+                      } else if (label === "New Repair Job") {
+                        goTo("Repair Jobs");
+                      } else if (label === "Add Customer") {
+                        goTo("Customers");
+                      } else if (label === "Add Vehicle") {
+                        goTo("Vehicles");
+                      } else if (label === "Add Part") {
+                        goTo("Inventory");
+                      } else if (label === "Record Payment") {
+                        goTo("Payments");
+                      } else if (label === "Create Estimate") {
+                        goTo("Repair Jobs");
+                      } else {
+                        setModal(label);
+                      }
+                    }}
                   >
                     <span>
                       <ActionIcon size={20} />
@@ -1014,7 +1032,7 @@ function App({
                   </button>
                 ))}
               </div>
-            </section>*/}
+            </section>
             <footer>
               © 2026 Chamal Auto Parts · Colombo, Sri Lanka{" "}
               <span>
@@ -1097,7 +1115,21 @@ function App({
                 onClick={() => {
                   const action = modal;
                   setModal(null);
-                  notify(`${action} workflow started`);
+                  if (action === "Create Invoice") {
+                    goTo("Sales & Invoices");
+                  } else if (action === "New Repair Job") {
+                    goTo("Repair Jobs");
+                  } else if (action === "Add Customer") {
+                    goTo("Customers");
+                  } else if (action === "Add Vehicle") {
+                    goTo("Vehicles");
+                  } else if (action === "Add Part") {
+                    goTo("Inventory");
+                  } else if (action === "Record Payment") {
+                    goTo("Payments");
+                  } else {
+                    notify(`${action} workflow started`);
+                  }
                 }}
               >
                 Continue <ChevronRight size={16} />

@@ -500,9 +500,10 @@ export default function SalesInvoices({ notify }: { notify: (message: string) =>
         credentials: "include",
         body: JSON.stringify({}),
       });
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        notify(data.message || "Unable to create the repair invoice.");
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.success) {
+        const errorMsg = data?.message || "Unable to create the repair invoice. Please ensure the repair job has labour items or issued parts.";
+        notify(errorMsg);
         return;
       }
       const invoice = data.data as Invoice;
@@ -515,8 +516,9 @@ export default function SalesInvoices({ notify }: { notify: (message: string) =>
       notify(`${invoice.id} created for ${job.id}`);
       await loadRepairJobs();
       window.scrollTo({ top: 0, behavior: "smooth" });
-    } catch {
-      notify("Unable to reach the server.");
+    } catch (err) {
+      console.error("Create repair invoice error:", err);
+      notify("Unable to reach the server. Please check your connection.");
     } finally {
       setBusyJob(null);
     }
