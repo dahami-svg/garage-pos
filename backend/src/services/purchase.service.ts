@@ -1,6 +1,14 @@
 import { prisma } from "../config/prisma";
-import { listParts } from "./inventory.service";
-import { applyStockDelta, nextCode, toCondition, toMoney, toPositiveInt } from "./stock.service";
+import { createPart, listParts } from "./inventory.service";
+import {
+  applyStockDelta,
+  nextCode,
+  toCondition,
+  toMoney,
+  toNonNegativeInt,
+  toPositiveInt,
+} from "./stock.service";
+import { createSupplier as createSupplierRecord } from "./supplier.service";
 
 const SRI_LANKA_TIME_ZONE = "Asia/Colombo";
 
@@ -40,6 +48,62 @@ function invoiceNumberFor(purchaseCode: string): string {
 export async function getNextPurchaseReferences(tx: any = prisma) {
   const purchaseCode = await nextCode(tx, "purchases", "purchase_code", "PUR");
   return { purchaseCode, invoiceNumber: invoiceNumberFor(purchaseCode) };
+}
+
+/**
+ * Creates a supplier directly from the purchase screen so a purchase can be
+ * recorded without leaving the form. Delegates to the shared supplier service
+ * so codes, validation and audit stay consistent with Supplier Management.
+ */
+export const createSupplier = createSupplierRecord;
+
+/**
+ * Creates a spare part record directly from the purchase screen. Opening stock
+ * stays at zero because stock is increased when the purchase is received.
+ */
+export async function createPurchasePart(input: any, userId?: bigint) {
+  const name = String(input.name ?? "").trim();
+  if (!name) throw new Error("Part name is required.");
+  const condition = toCondition(input.condition ?? "BRAND_NEW");
+  const purchasePrice = toMoney(input.purchasePrice ?? 0, "Purchase price");
+  const sellingPrice = toMoney(input.sellingPrice ?? 0, "Selling price");
+  const minimumStock = toNonNegativeInt(input.minimumStock ?? 0, "Minimum stock");
+  const rackNo = String(input.rackNo ?? "").trim() || null;
+
+  const part = await createPart(
+    {
+      code: String(input.code ?? "").trim() || undefined,
+      name,
+      category: input.category,
+      brand: input.brand,
+      description: input.description,
+      purchasePrice,
+      sellingPrice,
+      minimumStock,
+      openingQty: 0,
+      condition,
+      rackNo: rackNo ?? undefined,
+      supplierId: input.supplierId || undefined,
+    },
+    userId,
+  );
+  if (!part) throw new Error("Unable to create the spare part.");
+
+  return {
+    id: part.numericId,
+    numericId: part.numericId,
+    code: part.code,
+    name: part.name,
+    category: part.category,
+    brand: part.brand,
+    condition,
+    purchasePrice: part.purchasePrice,
+    sellingPrice: part.sellingPrice,
+    newQty: part.newQty,
+    reconQty: part.reconQty,
+    newRack: part.newRack,
+    reconRack: part.reconRack,
+  };
 }
 
 export async function listPurchasePartOptions(search?: string) {

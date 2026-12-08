@@ -1830,6 +1830,17 @@ footer b {
   max-width: 540px;
 }
 
+/* The purchase form now has picker tabs above the search, so the results list
+   sits in normal flow instead of relying on a fixed dropdown offset. */
+.purchase-items .purchase-part-results {
+  position: static;
+  width: 100%;
+  max-width: 540px;
+  max-height: 260px;
+  margin-top: 8px;
+  box-shadow: none;
+}
+
 .purchase-part-results {
   position: absolute;
   z-index: 40;
@@ -1900,6 +1911,191 @@ footer b {
   color: var(--color-text-secondary);
   font-size: 9px;
   text-align: center;
+}
+
+.purchase-part-empty>button {
+  margin-top: 8px;
+  padding: 5px 12px;
+  color: #2563eb;
+  border: 1px solid #c5d6f6;
+  border-radius: 5px;
+  background: var(--color-bg-surface);
+  font-size: 9px;
+  font-weight: 600;
+}
+
+.segmented-toggle {
+  height: 37px;
+  padding: 3px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: var(--color-bg-subtle);
+}
+
+.segmented-toggle>button {
+  padding: 0 8px;
+  color: #526075;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  font-size: 9px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.segmented-toggle>button.active {
+  color: #fff;
+  background: #2563eb;
+  box-shadow: 0 1px 3px rgb(37 99 235 / 30%);
+}
+
+.supplier-new-actions,
+.supplier-load-error {
+  grid-column: 1 / -1;
+}
+
+.supplier-new-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.supplier-new-actions>button {
+  min-height: 32px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #2563eb;
+  border: 1px solid #c5d6f6;
+  border-radius: 6px;
+  background: #eef4ff;
+  font-size: 9px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.supplier-new-actions>button:disabled {
+  opacity: 0.6;
+}
+
+.supplier-new-actions>small {
+  color: var(--color-text-muted);
+  font-size: 8px;
+  line-height: 1.5;
+}
+
+.supplier-load-error {
+  padding: 8px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: #8a5a17;
+  border: 1px solid #f0d9b1;
+  border-radius: 6px;
+  background: #fdf6e8;
+  font-size: 9px;
+}
+
+.supplier-load-error>button {
+  padding: 4px 10px;
+  color: #8a5a17;
+  border: 1px solid #e5c58f;
+  border-radius: 5px;
+  background: #fff;
+  font-size: 8px;
+  font-weight: 600;
+}
+
+.purchase-part-tabs {
+  margin-bottom: 10px;
+  display: flex;
+  gap: 6px;
+}
+
+.purchase-part-tabs>button {
+  padding: 6px 10px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #526075;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: var(--color-bg-surface);
+  font-size: 9px;
+  font-weight: 600;
+}
+
+.purchase-part-tabs>button.active {
+  color: #2563eb;
+  border-color: #c5d6f6;
+  background: #eef4ff;
+}
+
+.purchase-part-create {
+  margin-top: 4px;
+  padding-top: 5px;
+  border-top: 1px dashed var(--color-border-light);
+}
+
+.purchase-part-create>button {
+  width: 100%;
+  padding: 8px 9px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  color: #2563eb;
+  border: 1px dashed #c5d6f6;
+  border-radius: 6px;
+  background: transparent;
+  font-size: 9px;
+  font-weight: 600;
+}
+
+.purchase-part-create>button:hover {
+  background: #eef4ff;
+}
+
+.purchase-new-part {
+  padding-top: 2px;
+}
+
+.purchase-new-part-hint {
+  margin-top: 12px;
+  color: var(--color-text-muted);
+  font-size: 8px;
+  line-height: 1.5;
+}
+
+.purchase-new-part-actions {
+  margin-top: 13px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.purchase-new-part-actions>button {
+  min-height: 34px;
+  padding: 0 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: var(--color-bg-surface);
+  font-size: 9px;
+  font-weight: 600;
+}
+
+.purchase-new-part-actions>button.primary-action {
+  color: #fff;
+  border-color: #2563eb;
+  background: #2563eb;
 }
 
 .purchase-filters,
@@ -7055,6 +7251,23 @@ footer b {
 
 .supplier-table {
   min-width: 1260px;
+}
+
+.supplier-table-empty {
+  padding: 26px 16px !important;
+  color: var(--color-text-secondary);
+  font-size: 10px;
+  text-align: center;
+}
+
+.supplier-retry {
+  padding: 6px 12px;
+  color: #2563eb;
+  border: 1px solid #c5d6f6;
+  border-radius: 6px;
+  background: #eef4ff;
+  font-size: 9px;
+  font-weight: 600;
 }
 
 .reg-button {

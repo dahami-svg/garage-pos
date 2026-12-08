@@ -84,6 +84,73 @@ export type SupplierApi = {
   phone: string;
 };
 
+/** Full supplier record used by the Supplier Management page. */
+export type SupplierRecordApi = {
+  id: string;
+  numericId: string;
+  code: string;
+  company: string;
+  name: string;
+  contact: string;
+  contactPerson: string;
+  phone: string;
+  email: string;
+  address: string;
+  reg: string;
+  registrationNumber: string;
+  categories: string[];
+  categoriesText: string;
+  purchases: number;
+  purchaseCount: number;
+  purchaseValue: number;
+  outstanding: number;
+  lastPurchase: string;
+  terms: string;
+  paymentTerms: string;
+  taxNumber: string;
+  openingBalance: number;
+  status: "Active" | "Inactive";
+  active: boolean;
+  notes: string;
+  createdAt: string;
+};
+
+export type SupplierPurchaseRowApi = {
+  id: string;
+  code: string;
+  date: string;
+  items: number;
+  total: number;
+  paid: number;
+  balance: number;
+  status: string;
+};
+
+export type SupplierPartRowApi = {
+  code: string;
+  name: string;
+  category: string;
+  condition: string;
+  purchasePrice: number;
+  lastPurchased: string;
+};
+
+export type SupplierPaymentRowApi = {
+  id: string;
+  date: string;
+  reference: string;
+  purchase: string;
+  method: string;
+  amount: number;
+};
+
+export type SupplierDetailApi = {
+  supplier: SupplierRecordApi;
+  purchases: SupplierPurchaseRowApi[];
+  parts: SupplierPartRowApi[];
+  payments: SupplierPaymentRowApi[];
+};
+
 export type MovementApi = {
   id: string;
   code: string;

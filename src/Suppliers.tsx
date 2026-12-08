@@ -1,4 +1,9 @@
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
+import {
+  apiRequest,
+  type SupplierDetailApi,
+  type SupplierRecordApi,
+} from "./api";
 import {
   ArrowLeft,
   Banknote,
@@ -26,196 +31,35 @@ import {
   X,
 } from "lucide-react";
 
-type Supplier = {
-  id: string;
-  company: string;
-  contact: string;
-  phone: string;
-  email: string;
-  address: string;
-  reg: string;
-  categories: string[];
-  purchases: number;
-  purchaseValue: number;
-  outstanding: number;
-  terms: string;
-  status: "Active" | "Inactive";
-  notes: string;
-};
+type Supplier = SupplierRecordApi;
 type Mode = "list" | "form" | "details";
 type Tab = "Overview" | "Purchase History" | "Supplied Parts" | "Payments";
-const data: Supplier[] = [
-  {
-    id: "SUP-0084",
-    company: "Japan Auto Traders",
-    contact: "Ruwan Abeysekara",
-    phone: "077 730 2190",
-    email: "sales@japanauto.lk",
-    address: "184, Panchikawatte Road, Colombo 10",
-    reg: "PV-98214",
-    categories: ["Engine Parts", "Brakes", "Filters"],
-    purchases: 28,
-    purchaseValue: 2485000,
-    outstanding: 185000,
-    terms: "30 Days",
-    status: "Active",
-    notes: "Primary supplier for Japanese genuine and OEM parts.",
-  },
-  {
-    id: "SUP-0083",
-    company: "Lanka Tyre House",
-    contact: "Mohan Raj",
-    phone: "011 268 7450",
-    email: "orders@lankatyre.lk",
-    address: "77, High Level Road, Kirulapone",
-    reg: "PV-77541",
-    categories: ["Tyres", "Tubes"],
-    purchases: 19,
-    purchaseValue: 1268000,
-    outstanding: 0,
-    terms: "Cash on Delivery",
-    status: "Active",
-    notes: "CEAT and Michelin authorized distributor.",
-  },
-  {
-    id: "SUP-0082",
-    company: "United Motors Lanka",
-    contact: "Shanika Perera",
-    phone: "011 244 7111",
-    email: "parts@unitedmotors.lk",
-    address: "100, Hyde Park Corner, Colombo 02",
-    reg: "PQ-18452",
-    categories: ["Lubricants", "Filters", "Electrical"],
-    purchases: 22,
-    purchaseValue: 1895000,
-    outstanding: 92000,
-    terms: "14 Days",
-    status: "Active",
-    notes: "Monthly lubricant and filter orders.",
-  },
-  {
-    id: "SUP-0081",
-    company: "Kandy Japanese Spares",
-    contact: "Sampath Kumara",
-    phone: "081 222 4698",
-    email: "kjspares@gmail.com",
-    address: "42, William Gopallawa Mawatha, Kandy",
-    reg: "CP-44920",
-    categories: ["Reconditioned Parts", "A/C Parts"],
-    purchases: 12,
-    purchaseValue: 975000,
-    outstanding: 68500,
-    terms: "30 Days",
-    status: "Active",
-    notes: "Reconditioned parts include a 30-day supplier warranty.",
-  },
-  {
-    id: "SUP-0080",
-    company: "Diesel Motors Parts",
-    contact: "Nuwan Jayasinghe",
-    phone: "011 287 6000",
-    email: "parts@dieselmotors.lk",
-    address: "218, Avissawella Road, Orugodawatta",
-    reg: "PV-61028",
-    categories: ["Diesel Parts", "Electrical"],
-    purchases: 16,
-    purchaseValue: 1640000,
-    outstanding: 0,
-    terms: "14 Days",
-    status: "Active",
-    notes: "Commercial vehicle and Isuzu specialist.",
-  },
-  {
-    id: "SUP-0079",
-    company: "Southern Auto Components",
-    contact: "Isuru de Silva",
-    phone: "091 223 8841",
-    email: "southernauto@gmail.com",
-    address: "16, Wakwella Road, Galle",
-    reg: "SP-28914",
-    categories: ["Body Parts"],
-    purchases: 4,
-    purchaseValue: 240000,
-    outstanding: 35000,
-    terms: "Cash on Delivery",
-    status: "Inactive",
-    notes: "Account inactive due to inconsistent lead times.",
-  },
-];
-const purchases = [
-  { po: "PO-0541", date: "22 May 2026", items: 8, total: 186500, paid: 100000, status: "Partial" },
-  { po: "PO-0518", date: "10 Apr 2026", items: 14, total: 328000, paid: 328000, status: "Paid" },
-  { po: "PO-0489", date: "18 Mar 2026", items: 6, total: 142500, paid: 142500, status: "Paid" },
-];
-const parts = [
-  {
-    code: "SP-NGK-IFR",
-    name: "NGK Iridium Spark Plug",
-    category: "Engine Parts",
-    condition: "New",
-    price: 2900,
-    last: "22 May 2026",
-  },
-  {
-    code: "BPA-102",
-    name: "Front Brake Pad Set",
-    category: "Brakes",
-    condition: "New",
-    price: 7800,
-    last: "22 May 2026",
-  },
-  {
-    code: "TOF-041",
-    name: "Toyota Genuine Oil Filter",
-    category: "Filters",
-    condition: "New",
-    price: 2850,
-    last: "10 Apr 2026",
-  },
-];
-const payments = [
-  {
-    date: "22 May 2026",
-    reference: "PAY-S-0194",
-    purchase: "PO-0541",
-    method: "Bank Transfer",
-    amount: 100000,
-  },
-  {
-    date: "10 Apr 2026",
-    reference: "PAY-S-0171",
-    purchase: "PO-0518",
-    method: "Cheque",
-    amount: 328000,
-  },
-  {
-    date: "18 Mar 2026",
-    reference: "PAY-S-0154",
-    purchase: "PO-0489",
-    method: "Bank Transfer",
-    amount: 142500,
-  },
-];
 const lkr = (n: number) => `LKR ${n.toLocaleString("en-LK")}`;
 
 export default function Suppliers({ notify }: { notify: (m: string) => void }) {
-  const [suppliers, setSuppliers] = useState(data),
-    [mode, setMode] = useState<Mode>("list"),
-    [selectedId, setSelectedId] = useState(data[0].id),
-    [tab, setTab] = useState<Tab>("Overview");
-  const [search, setSearch] = useState(""),
-    [status, setStatus] = useState("All Statuses"),
-    [category, setCategory] = useState("All Categories"),
-    [menu, setMenu] = useState<string | null>(null),
-    [editing, setEditing] = useState(false),
-    [deactivate, setDeactivate] = useState(false),
-    [payment, setPayment] = useState(false);
-  const selected = suppliers.find((x) => x.id === selectedId) ?? suppliers[0];
+  const [suppliers, setSuppliers] = useState<Supplier[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [detail, setDetail] = useState<SupplierDetailApi | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [mode, setMode] = useState<Mode>("list");
+  const [selectedId, setSelectedId] = useState("");
+  const [tab, setTab] = useState<Tab>("Overview");
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState("All Statuses");
+  const [category, setCategory] = useState("All Categories");
+  const [menu, setMenu] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [deactivate, setDeactivate] = useState(false);
+  const [payment, setPayment] = useState(false);
+
+  const selected = suppliers.find((x) => x.id === selectedId) ?? suppliers[0] ?? null;
   const filtered = useMemo(
     () =>
       suppliers.filter(
         (x) =>
-          [x.company, x.contact, x.phone].some((v) =>
+          [x.company, x.contact, x.phone, x.code].some((v) =>
             v.toLowerCase().includes(search.toLowerCase()),
           ) &&
           (status === "All Statuses" || x.status === status) &&
@@ -223,11 +67,54 @@ export default function Suppliers({ notify }: { notify: (m: string) => void }) {
       ),
     [suppliers, search, status, category],
   );
+  const categoryOptions = useMemo(() => {
+    const found = new Set<string>();
+    suppliers.forEach((s) => s.categories.forEach((c) => found.add(c)));
+    return ["All Categories", ...[...found].sort()];
+  }, [suppliers]);
+
+  async function loadSuppliers(preferredId?: string) {
+    try {
+      const res = await apiRequest<{ data: Supplier[] }>("/suppliers");
+      const rows = res.data ?? [];
+      setSuppliers(rows);
+      setLoadError("");
+      setSelectedId((current) => {
+        const next = preferredId ?? current;
+        if (next && rows.some((row) => row.id === next)) return next;
+        return rows[0]?.id ?? "";
+      });
+    } catch (error) {
+      setLoadError((error as Error).message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function loadDetail(id: string) {
+    setDetailLoading(true);
+    try {
+      const res = await apiRequest<{ data: SupplierDetailApi }>(`/suppliers/${id}`);
+      setDetail(res.data);
+    } catch (error) {
+      notify((error as Error).message);
+    } finally {
+      setDetailLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    void loadSuppliers();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const openDetails = (s: Supplier) => {
     setSelectedId(s.id);
     setTab("Overview");
     setMenu(null);
     setMode("details");
+    setDetail(null);
+    void loadDetail(s.id);
     window.scrollTo(0, 0);
   };
   const openForm = (s?: Supplier) => {
@@ -237,17 +124,71 @@ export default function Suppliers({ notify }: { notify: (m: string) => void }) {
     setMode("form");
     window.scrollTo(0, 0);
   };
-  const save = (e: FormEvent) => {
+
+  const save = async (e: FormEvent) => {
     e.preventDefault();
-    notify(
-      editing ? `${selected.company} updated successfully` : "New supplier added successfully",
-    );
-    setMode(editing ? "details" : "list");
+    if (saving) return;
+    const fd = new FormData(e.currentTarget as HTMLFormElement);
+    const text = (key: string) => String(fd.get(key) ?? "").trim();
+    const payload = {
+      company: text("company"),
+      contactPerson: text("contactPerson"),
+      phone: text("phone"),
+      email: text("email"),
+      address: text("address"),
+      registrationNumber: text("registrationNumber"),
+      categories: text("categories"),
+      paymentTerms: text("paymentTerms"),
+      notes: text("notes"),
+    };
+    if (!payload.company) {
+      notify("Company name is required");
+      return;
+    }
+    if (!payload.phone) {
+      notify("Phone number is required");
+      return;
+    }
+
+    setSaving(true);
+    try {
+      if (editing && selected) {
+        await apiRequest(`/suppliers/${selected.id}`, { method: "PATCH", body: payload });
+        await loadSuppliers(selected.id);
+        notify(`${payload.company} updated successfully`);
+        setMode("details");
+        void loadDetail(selected.id);
+      } else {
+        const res = await apiRequest<{ data: Supplier }>("/suppliers", {
+          method: "POST",
+          body: payload,
+        });
+        await loadSuppliers(res.data.id);
+        notify("New supplier added successfully");
+        setMode("list");
+      }
+      window.scrollTo(0, 0);
+    } catch (error) {
+      notify((error as Error).message);
+    } finally {
+      setSaving(false);
+    }
   };
-  const markInactive = () => {
-    setSuppliers((x) => x.map((s) => (s.id === selected.id ? { ...s, status: "Inactive" } : s)));
-    setDeactivate(false);
-    notify(`${selected.company} marked inactive`);
+
+  const markInactive = async () => {
+    if (!selected) return;
+    try {
+      await apiRequest(`/suppliers/${selected.id}/status`, {
+        method: "PATCH",
+        body: { active: false },
+      });
+      setDeactivate(false);
+      await loadSuppliers(selected.id);
+      void loadDetail(selected.id);
+      notify(`${selected.company} marked inactive`);
+    } catch (error) {
+      notify((error as Error).message);
+    }
   };
 
   if (mode === "form")
@@ -258,12 +199,12 @@ export default function Suppliers({ notify }: { notify: (m: string) => void }) {
             <ArrowLeft size={17} />
           </button>
           <div>
-            <span>Suppliers / {editing ? selected.id : "New Supplier"}</span>
+            <span>Suppliers / {editing ? selected?.code ?? "Supplier" : "New Supplier"}</span>
             <h2>{editing ? "Edit Supplier" : "Add New Supplier"}</h2>
             <p>Record company, contact, supply and payment information.</p>
           </div>
           <span className="draft-indicator">
-            {editing ? selected.id : "SUP-0085 · Automatic ID"}
+            {editing ? selected?.code ?? "Supplier" : "Automatic ID · SUP-####"}
           </span>
         </div>
         <form className="job-form" onSubmit={save}>
@@ -279,33 +220,50 @@ export default function Suppliers({ notify }: { notify: (m: string) => void }) {
             </div>
             <div className="form-grid form-grid-3">
               <Field label="Supplier ID">
-                <input disabled value={editing ? selected.id : "SUP-0085"} />
+                <input disabled value={editing ? selected?.code ?? "" : "Auto-generated"} />
               </Field>
               <Field label="Company Name" required>
                 <input
                   required
-                  defaultValue={editing ? selected.company : ""}
+                  name="company"
+                  defaultValue={editing ? selected?.company ?? "" : ""}
                   placeholder="Registered company name"
                 />
               </Field>
-              <Field label="Contact Person" required>
+              <Field label="Contact Person">
                 <input
-                  required
-                  defaultValue={editing ? selected.contact : ""}
+                  name="contactPerson"
+                  defaultValue={editing ? selected?.contact ?? "" : ""}
                   placeholder="Primary contact"
                 />
               </Field>
               <Field label="Phone Number" required>
                 <input
                   required
-                  pattern="(?:0|\+94)[0-9 ]{9,12}"
-                  defaultValue={editing ? selected.phone : ""}
+                  name="phone"
+                  defaultValue={editing ? selected?.phone ?? "" : ""}
                   placeholder="011 234 5678"
                 />
               </Field>
-              <Field label="Address" >
+              <Field label="Email">
                 <input
-                  defaultValue={editing ? selected.address : ""}
+                  type="email"
+                  name="email"
+                  defaultValue={editing ? selected?.email ?? "" : ""}
+                  placeholder="supplier@example.com"
+                />
+              </Field>
+              <Field label="Registration No.">
+                <input
+                  name="registrationNumber"
+                  defaultValue={editing ? selected?.reg ?? "" : ""}
+                  placeholder="PV-00000"
+                />
+              </Field>
+              <Field label="Address" wide>
+                <input
+                  name="address"
+                  defaultValue={editing ? selected?.address ?? "" : ""}
                   placeholder="Street, city and district"
                 />
               </Field>
@@ -322,15 +280,15 @@ export default function Suppliers({ notify }: { notify: (m: string) => void }) {
               </div>
             </div>
             <div className="form-grid">
-              <Field label="Supplied Categories" required>
+              <Field label="Supplied Categories">
                 <input
-                  required
-                  defaultValue={editing ? selected.categories.join(", ") : ""}
+                  name="categories"
+                  defaultValue={editing ? selected?.categories.join(", ") ?? "" : ""}
                   placeholder="e.g. Engine Parts, Filters, Brakes"
                 />
               </Field>
-              <Field label="Payment Terms" required>
-                <Select defaultValue={editing ? selected.terms : "30 Days"}>
+              <Field label="Payment Terms">
+                <Select name="paymentTerms" defaultValue={editing ? selected?.terms || "30 Days" : "30 Days"}>
                   {["Cash on Delivery", "7 Days", "14 Days", "30 Days", "60 Days"].map((x) => (
                     <option key={x}>{x}</option>
                   ))}
@@ -338,7 +296,8 @@ export default function Suppliers({ notify }: { notify: (m: string) => void }) {
               </Field>
               <Field label="Notes" wide>
                 <textarea
-                  defaultValue={editing ? selected.notes : ""}
+                  name="notes"
+                  defaultValue={editing ? selected?.notes ?? "" : ""}
                   placeholder="Warranty, delivery and account notes..."
                 />
               </Field>
@@ -348,15 +307,16 @@ export default function Suppliers({ notify }: { notify: (m: string) => void }) {
             <button type="button" onClick={() => setMode(editing ? "details" : "list")}>
               Cancel
             </button>
-            <button className="primary-action" type="submit">
-              <CheckCircle2 size={15} /> {editing ? "Save Changes" : "Save Supplier"}
+            <button className="primary-action" type="submit" disabled={saving}>
+              <CheckCircle2 size={15} />{" "}
+              {saving ? "Saving…" : editing ? "Save Changes" : "Save Supplier"}
             </button>
           </div>
         </form>
       </main>
     );
 
-  if (mode === "details")
+  if (mode === "details" && selected)
     return (
       <main className="dashboard repair-page entity-page">
         <div className="repair-subheader detail-header">
@@ -364,20 +324,20 @@ export default function Suppliers({ notify }: { notify: (m: string) => void }) {
             <ArrowLeft size={17} />
           </button>
           <div>
-            <span>Suppliers / {selected.id}</span>
+            <span>Suppliers / {selected.code}</span>
             <h2>
               {selected.company}{" "}
               <span className={`entity-status ${selected.status.toLowerCase()}`}>
                 {selected.status}
               </span>
             </h2>
-            <p>{selected.id} · Supplier since January 2020</p>
+            <p>{selected.code} · {selected.lastPurchase ? `Last purchase ${selected.lastPurchase}` : "No purchases yet"}</p>
           </div>
           <div className="detail-actions">
             <button onClick={() => setPayment(true)}>
               <Banknote size={15} /> Record Payment
             </button>
-            <button onClick={() => notify(`Purchase order started for ${selected.company}`)}>
+            <button onClick={() => notify(`Create a purchase for ${selected.company} from the Purchases page`)}>
               <ShoppingCart size={15} /> Create Purchase
             </button>
             <button className="primary-action" onClick={() => openForm(selected)}>
@@ -392,7 +352,7 @@ export default function Suppliers({ notify }: { notify: (m: string) => void }) {
           <div>
             <small>SUPPLIER COMPANY</small>
             <h3>{selected.company}</h3>
-            <p>{selected.categories.join(" · ")}</p>
+            <p>{selected.categories.join(" · ") || "No categories recorded"}</p>
           </div>
           <dl>
             <div>
@@ -411,7 +371,7 @@ export default function Suppliers({ notify }: { notify: (m: string) => void }) {
             </div>
             <div>
               <dt>Payment Terms</dt>
-              <dd>{selected.terms}</dd>
+              <dd>{selected.terms || "—"}</dd>
             </div>
           </dl>
         </section>
@@ -435,11 +395,11 @@ export default function Suppliers({ notify }: { notify: (m: string) => void }) {
                   </div>
                   <dl className="supplier-info">
                     <Info icon={Building2} label="Company" value={selected.company} />
-                    <Info icon={User} label="Contact Person" value={selected.contact} />
-                    <Info icon={Phone} label="Phone" value={selected.phone} />
-                    <Info icon={Mail} label="Email" value={selected.email} />
-                    <Info icon={MapPin} label="Address" value={selected.address} />
-                    <Info icon={FileText} label="Registration No." value={selected.reg} />
+                    <Info icon={User} label="Contact Person" value={selected.contact || "—"} />
+                    <Info icon={Phone} label="Phone" value={selected.phone || "—"} />
+                    <Info icon={Mail} label="Email" value={selected.email || "—"} />
+                    <Info icon={MapPin} label="Address" value={selected.address || "—"} />
+                    <Info icon={FileText} label="Registration No." value={selected.reg || "—"} />
                   </dl>
                 </article>
                 <article>
@@ -452,17 +412,36 @@ export default function Suppliers({ notify }: { notify: (m: string) => void }) {
                   <div className="supplier-account">
                     <span>Supplied Categories</span>
                     <div>
-                      {selected.categories.map((x) => (
-                        <b key={x}>{x}</b>
-                      ))}
+                      {selected.categories.length ? (
+                        selected.categories.map((x) => <b key={x}>{x}</b>)
+                      ) : (
+                        <small>No categories recorded</small>
+                      )}
                     </div>
                     <span>Payment Terms</span>
-                    <strong>{selected.terms}</strong>
+                    <strong>{selected.terms || "—"}</strong>
                     <span>Internal Notes</span>
-                    <p>{selected.notes}</p>
-                    {selected.status === "Active" && (
+                    <p>{selected.notes || "—"}</p>
+                    {selected.status === "Active" ? (
                       <button onClick={() => setDeactivate(true)}>
                         <Trash2 size={13} /> Mark Supplier Inactive
+                      </button>
+                    ) : (
+                      <button
+                        onClick={async () => {
+                          try {
+                            await apiRequest(`/suppliers/${selected.id}/status`, {
+                              method: "PATCH",
+                              body: { active: true },
+                            });
+                            await loadSuppliers(selected.id);
+                            notify(`${selected.company} reactivated`);
+                          } catch (error) {
+                            notify((error as Error).message);
+                          }
+                        }}
+                      >
+                        <CheckCircle2 size={13} /> Reactivate Supplier
                       </button>
                     )}
                   </div>
@@ -474,14 +453,15 @@ export default function Suppliers({ notify }: { notify: (m: string) => void }) {
                 title="Purchase History"
                 subtitle="Purchase orders issued to this supplier"
                 headers={["Purchase Order", "Date", "Items", "Total", "Paid", "Status"]}
-                rows={purchases.map((x) => [
-                  x.po,
+                rows={(detail?.purchases ?? []).map((x) => [
+                  x.code,
                   x.date,
                   x.items,
                   lkr(x.total),
                   lkr(x.paid),
                   x.status,
                 ])}
+                emptyLabel={detailLoading ? "Loading purchase history…" : "No purchases recorded yet."}
                 notify={notify}
               />
             )}
@@ -497,14 +477,15 @@ export default function Suppliers({ notify }: { notify: (m: string) => void }) {
                   "Purchase Price",
                   "Last Purchased",
                 ]}
-                rows={parts.map((x) => [
+                rows={(detail?.parts ?? []).map((x) => [
                   x.code,
                   x.name,
                   x.category,
                   x.condition,
-                  lkr(x.price),
-                  x.last,
+                  lkr(x.purchasePrice),
+                  x.lastPurchased,
                 ])}
+                emptyLabel={detailLoading ? "Loading supplied parts…" : "No parts received from this supplier yet."}
                 notify={notify}
               />
             )}
@@ -513,7 +494,7 @@ export default function Suppliers({ notify }: { notify: (m: string) => void }) {
                 title="Supplier Payments"
                 subtitle="Payments made against purchase orders"
                 headers={["Date", "Reference", "Purchase Order", "Method", "Amount", "Status"]}
-                rows={payments.map((x) => [
+                rows={(detail?.payments ?? []).map((x) => [
                   x.date,
                   x.reference,
                   x.purchase,
@@ -521,6 +502,7 @@ export default function Suppliers({ notify }: { notify: (m: string) => void }) {
                   lkr(x.amount),
                   "Paid",
                 ])}
+                emptyLabel={detailLoading ? "Loading payments…" : "No payments recorded for this supplier yet."}
                 notify={notify}
               />
             )}
@@ -619,16 +601,7 @@ export default function Suppliers({ notify }: { notify: (m: string) => void }) {
             label="Category"
             value={category}
             set={setCategory}
-            options={[
-              "All Categories",
-              "Engine Parts",
-              "Brakes",
-              "Filters",
-              "Tyres",
-              "Lubricants",
-              "Electrical",
-              "Reconditioned Parts",
-            ]}
+            options={categoryOptions}
           />
           <button
             className="filter-button"
@@ -646,7 +619,20 @@ export default function Suppliers({ notify }: { notify: (m: string) => void }) {
             <h3>Supplier Directory</h3>
             <p>Showing {filtered.length} suppliers</p>
           </div>
+          {loadError && (
+            <button className="supplier-retry" onClick={() => void loadSuppliers()}>
+              Retry loading suppliers
+            </button>
+          )}
         </div>
+        {loadError && (
+          <div className="supplier-load-error">
+            <span>Supplier list could not load: {loadError}</span>
+            <button type="button" onClick={() => void loadSuppliers()}>
+              Retry
+            </button>
+          </div>
+        )}
         <div className="table-scroll">
           <table className="repair-table supplier-table">
             <thead>
@@ -663,11 +649,24 @@ export default function Suppliers({ notify }: { notify: (m: string) => void }) {
               </tr>
             </thead>
             <tbody>
+              {filtered.length === 0 && (
+                <tr>
+                  <td className="supplier-table-empty" colSpan={9}>
+                    {loading
+                      ? "Loading suppliers…"
+                      : loadError
+                        ? "Unable to load suppliers from the database."
+                        : suppliers.length === 0
+                          ? "No suppliers yet. Click “Add Supplier” to create the first one."
+                          : "No suppliers match your filters."}
+                  </td>
+                </tr>
+              )}
               {filtered.map((s) => (
                 <tr key={s.id}>
                   <td>
                     <button className="inventory-code" onClick={() => openDetails(s)}>
-                      {s.id}
+                      {s.code}
                     </button>
                   </td>
                   <td>
@@ -732,13 +731,13 @@ export default function Suppliers({ notify }: { notify: (m: string) => void }) {
         </div>
         <div className="repair-pagination">
           <span>
-            Showing 1–{filtered.length} of {filtered.length} suppliers
+            Showing {filtered.length === 0 ? 0 : `1–${filtered.length}`} of {filtered.length}{" "}
+            suppliers
           </span>
           <div>
             <button disabled>‹</button>
             <button className="active">1</button>
-            <button>2</button>
-            <button>›</button>
+            <button disabled>›</button>
           </div>
         </div>
       </section>
@@ -766,10 +765,20 @@ function Field({
     </label>
   );
 }
-function Select({ defaultValue, children }: { defaultValue: string; children: React.ReactNode }) {
+function Select({
+  name,
+  defaultValue,
+  children,
+}: {
+  name?: string;
+  defaultValue: string;
+  children: React.ReactNode;
+}) {
   return (
     <span className="job-select-wrap">
-      <select defaultValue={defaultValue}>{children}</select>
+      <select name={name} defaultValue={defaultValue}>
+        {children}
+      </select>
       <ChevronDown size={14} />
     </span>
   );
@@ -813,12 +822,14 @@ function TabTable({
   subtitle,
   headers,
   rows,
+  emptyLabel,
   notify,
 }: {
   title: string;
   subtitle: string;
   headers: string[];
   rows: (string | number)[][];
+  emptyLabel?: string;
   notify: (m: string) => void;
 }) {
   return (
@@ -840,6 +851,13 @@ function TabTable({
             </tr>
           </thead>
           <tbody>
+            {rows.length === 0 && emptyLabel && (
+              <tr>
+                <td className="supplier-table-empty" colSpan={headers.length + 1}>
+                  {emptyLabel}
+                </td>
+              </tr>
+            )}
             {rows.map((row, i) => (
               <tr key={i}>
                 {row.map((x, j) => (

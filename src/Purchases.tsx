@@ -63,6 +63,27 @@ type Line = {
   rack: string;
 };
 type Mode = "list" | "form" | "details";
+type SupplierSource = "existing" | "new";
+type PartPickerMode = "search" | "new";
+type NewSupplierDraft = {
+  name: string;
+  contactPerson: string;
+  phone: string;
+  email: string;
+  address: string;
+};
+type NewPartDraft = {
+  name: string;
+  code: string;
+  category: string;
+  brand: string;
+  condition: Line["condition"];
+  qty: number;
+  cost: number;
+  selling: number;
+  rack: string;
+  minimumStock: number;
+};
 
 const lkr = (n: number) => `LKR ${Math.round(n).toLocaleString("en-LK")}`;
 
@@ -89,6 +110,25 @@ function formatDate(value: string) {
 
 function conditionCode(condition: Line["condition"]) {
   return condition === "Reconditioned" ? "RECONDITIONED" : "BRAND_NEW";
+}
+
+function blankSupplier(): NewSupplierDraft {
+  return { name: "", contactPerson: "", phone: "", email: "", address: "" };
+}
+
+function blankPart(): NewPartDraft {
+  return {
+    name: "",
+    code: "",
+    category: "",
+    brand: "",
+    condition: "Brand New",
+    qty: 1,
+    cost: 0,
+    selling: 0,
+    rack: "",
+    minimumStock: 0,
+  };
 }
 
 function mapPurchase(row: PurchaseApi): Purchase {
@@ -165,6 +205,9 @@ export default function Purchases({ notify }: { notify: (m: string) => void }) {
   const [catalog, setCatalog] = useState<PurchasePartApi[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
+  const [supplierLoadError, setSupplierLoadError] = useState("");
+  const [savingSupplier, setSavingSupplier] = useState(false);
+  const [partLoadError, setPartLoadError] = useState("");
   const [mode, setMode] = useState<Mode>("list");
   const [selectedId, setSelectedId] = useState("");
   const [search, setSearch] = useState("");
@@ -174,6 +217,8 @@ export default function Purchases({ notify }: { notify: (m: string) => void }) {
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [formSupplierId, setFormSupplierId] = useState("");
+  const [supplierSource, setSupplierSource] = useState<SupplierSource>("existing");
+  const [newSupplier, setNewSupplier] = useState<NewSupplierDraft>(blankSupplier());
   const [formReference, setFormReference] = useState("");
   const [formInvoice, setFormInvoice] = useState("");
   const [formDate, setFormDate] = useState(todayInSriLanka());
@@ -184,6 +229,9 @@ export default function Purchases({ notify }: { notify: (m: string) => void }) {
   const [notes, setNotes] = useState("");
   const [partSearch, setPartSearch] = useState("");
   const [partPickerOpen, setPartPickerOpen] = useState(false);
+  const [partMode, setPartMode] = useState<PartPickerMode>("search");
+  const [newPart, setNewPart] = useState<NewPartDraft>(blankPart());
+  const [creatingPart, setCreatingPart] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [confirmReceive, setConfirmReceive] = useState(false);
   const [paymentOpen, setPaymentOpen] = useState(false);
@@ -236,8 +284,9 @@ export default function Purchases({ notify }: { notify: (m: string) => void }) {
     try {
       const res = await apiRequest<{ data: SupplierApi[] }>("/purchases/suppliers");
       setSuppliers(res.data ?? []);
-    } catch {
-      /* supplier list failure is surfaced when creating a purchase */
+      setSupplierLoadError("");
+    } catch (error) {
+      setSupplierLoadError((error as Error).message);
     }
   }
 
@@ -245,8 +294,9 @@ export default function Purchases({ notify }: { notify: (m: string) => void }) {
     try {
       const res = await apiRequest<{ data: PurchasePartApi[] }>("/purchases/parts");
       setCatalog(res.data ?? []);
-    } catch {
-      /* part picker stays empty; user can retry by reopening the form */
+      setPartLoadError("");
+    } catch (error) {
+      setPartLoadError((error as Error).message);
     }
   }
 
@@ -257,6 +307,43 @@ export default function Purchases({ notify }: { notify: (m: string) => void }) {
       setFormInvoice(res.data.invoiceNumber);
     } catch {
       /* reference preview is optional; the backend generates it on save */
+    }
+  }
+
+  /** Creates the supplier draft and selects it, so the DB is updated immediately. */
+  async function createSupplierFromDraft() {
+    const name = newSupplier.name.trim();
+    const phone = newSupplier.phone.trim();
+    if (!name) throw new Error("Enter the new supplier's name");
+    if (!phone) throw new Error("Enter the new supplier's phone number");
+
+    const res = await apiRequest<{ data: SupplierApi }>("/purchases/suppliers", {
+      method: "POST",
+      body: {
+        name,
+        contactPerson: newSupplier.contactPerson.trim(),
+        phone,
+        email: newSupplier.email.trim(),
+        address: newSupplier.address.trim(),
+      },
+    });
+    await loadSuppliers();
+    setFormSupplierId(res.data.id);
+    setSupplierSource("existing");
+    setNewSupplier(blankSupplier());
+    notify(`Supplier ${res.data.name} added and selected`);
+    return res.data.id;
+  }
+
+  async function saveNewSupplier() {
+    if (savingSupplier) return;
+    setSavingSupplier(true);
+    try {
+      await createSupplierFromDraft();
+    } catch (error) {
+      notify((error as Error).message);
+    } finally {
+      setSavingSupplier(false);
     }
   }
 
@@ -279,10 +366,17 @@ export default function Purchases({ notify }: { notify: (m: string) => void }) {
     setMenu(null);
     setPartSearch("");
     setPartPickerOpen(false);
+    setPartMode("search");
+    setNewPart(blankPart());
+    setNewSupplier(blankSupplier());
+    // Refresh reference data so suppliers/parts added elsewhere appear here.
+    void loadSuppliers();
+    void loadParts();
     if (purchase) {
       setEditingId(purchase.numericId);
       setSelectedId(purchase.numericId);
       setFormSupplierId(purchase.supplierId);
+      setSupplierSource("existing");
       setFormReference(purchase.reference);
       setFormInvoice(purchase.invoiceNumber);
       setFormDate(purchase.date || todayInSriLanka());
@@ -294,6 +388,7 @@ export default function Purchases({ notify }: { notify: (m: string) => void }) {
     } else {
       setEditingId(null);
       setFormSupplierId(suppliers[0]?.id ?? "");
+      setSupplierSource(suppliers.length ? "existing" : "new");
       setFormReference("");
       setFormInvoice("");
       setFormDate(todayInSriLanka());
@@ -340,6 +435,72 @@ export default function Purchases({ notify }: { notify: (m: string) => void }) {
     setPartPickerOpen(false);
   }
 
+  async function addNewPart() {
+    if (creatingPart) return;
+    if (!newPart.name.trim()) {
+      notify("Part name is required");
+      return;
+    }
+    if (!Number.isInteger(newPart.qty) || newPart.qty <= 0) {
+      notify("Quantity must be a positive whole number");
+      return;
+    }
+    if (!Number.isFinite(newPart.cost) || newPart.cost < 0) {
+      notify("Unit cost cannot be negative");
+      return;
+    }
+    if (!Number.isFinite(newPart.selling) || newPart.selling < 0) {
+      notify("Selling price cannot be negative");
+      return;
+    }
+
+    setCreatingPart(true);
+    try {
+      const res = await apiRequest<{ data: PurchasePartApi }>("/purchases/parts", {
+        method: "POST",
+        body: {
+          name: newPart.name.trim(),
+          code: newPart.code.trim() || undefined,
+          category: newPart.category.trim(),
+          brand: newPart.brand.trim(),
+          purchasePrice: newPart.cost,
+          sellingPrice: newPart.selling,
+          minimumStock: Math.max(0, Math.trunc(newPart.minimumStock || 0)),
+          condition: conditionCode(newPart.condition),
+          rackNo: newPart.rack.trim() || undefined,
+          supplierId: formSupplierId || undefined,
+        },
+      });
+      const created = res.data;
+      setCatalog((current) =>
+        [...current, created].sort((a, b) => a.name.localeCompare(b.name)),
+      );
+      setLines((current) => [
+        ...current,
+        {
+          partId: created.numericId,
+          code: created.code,
+          name: created.name,
+          category: created.category,
+          brand: created.brand,
+          condition: newPart.condition,
+          qty: newPart.qty,
+          cost: newPart.cost,
+          selling: newPart.selling,
+          rack: newPart.rack.trim(),
+        },
+      ]);
+      notify(`${created.code} created and added to the purchase`);
+      setNewPart(blankPart());
+      setPartMode("search");
+      setPartPickerOpen(false);
+    } catch (error) {
+      notify((error as Error).message);
+    } finally {
+      setCreatingPart(false);
+    }
+  }
+
   function updateLine(index: number, patch: Partial<Line>) {
     setLines((current) => current.map((line, i) => (i === index ? { ...line, ...patch } : line)));
   }
@@ -350,8 +511,16 @@ export default function Purchases({ notify }: { notify: (m: string) => void }) {
 
   async function savePurchase(receiveNow: boolean) {
     if (submitting) return;
-    if (!formSupplierId) {
+    if (supplierSource === "existing" && !formSupplierId) {
       notify("Please select a supplier");
+      return;
+    }
+    if (supplierSource === "new" && !newSupplier.name.trim()) {
+      notify("Enter the new supplier's name");
+      return;
+    }
+    if (supplierSource === "new" && !newSupplier.phone.trim()) {
+      notify("Enter the new supplier's phone number");
       return;
     }
     if (!formDate) {
@@ -373,8 +542,18 @@ export default function Purchases({ notify }: { notify: (m: string) => void }) {
 
     setSubmitting(true);
     try {
+      let supplierId = formSupplierId;
+      if (supplierSource === "new") {
+        setSavingSupplier(true);
+        try {
+          supplierId = await createSupplierFromDraft();
+        } finally {
+          setSavingSupplier(false);
+        }
+      }
+
       const payload = {
-        supplierId: formSupplierId,
+        supplierId,
         date: formDate,
         dueDate: formDueDate || undefined,
         discount,
@@ -500,22 +679,128 @@ export default function Purchases({ notify }: { notify: (m: string) => void }) {
                 </div>
               </div>
               <div className="form-grid form-grid-3">
-                <Field label="Supplier" required>
-                  <span className="job-select-wrap">
-                    <select
-                      value={formSupplierId}
-                      onChange={(event) => setFormSupplierId(event.target.value)}
-                    >
-                      <option value="">Select supplier</option>
-                      {suppliers.map((supplier) => (
-                        <option key={supplier.id} value={supplier.id}>
-                          {supplier.name}
-                        </option>
-                      ))}
-                    </select>
-                    <ChevronDown size={14} />
+                <div className="job-field">
+                  <span>
+                    Supplier Type <em>*</em>
                   </span>
-                </Field>
+                  <div className="segmented-toggle">
+                    <button
+                      type="button"
+                      className={supplierSource === "existing" ? "active" : ""}
+                      onClick={() => setSupplierSource("existing")}
+                    >
+                      Existing Supplier
+                    </button>
+                    <button
+                      type="button"
+                      className={supplierSource === "new" ? "active" : ""}
+                      onClick={() => setSupplierSource("new")}
+                    >
+                      New Supplier
+                    </button>
+                  </div>
+                </div>
+                {supplierSource === "existing" ? (
+                  <Field label="Supplier" required>
+                    <span className="job-select-wrap">
+                      <select
+                        value={formSupplierId}
+                        onChange={(event) => setFormSupplierId(event.target.value)}
+                      >
+                        <option value="">
+                          {suppliers.length ? "Select supplier" : "No suppliers yet — use New Supplier"}
+                        </option>
+                        {suppliers.map((supplier) => (
+                          <option key={supplier.id} value={supplier.id}>
+                            {supplier.name}
+                          </option>
+                        ))}
+                      </select>
+                      <ChevronDown size={14} />
+                    </span>
+                  </Field>
+                ) : (
+                  <Field label="Supplier Name" required>
+                    <input
+                      value={newSupplier.name}
+                      onChange={(event) =>
+                        setNewSupplier((current) => ({ ...current, name: event.target.value }))
+                      }
+                      placeholder="Registered supplier or company name"
+                    />
+                  </Field>
+                )}
+                {supplierSource === "new" && (
+                  <>
+                    <Field label="Contact Person">
+                      <input
+                        value={newSupplier.contactPerson}
+                        onChange={(event) =>
+                          setNewSupplier((current) => ({
+                            ...current,
+                            contactPerson: event.target.value,
+                          }))
+                        }
+                        placeholder="Primary contact"
+                      />
+                    </Field>
+                    <Field label="Phone Number" required>
+                      <input
+                        value={newSupplier.phone}
+                        onChange={(event) =>
+                          setNewSupplier((current) => ({ ...current, phone: event.target.value }))
+                        }
+                        placeholder="011 234 5678"
+                      />
+                    </Field>
+                    <Field label="Email">
+                      <input
+                        type="email"
+                        value={newSupplier.email}
+                        onChange={(event) =>
+                          setNewSupplier((current) => ({ ...current, email: event.target.value }))
+                        }
+                        placeholder="supplier@example.com"
+                      />
+                    </Field>
+                    <Field label="Address" wide>
+                      <input
+                        value={newSupplier.address}
+                        onChange={(event) =>
+                          setNewSupplier((current) => ({ ...current, address: event.target.value }))
+                        }
+                        placeholder="Street, city and district"
+                      />
+                    </Field>
+                    <div className="supplier-new-actions">
+                      <button
+                        type="button"
+                        disabled={savingSupplier}
+                        onClick={() => void saveNewSupplier()}
+                      >
+                        <Plus size={14} />
+                        {savingSupplier ? "Adding supplier…" : "Add Supplier Now"}
+                      </button>
+                      <small>
+                        This saves the supplier to the database immediately. If you skip it, the
+                        supplier is still created when you save the purchase.
+                      </small>
+                    </div>
+                  </>
+                )}
+                {supplierSource === "existing" && supplierLoadError && (
+                  <div className="supplier-load-error">
+                    <span>Supplier list could not load: {supplierLoadError}</span>
+                    <button type="button" onClick={() => void loadSuppliers()}>
+                      Retry
+                    </button>
+                  </div>
+                )}
+                {supplierSource === "existing" && !supplierLoadError && suppliers.length === 0 && (
+                  <div className="supplier-load-error">
+                    <span>No suppliers in the database yet. Switch to “New Supplier” to add one.</span>
+                  </div>
+                )}
                 <Field label="Purchase Reference">
                   <input
                     readOnly
@@ -558,12 +843,16 @@ export default function Purchases({ notify }: { notify: (m: string) => void }) {
                 </span>
                 <div>
                   <h3>Purchased Spare Parts</h3>
-                  <p>Select existing spare parts; stock changes only when received.</p>
+                  <p>
+                    Add existing inventory parts or create a new spare part; stock changes only
+                    when received.
+                  </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => {
                     setPartSearch("");
+                    setPartMode("search");
                     setPartPickerOpen((open) => !open);
                   }}
                 >
@@ -572,46 +861,229 @@ export default function Purchases({ notify }: { notify: (m: string) => void }) {
               </div>
               {partPickerOpen && (
                 <div className="purchase-part-search">
-                  <label className="job-search">
-                    <Search size={15} />
-                    <input
-                      autoFocus
-                      value={partSearch}
-                      onChange={(event) => setPartSearch(event.target.value)}
-                      placeholder="Search spare parts by name, code or brand..."
-                    />
-                    {partSearch && (
-                      <button type="button" onClick={() => setPartSearch("")}>
-                        <X size={13} />
-                      </button>
-                    )}
-                  </label>
-                  <div className="purchase-part-results">
-                    {partResults.length === 0 ? (
-                      <div className="purchase-part-empty">
-                        No matching spare parts. Add the part in Inventory first.
-                      </div>
-                    ) : (
-                      partResults.map((part) => (
-                        <button
-                          key={part.numericId}
-                          type="button"
-                          onClick={() => addPart(part)}
-                        >
-                          <span className="purchase-part-main">
-                            <b>{part.name}</b>
-                            <small>
-                              {part.code} · {part.brand || part.category || "Spare part"}
-                            </small>
-                          </span>
-                          <span className="purchase-part-stock">
-                            New {part.newQty} · Recon {part.reconQty}
-                          </span>
-                          <span className="purchase-part-price">{lkr(part.purchasePrice)}</span>
-                        </button>
-                      ))
-                    )}
+                  <div className="purchase-part-tabs">
+                    <button
+                      type="button"
+                      className={partMode === "search" ? "active" : ""}
+                      onClick={() => setPartMode("search")}
+                    >
+                      <Search size={13} /> Existing Part
+                    </button>
+                    <button
+                      type="button"
+                      className={partMode === "new" ? "active" : ""}
+                      onClick={() => setPartMode("new")}
+                    >
+                      <Plus size={13} /> New Part
+                    </button>
                   </div>
+                  {partMode === "search" ? (
+                    <>
+                      <label className="job-search">
+                        <Search size={15} />
+                        <input
+                          autoFocus
+                          value={partSearch}
+                          onChange={(event) => setPartSearch(event.target.value)}
+                          placeholder="Search spare parts by name, code or brand..."
+                        />
+                        {partSearch && (
+                          <button type="button" onClick={() => setPartSearch("")}>
+                            <X size={13} />
+                          </button>
+                        )}
+                      </label>
+                      <div className="purchase-part-results">
+                        {partResults.length === 0 ? (
+                          <div className="purchase-part-empty">
+                            {partLoadError ? (
+                              <>
+                                <span>Unable to load inventory parts: {partLoadError}</span>
+                                <button type="button" onClick={() => void loadParts()}>
+                                  Retry
+                                </button>
+                              </>
+                            ) : catalog.length === 0 ? (
+                              "No spare parts in inventory yet. Use “New Part” to create the first one."
+                            ) : (
+                              "No matching spare parts. Try another search or create a new part."
+                            )}
+                          </div>
+                        ) : (
+                          partResults.map((part) => (
+                            <button
+                              key={part.numericId}
+                              type="button"
+                              onClick={() => addPart(part)}
+                            >
+                              <span className="purchase-part-main">
+                                <b>{part.name}</b>
+                                <small>
+                                  {part.code} · {part.brand || part.category || "Spare part"}
+                                </small>
+                              </span>
+                              <span className="purchase-part-stock">
+                                New {part.newQty} · Recon {part.reconQty}
+                              </span>
+                              <span className="purchase-part-price">
+                                {lkr(part.purchasePrice)}
+                              </span>
+                            </button>
+                          ))
+                        )}
+                        <div className="purchase-part-create">
+                          <button type="button" onClick={() => setPartMode("new")}>
+                            <Plus size={13} /> Add a new spare part
+                          </button>
+                        </div>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="purchase-new-part">
+                      <div className="form-grid form-grid-3">
+                        <Field label="Part Name" required>
+                          <input
+                            autoFocus
+                            value={newPart.name}
+                            onChange={(event) =>
+                              setNewPart((current) => ({ ...current, name: event.target.value }))
+                            }
+                            placeholder="e.g. Front brake pad set"
+                          />
+                        </Field>
+                        <Field label="Part Code">
+                          <input
+                            value={newPart.code}
+                            onChange={(event) =>
+                              setNewPart((current) => ({ ...current, code: event.target.value }))
+                            }
+                            placeholder="Auto-generated"
+                          />
+                        </Field>
+                        <Field label="Category">
+                          <input
+                            value={newPart.category}
+                            onChange={(event) =>
+                              setNewPart((current) => ({ ...current, category: event.target.value }))
+                            }
+                            placeholder="e.g. Brakes"
+                          />
+                        </Field>
+                        <Field label="Brand">
+                          <input
+                            value={newPart.brand}
+                            onChange={(event) =>
+                              setNewPart((current) => ({ ...current, brand: event.target.value }))
+                            }
+                            placeholder="e.g. Toyota Genuine"
+                          />
+                        </Field>
+                        <Field label="Condition">
+                          <span className="job-select-wrap">
+                            <select
+                              value={newPart.condition}
+                              onChange={(event) =>
+                                setNewPart((current) => ({
+                                  ...current,
+                                  condition: event.target.value as Line["condition"],
+                                }))
+                              }
+                            >
+                              <option>Brand New</option>
+                              <option>Reconditioned</option>
+                            </select>
+                            <ChevronDown size={14} />
+                          </span>
+                        </Field>
+                        <Field label="Quantity" required>
+                          <input
+                            type="number"
+                            min="1"
+                            step="1"
+                            value={newPart.qty}
+                            onChange={(event) =>
+                              setNewPart((current) => ({
+                                ...current,
+                                qty: Number(event.target.value),
+                              }))
+                            }
+                          />
+                        </Field>
+                        <Field label="Unit Cost (LKR)" required>
+                          <input
+                            type="number"
+                            min="0"
+                            value={newPart.cost}
+                            onChange={(event) =>
+                              setNewPart((current) => ({
+                                ...current,
+                                cost: Number(event.target.value),
+                              }))
+                            }
+                          />
+                        </Field>
+                        <Field label="Selling Price (LKR)">
+                          <input
+                            type="number"
+                            min="0"
+                            value={newPart.selling}
+                            onChange={(event) =>
+                              setNewPart((current) => ({
+                                ...current,
+                                selling: Number(event.target.value),
+                              }))
+                            }
+                          />
+                        </Field>
+                        <Field label="Rack">
+                          <input
+                            value={newPart.rack}
+                            onChange={(event) =>
+                              setNewPart((current) => ({ ...current, rack: event.target.value }))
+                            }
+                            placeholder="e.g. A-01"
+                          />
+                        </Field>
+                        <Field label="Minimum Stock">
+                          <input
+                            type="number"
+                            min="0"
+                            step="1"
+                            value={newPart.minimumStock}
+                            onChange={(event) =>
+                              setNewPart((current) => ({
+                                ...current,
+                                minimumStock: Number(event.target.value),
+                              }))
+                            }
+                          />
+                        </Field>
+                      </div>
+                      <p className="purchase-new-part-hint">
+                        The part is added to inventory with zero stock. Stock increases only when
+                        this purchase is received.
+                      </p>
+                      <div className="purchase-new-part-actions">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setNewPart(blankPart());
+                            setPartMode("search");
+                          }}
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="button"
+                          className="primary-action"
+                          disabled={creatingPart}
+                          onClick={() => void addNewPart()}
+                        >
+                          <Plus size={14} /> {creatingPart ? "Creating…" : "Create & Add Part"}
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
               <div className="table-scroll">
@@ -703,7 +1175,9 @@ export default function Purchases({ notify }: { notify: (m: string) => void }) {
                         <td colSpan={8} className="no-jobs">
                           <Boxes size={22} />
                           <b>No spare parts added</b>
-                          <span>Use “Add Part” to search and add existing inventory parts.</span>
+                          <span>
+                            Use “Add Part” to pick an inventory part or create a brand new one.
+                          </span>
                         </td>
                       </tr>
                     )}

@@ -2,6 +2,8 @@ import type { RequestHandler } from "express";
 import {
   cancelPurchase,
   createPurchase,
+  createPurchasePart,
+  createSupplier,
   getNextPurchaseReferences,
   getPurchaseById,
   listPurchasePartOptions,
@@ -32,6 +34,28 @@ export const listPurchasePartsHandler: RequestHandler = async (req, res) => {
   } catch (error) {
     console.error("List purchase parts error:", error);
     res.status(500).json({ success: false, message: "Unable to load spare parts." });
+  }
+};
+
+export const createPurchasePartHandler: RequestHandler = async (req, res) => {
+  try {
+    const authUser = res.locals.authUser as { id: string } | undefined;
+    const userId = authUser ? BigInt(authUser.id) : undefined;
+    const data = await createPurchasePart(req.body ?? {}, userId);
+    await writeAudit(req, res, "CREATE_PART", "parts", BigInt(data.numericId), `Created spare part ${data.code} from purchase form`);
+    res.status(201).json({ success: true, message: "Spare part created successfully.", data });
+  } catch (error) {
+    sendError(res, error, "Unable to create the spare part.");
+  }
+};
+
+export const createSupplierHandler: RequestHandler = async (req, res) => {
+  try {
+    const data = await createSupplier(req.body ?? {});
+    await writeAudit(req, res, "CREATE_SUPPLIER", "suppliers", BigInt(data.id), `Created supplier ${data.code} from purchase form`);
+    res.status(201).json({ success: true, message: "Supplier created successfully.", data });
+  } catch (error) {
+    sendError(res, error, "Unable to create the supplier.");
   }
 };
 
