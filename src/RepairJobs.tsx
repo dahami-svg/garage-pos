@@ -292,6 +292,44 @@ function emptyForm(): JobForm {
   };
 }
 
+export function getCustomerModePatch(mode: "existing" | "new"): Partial<JobForm> {
+  return {
+    customerMode: mode,
+    customerId: "",
+    customerName: "",
+    customerPhone: "",
+    customerEmail: "",
+    customerAddress: "",
+  };
+}
+
+export type CustomerSelection = {
+  id: string;
+  name: string;
+  phone: string;
+  email: string;
+  address: string;
+};
+
+export function getCustomerSelectPatch(customer: CustomerSelection | null | undefined): Partial<JobForm> {
+  if (!customer) {
+    return {
+      customerId: "",
+      customerName: "",
+      customerPhone: "",
+      customerEmail: "",
+      customerAddress: "",
+    };
+  }
+  return {
+    customerId: customer.id,
+    customerName: customer.name,
+    customerPhone: customer.phone,
+    customerEmail: customer.email,
+    customerAddress: customer.address,
+  };
+}
+
 const lkr = (n: number) => `LKR ${Math.round(n).toLocaleString("en-LK")}`;
 
 function formatHistoryDate(iso: string) {
@@ -722,12 +760,13 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
 
   function selectCustomer(id: string) {
     const customer = options.customers.find((item) => item.id === id);
-    updateForm({
-      customerId: id,
-      customerName: customer?.name ?? "",
-      customerPhone: customer?.phone ?? "",
-      customerEmail: customer?.email ?? "",
-      customerAddress: customer?.address ?? "",
+    updateForm(getCustomerSelectPatch(customer));
+  }
+
+  function switchCustomerMode(nextMode: "existing" | "new") {
+    setForm((current) => {
+      if (current.customerMode === nextMode) return current;
+      return { ...current, ...getCustomerModePatch(nextMode) };
     });
   }
 
@@ -1222,14 +1261,14 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
                 <button
                   type="button"
                   className={form.customerMode === "existing" ? "active" : ""}
-                  onClick={() => updateForm({ customerMode: "existing" })}
+                  onClick={() => switchCustomerMode("existing")}
                 >
                   Existing Customer
                 </button>
                 <button
                   type="button"
                   className={form.customerMode === "new" ? "active" : ""}
-                  onClick={() => updateForm({ customerMode: "new" })}
+                  onClick={() => switchCustomerMode("new")}
                 >
                   Register New Customer
                 </button>
@@ -1260,7 +1299,7 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
                 <input
                   required
                   value={form.customerName}
-                  disabled={editing}
+                  disabled={editing || form.customerMode === "existing"}
                   onChange={(event) => updateForm({ customerName: event.target.value })}
                   placeholder="Full name"
                 />
@@ -1269,7 +1308,7 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
                 <input
                   required
                   value={form.customerPhone}
-                  disabled={editing}
+                  disabled={editing || form.customerMode === "existing"}
                   onChange={(event) => updateForm({ customerPhone: event.target.value })}
                   placeholder="07X XXX XXXX"
                 />
@@ -1278,7 +1317,7 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
                 <input
                   type="email"
                   value={form.customerEmail}
-                  disabled={editing}
+                  disabled={editing || form.customerMode === "existing"}
                   onChange={(event) => updateForm({ customerEmail: event.target.value })}
                   placeholder="customer@email.com"
                 />
@@ -1286,7 +1325,7 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
               <Field label="Address" wide>
                 <input
                   value={form.customerAddress}
-                  disabled={editing}
+                  disabled={editing || form.customerMode === "existing"}
                   onChange={(event) => updateForm({ customerAddress: event.target.value })}
                   placeholder="Street, city and district"
                 />
