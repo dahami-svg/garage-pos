@@ -720,6 +720,9 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
     setPartEditor(null);
     setMode("create");
     setActionJob(null);
+    // Refresh dropdown data so customers created moments ago (for example in
+    // Customer Management) appear in the picker without a full page reload.
+    void loadOptions();
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 

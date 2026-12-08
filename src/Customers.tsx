@@ -1,5 +1,4 @@
-import { FormEvent, useMemo, useState } from "react";
-import { nextId } from "./db";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
   BriefcaseBusiness,
@@ -32,6 +31,7 @@ import {
 } from "lucide-react";
 
 type Customer = {
+  numericId: string;
   id: string;
   name: string;
   initials: string;
@@ -65,160 +65,50 @@ type CustomerForm = {
 type Mode = "list" | "form" | "details";
 type Tab = "Overview" | "Vehicles" | "Repair History" | "Invoices" | "Payments";
 
-const initialCustomers: Customer[] = [
-  {
-    id: "CUS-1028",
-    name: "Nimal Perera",
-    initials: "NP",
-    phone: "077 234 8891",
-    altPhone: "071 445 2030",
-    email: "nimal.perera@gmail.com",
-    address: "42/6, Temple Road",
-    city: "Nugegoda",
-    registered: "12 Jan 2021",
-    type: "Individual",
-    status: "Active",
-    vehicles: 2,
-    jobs: 14,
-    spent: 486500,
-    outstanding: 15000,
-    notes: "Prefers a phone call before additional repairs above LKR 5,000.",
-    color: "#2563eb",
-  },
-  {
-    id: "CUS-1027",
-    name: "Sachini Fernando",
-    initials: "SF",
-    phone: "071 680 2240",
-    altPhone: "",
-    email: "sachini.f@gmail.com",
-    address: "18, Lake Road",
-    city: "Maharagama",
-    registered: "08 Mar 2022",
-    type: "Individual",
-    status: "Active",
-    vehicles: 1,
-    jobs: 6,
-    spent: 218400,
-    outstanding: 0,
-    notes: "Contact by WhatsApp when the vehicle is ready.",
-    color: "#7c3aed",
-  },
-  {
-    id: "CUS-1026",
-    name: "Lanka Fresh Foods",
-    initials: "LF",
-    phone: "011 278 4055",
-    altPhone: "077 228 4055",
-    email: "fleet@lankafresh.lk",
-    address: "67, Industrial Estate",
-    city: "Homagama",
-    registered: "24 Aug 2020",
-    type: "Business",
-    status: "Active",
-    vehicles: 8,
-    jobs: 31,
-    spent: 1865000,
-    outstanding: 17500,
-    notes: "Fleet account. Invoices require purchase order references.",
-    color: "#0891b2",
-  },
-  {
-    id: "CUS-1025",
-    name: "Fathima Rizna",
-    initials: "FR",
-    phone: "075 330 8677",
-    altPhone: "",
-    email: "fathima.rizna@yahoo.com",
-    address: "31/2, Main Street",
-    city: "Dehiwala",
-    registered: "17 Sep 2022",
-    type: "Individual",
-    status: "Active",
-    vehicles: 2,
-    jobs: 9,
-    spent: 325800,
-    outstanding: 0,
-    notes: "",
-    color: "#db2777",
-  },
-  {
-    id: "CUS-1024",
-    name: "M. A. Traders",
-    initials: "MT",
-    phone: "011 284 9022",
-    altPhone: "076 840 9022",
-    email: "admin@matraders.lk",
-    address: "144, Kandy Road",
-    city: "Kelaniya",
-    registered: "05 Nov 2019",
-    type: "Business",
-    status: "Active",
-    vehicles: 5,
-    jobs: 24,
-    spent: 1246000,
-    outstanding: 86750,
-    notes: "Commercial account with 14-day payment terms.",
-    color: "#ea580c",
-  },
-  {
-    id: "CUS-1023",
-    name: "Tharindu Wijesinghe",
-    initials: "TW",
-    phone: "076 445 1098",
-    altPhone: "",
-    email: "tharinduw@gmail.com",
-    address: "9, Station Lane",
-    city: "Kottawa",
-    registered: "20 May 2026",
-    type: "Individual",
-    status: "Active",
-    vehicles: 1,
-    jobs: 2,
-    spent: 47200,
-    outstanding: 0,
-    notes: "New customer referral from Nimal Perera.",
-    color: "#059669",
-  },
-  {
-    id: "CUS-1022",
-    name: "Chamika Dias",
-    initials: "CD",
-    phone: "077 819 4432",
-    altPhone: "",
-    email: "chamika.dias@gmail.com",
-    address: "82, Flower Road",
-    city: "Colombo 07",
-    registered: "14 May 2026",
-    type: "Individual",
-    status: "Active",
-    vehicles: 1,
-    jobs: 1,
-    spent: 21000,
-    outstanding: 0,
-    notes: "",
-    color: "#4f46e5",
-  },
-  {
-    id: "CUS-1021",
-    name: "S. M. Holdings",
-    initials: "SM",
-    phone: "011 245 6680",
-    altPhone: "",
-    email: "operations@smholdings.lk",
-    address: "210, Galle Road",
-    city: "Colombo 03",
-    registered: "03 Feb 2020",
-    type: "Business",
-    status: "Inactive",
-    vehicles: 3,
-    jobs: 11,
-    spent: 648000,
-    outstanding: 65000,
-    notes: "Account temporarily inactive pending settlement.",
-    color: "#64748b",
-  },
-];
+const API_URL = "http://localhost:5000/api";
+
+function customerFromApi(row: any): Customer {
+  return {
+    numericId: String(row?.numericId ?? ""),
+    id: String(row?.id ?? ""),
+    name: String(row?.name ?? ""),
+    initials: String(row?.initials ?? ""),
+    phone: String(row?.phone ?? ""),
+    altPhone: String(row?.altPhone ?? ""),
+    email: String(row?.email ?? ""),
+    address: String(row?.address ?? ""),
+    city: String(row?.city ?? ""),
+    registered: String(row?.registered ?? ""),
+    type: row?.type === "Business" ? "Business" : "Individual",
+    status: row?.status === "Inactive" ? "Inactive" : "Active",
+    vehicles: Number(row?.vehicles ?? 0),
+    jobs: Number(row?.jobs ?? 0),
+    spent: Number(row?.spent ?? 0),
+    outstanding: Number(row?.outstanding ?? 0),
+    notes: String(row?.notes ?? ""),
+    color: String(row?.color ?? "#2563eb"),
+  };
+}
+
+function parseRegistered(value: string): Date | null {
+  if (!value) return null;
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+function sameMonth(value: string, reference: Date): boolean {
+  const parsed = parseRegistered(value);
+  if (!parsed) return false;
+  return (
+    parsed.getFullYear() === reference.getFullYear() &&
+    parsed.getMonth() === reference.getMonth()
+  );
+}
+
+function sameYear(value: string, reference: Date): boolean {
+  const parsed = parseRegistered(value);
+  return Boolean(parsed && parsed.getFullYear() === reference.getFullYear());
+}
 
 const vehicles = [
   {
@@ -381,9 +271,9 @@ type CustomersProps = {
 };
 
 export default function Customers({ notify, can, roles }: CustomersProps) {
-  const [customers, setCustomers] = useState(initialCustomers);
+  const [customers, setCustomers] = useState<Customer[]>([]);
   const [mode, setMode] = useState<Mode>("list");
-  const [selectedId, setSelectedId] = useState(initialCustomers[0].id);
+  const [selectedId, setSelectedId] = useState("");
   const [activeTab, setActiveTab] = useState<Tab>("Overview");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All Statuses");
@@ -394,6 +284,40 @@ export default function Customers({ notify, can, roles }: CustomersProps) {
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState<CustomerForm>(emptyForm);
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
+  const [loadingCustomers, setLoadingCustomers] = useState(false);
+  const [loadError, setLoadError] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  async function loadCustomers() {
+    setLoadingCustomers(true);
+    setLoadError("");
+    try {
+      const res = await fetch(`${API_URL}/customers`, { credentials: "include" });
+      const data = await res.json().catch(() => null);
+      if (res.status === 401) {
+        setLoadError("Your session expired. Sign in again to load customers.");
+        return;
+      }
+      if (!res.ok || !data?.success) {
+        setLoadError(data?.message || "Unable to load customers.");
+        return;
+      }
+      const rows: Customer[] = (Array.isArray(data.data) ? data.data : []).map(customerFromApi);
+      setCustomers(rows);
+      setSelectedId((current) =>
+        rows.some((customer) => customer.id === current) ? current : rows[0]?.id ?? "",
+      );
+    } catch {
+      setLoadError("Unable to reach the server to load customers.");
+    } finally {
+      setLoadingCustomers(false);
+    }
+  }
+
+  useEffect(() => {
+    void loadCustomers();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Module access is already enforced by App.tsx; these flags gate actions.
   const canManageCustomers = can("customers.view");
@@ -406,6 +330,7 @@ export default function Customers({ notify, can, roles }: CustomersProps) {
   const selected = customers.find((customer) => customer.id === selectedId) ?? customers[0];
   const filteredCustomers = useMemo(() => {
     const term = search.toLowerCase().trim();
+    const now = new Date();
     return customers.filter((customer) => {
       const searchMatch = [customer.name, customer.phone, customer.email].some((value) =>
         value.toLowerCase().includes(term),
@@ -413,9 +338,10 @@ export default function Customers({ notify, can, roles }: CustomersProps) {
       const statusMatch = statusFilter === "All Statuses" || customer.status === statusFilter;
       const dateMatch =
         dateFilter === "All Registration Dates" ||
-        (dateFilter === "This Month" && customer.registered.includes("May 2026")) ||
-        (dateFilter === "This Year" && customer.registered.includes("2026")) ||
-        (dateFilter === "Before 2026" && !customer.registered.includes("2026"));
+        (dateFilter === "This Month" && sameMonth(customer.registered, now)) ||
+        (dateFilter === "This Year" && sameYear(customer.registered, now)) ||
+        (dateFilter === "Before 2026" &&
+          (parseRegistered(customer.registered)?.getFullYear() ?? 0) < 2026);
       return searchMatch && statusMatch && dateMatch;
     });
   }, [customers, search, statusFilter, dateFilter]);
@@ -471,56 +397,95 @@ export default function Customers({ notify, can, roles }: CustomersProps) {
     return !Object.keys(errors).length;
   };
 
-  const saveCustomer = (event: FormEvent, addAnother = false) => {
+  const saveCustomer = async (event: FormEvent, addAnother = false) => {
     event.preventDefault();
-    if (!validateForm()) return;
-    if (editing) {
-      setCustomers((items) =>
-        items.map((customer) => (customer.id === selectedId ? { ...customer, ...form } : customer)),
+    if (saving || !validateForm()) return;
+    setSaving(true);
+    setFormErrors((current) => ({ ...current, _form: "" }));
+    try {
+      const payload = {
+        name: form.name.trim(),
+        phone: form.phone.trim(),
+        altPhone: form.altPhone.trim(),
+        email: form.email.trim(),
+        address: form.address.trim(),
+        city: form.city.trim(),
+        type: form.type,
+        notes: form.notes.trim(),
+      };
+      const res = await fetch(
+        editing ? `${API_URL}/customers/${selected?.numericId}` : `${API_URL}/customers`,
+        {
+          method: editing ? "PATCH" : "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify(payload),
+        },
       );
-      notify(`${form.name} updated successfully`);
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.success) {
+        setFormErrors((current) => ({
+          ...current,
+          _form: data?.message || "Unable to save the customer.",
+        }));
+        return;
+      }
+      const saved = customerFromApi(data.data);
+      setCustomers((items) =>
+        editing
+          ? items.map((customer) => (customer.id === saved.id ? saved : customer))
+          : [saved, ...items],
+      );
+      notify(editing ? `${saved.name} updated successfully` : `${saved.name} added successfully`);
+      if (addAnother) {
+        setForm(emptyForm);
+        setFormErrors({});
+        return;
+      }
+      setSelectedId(saved.id);
       setMode("details");
-      return;
-    }
-    const id = `CUS-${1029 + customers.length - initialCustomers.length}`;
-    const initials = form.name
-      .split(" ")
-      .slice(0, 2)
-      .map((word) => word[0])
-      .join("")
-      .toUpperCase();
-    const customer: Customer = {
-      ...form,
-      id,
-      initials,
-      registered: "24 May 2026",
-      status: "Active",
-      vehicles: 0,
-      jobs: 0,
-      spent: 0,
-      outstanding: 0,
-      color: "#2563eb",
-    };
-    setCustomers((items) => [customer, ...items]);
-    notify(`${form.name} added successfully`);
-    if (addAnother) {
-      setForm(emptyForm);
-      setFormErrors({});
-    } else {
-      setSelectedId(id);
-      setMode("details");
+    } catch {
+      setFormErrors((current) => ({
+        ...current,
+        _form: "Unable to reach the server. Please try again.",
+      }));
+    } finally {
+      setSaving(false);
     }
   };
 
-  const deactivateCustomer = () => {
-    if (!deactivateId) return;
-    const customer = customers.find((item) => item.id === deactivateId)!;
-    setCustomers((items) =>
-      items.map((item) => (item.id === deactivateId ? { ...item, status: "Inactive" } : item)),
-    );
-    setDeactivateId(null);
-    setActionId(null);
-    notify(`${customer.name} deactivated`);
+  const deactivateCustomer = async () => {
+    if (!deactivateId || saving) return;
+    const customer = customers.find((item) => item.id === deactivateId);
+    if (!customer) {
+      setDeactivateId(null);
+      return;
+    }
+    setSaving(true);
+    try {
+      const res = await fetch(`${API_URL}/customers/${customer.numericId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ status: "Inactive" }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.success) {
+        notify(data?.message || "Unable to deactivate the customer.");
+        return;
+      }
+      const updated = customerFromApi(data.data);
+      setCustomers((items) =>
+        items.map((item) => (item.id === updated.id ? updated : item)),
+      );
+      setDeactivateId(null);
+      setActionId(null);
+      notify(`${updated.name} deactivated`);
+    } catch {
+      notify("Unable to reach the server.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   if (mode === "form") {
@@ -544,11 +509,16 @@ export default function Customers({ notify, can, roles }: CustomersProps) {
             </p>
           </div>
           <span className="draft-indicator">
-            {editing ? selected.id : `CUS-${1029 + customers.length - initialCustomers.length}`} ·{" "}
+            {editing ? selected.id : "Auto-generated"} ·{" "}
             {editing ? "Editing" : "Automatic ID"}
           </span>
         </div>
         <form className="job-form customer-form" onSubmit={(event) => saveCustomer(event)}>
+          {formErrors._form && (
+            <div className="login-error" role="alert">
+              <span>{formErrors._form}</span>
+            </div>
+          )}
           <section className="form-card">
             <div className="form-card-title">
               <span>
@@ -562,11 +532,7 @@ export default function Customers({ notify, can, roles }: CustomersProps) {
             <div className="form-grid form-grid-3">
               <Field label="Customer ID">
                 <input
-                  value={
-                    editing
-                      ? selected.id
-                      : `CUS-${1029 + customers.length - initialCustomers.length}`
-                  }
+                  value={editing ? selected.id : "Auto-generated"}
                   disabled
                 />
               </Field>
@@ -641,19 +607,21 @@ export default function Customers({ notify, can, roles }: CustomersProps) {
             </div>
           </section>
           <div className="form-actions">
-            <button type="button" onClick={() => setMode(editing ? "details" : "list")}>
+            <button type="button" onClick={() => setMode(editing ? "details" : "list")} disabled={saving}>
               Cancel
             </button>
             {!editing && (
               <button
                 type="button"
                 onClick={(event) => saveCustomer(event as unknown as FormEvent, true)}
+                disabled={saving}
               >
                 <UserPlus size={15} /> Save & Add Another
               </button>
             )}
-            <button className="primary-action" type="submit">
-              <CheckCircle2 size={15} /> {editing ? "Save Changes" : "Save Customer"}
+            <button className="primary-action" type="submit" disabled={saving}>
+              <CheckCircle2 size={15} />{" "}
+              {saving ? "Saving…" : editing ? "Save Changes" : "Save Customer"}
             </button>
           </div>
         </form>
@@ -840,8 +808,8 @@ export default function Customers({ notify, can, roles }: CustomersProps) {
           },
           {
             label: "New This Month",
-            value: customers.filter((item) => item.registered.includes("May 2026")).length,
-            note: "May 2026 registrations",
+            value: customers.filter((item) => sameMonth(item.registered, new Date())).length,
+            note: new Date().toLocaleDateString("en-GB", { month: "long", year: "numeric" }),
             icon: UserPlus,
             tone: "violet",
           },
@@ -867,6 +835,14 @@ export default function Customers({ notify, can, roles }: CustomersProps) {
       </section>
 
       <section className="panel customer-panel">
+        {loadError && (
+          <div className="login-error" role="alert">
+            <span>{loadError}</span>
+            <button type="button" onClick={() => void loadCustomers()} disabled={loadingCustomers}>
+              {loadingCustomers ? "Retrying…" : "Retry"}
+            </button>
+          </div>
+        )}
         <div className="customer-filters">
           <label className="job-search">
             <Search size={15} />
@@ -915,7 +891,11 @@ export default function Customers({ notify, can, roles }: CustomersProps) {
         <div className="repair-table-heading">
           <div>
             <h3>Customer Directory</h3>
-            <p>Showing {filteredCustomers.length} registered customers</p>
+            <p>
+              {loadingCustomers
+                ? "Loading customers…"
+                : `Showing ${filteredCustomers.length} registered customers`}
+            </p>
           </div>
           <button onClick={() => notify("Customer directory exported")}>
             <FileText size={14} /> Export
@@ -1013,8 +993,12 @@ export default function Customers({ notify, can, roles }: CustomersProps) {
                 <tr>
                   <td colSpan={10} className="no-jobs">
                     <Users size={24} />
-                    <b>No customers found</b>
-                    <span>Try changing or resetting the filters.</span>
+                    <b>{loadingCustomers ? "Loading customers…" : "No customers found"}</b>
+                    <span>
+                      {loadingCustomers
+                        ? "Fetching customer records from the database."
+                        : "Try changing or resetting the filters."}
+                    </span>
                   </td>
                 </tr>
               )}
