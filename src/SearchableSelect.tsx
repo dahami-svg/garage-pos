@@ -265,6 +265,9 @@ export function SearchableSelect({
             className={`searchable-select-input ${error ? "input-error" : ""}`}
             aria-haspopup="listbox"
             aria-expanded={open}
+            autoComplete="off"
+            name={`${label ?? "searchable"}-search`}
+            spellCheck={false}
           />
           {(query || value) && (
             <button

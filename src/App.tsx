@@ -385,6 +385,7 @@ function App({
   const [refreshing, setRefreshing] = useState(false);
   const [systemLogo, setSystemLogo] = useState("");
   const [systemBusinessName, setSystemBusinessName] = useState("CHAMAL AUTO PARTS");
+  const [repairJobsStartCreate, setRepairJobsStartCreate] = useState(false);
 
   useEffect(() => {
     async function loadSystemSettings() {
@@ -835,7 +836,13 @@ function App({
                         onChange={(e) => setSearch(e.target.value)}
                       />
                     </label>
-                    <button className="primary-small" onClick={() => setModal("New Repair Job")}>
+                    <button
+                      className="primary-small"
+                      onClick={() => {
+                        setRepairJobsStartCreate(true);
+                        goTo("Repair Jobs");
+                      }}
+                    >
                       <Plus size={16} /> New Job
                     </button>
                   </div>
@@ -1008,6 +1015,7 @@ function App({
                       if (label === "Create Invoice") {
                         goTo("Sales & Invoices");
                       } else if (label === "New Repair Job") {
+                        setRepairJobsStartCreate(true);
                         goTo("Repair Jobs");
                       } else if (label === "Add Customer") {
                         goTo("Customers");
@@ -1041,7 +1049,13 @@ function App({
             </footer>
           </main>
         ) : currentPage === "Repair Jobs" ? (
-          <RepairJobs notify={notify} can={can} roles={user.roles ?? []} />
+          <RepairJobs
+            notify={notify}
+            can={can}
+            roles={user.roles ?? []}
+            startCreate={repairJobsStartCreate}
+            onStartCreateHandled={() => setRepairJobsStartCreate(false)}
+          />
         ) : currentPage === "Customers" ? (
           <Customers notify={notify} can={can} roles={user.roles ?? []} />
         ) : currentPage === "Vehicles" ? (
@@ -1118,6 +1132,7 @@ function App({
                   if (action === "Create Invoice") {
                     goTo("Sales & Invoices");
                   } else if (action === "New Repair Job") {
+                    setRepairJobsStartCreate(true);
                     goTo("Repair Jobs");
                   } else if (action === "Add Customer") {
                     goTo("Customers");

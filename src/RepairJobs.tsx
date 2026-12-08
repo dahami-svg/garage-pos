@@ -40,6 +40,8 @@ type RepairJobsProps = {
   notify: (message: string) => void;
   can?: (permissionKey: string) => boolean;
   roles?: string[];
+  startCreate?: boolean;
+  onStartCreateHandled?: () => void;
 };
 
 type PageMode = "list" | "create" | "details";
@@ -330,6 +332,19 @@ export function getCustomerSelectPatch(customer: CustomerSelection | null | unde
   };
 }
 
+export function getVehicleModePatch(mode: "existing" | "new"): Partial<JobForm> {
+  return {
+    vehicleMode: mode,
+    vehicleId: "",
+    registration: "",
+    model: "",
+    make: "",
+    vehicleType: "Car",
+    year: "",
+    colour: "",
+  };
+}
+
 const lkr = (n: number) => `LKR ${Math.round(n).toLocaleString("en-LK")}`;
 
 function formatHistoryDate(iso: string) {
@@ -408,7 +423,13 @@ function Select({
   );
 }
 
-export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
+export default function RepairJobs({
+  notify,
+  can,
+  roles,
+  startCreate,
+  onStartCreateHandled,
+}: RepairJobsProps) {
   const [mode, setMode] = useState<PageMode>("list");
   const [jobs, setJobs] = useState<RepairJob[]>([]);
   const [options, setOptions] = useState<Options>(EMPTY_OPTIONS);
@@ -514,6 +535,18 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
     loadOptions();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    if (!startCreate) return;
+    if (!canEditRepairs) {
+      notify("You do not have permission to create repair jobs.");
+      onStartCreateHandled?.();
+      return;
+    }
+    openForm();
+    onStartCreateHandled?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [startCreate, canEditRepairs]);
 
   const filteredJobs = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -1305,6 +1338,8 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
                   disabled={editing || form.customerMode === "existing"}
                   onChange={(event) => updateForm({ customerName: event.target.value })}
                   placeholder="Full name"
+                  autoComplete="off"
+                  name="repair-customer-name"
                 />
               </Field>
               <Field label="Phone Number" required>
@@ -1314,6 +1349,9 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
                   disabled={editing || form.customerMode === "existing"}
                   onChange={(event) => updateForm({ customerPhone: event.target.value })}
                   placeholder="07X XXX XXXX"
+                  autoComplete="off"
+                  name="repair-customer-phone"
+                  inputMode="tel"
                 />
               </Field>
               <Field label="Email Address">
@@ -1323,6 +1361,8 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
                   disabled={editing || form.customerMode === "existing"}
                   onChange={(event) => updateForm({ customerEmail: event.target.value })}
                   placeholder="customer@email.com"
+                  autoComplete="off"
+                  name="repair-customer-email"
                 />
               </Field>
               <Field label="Address" wide>
@@ -1331,6 +1371,8 @@ export default function RepairJobs({ notify, can, roles }: RepairJobsProps) {
                   disabled={editing || form.customerMode === "existing"}
                   onChange={(event) => updateForm({ customerAddress: event.target.value })}
                   placeholder="Street, city and district"
+                  autoComplete="off"
+                  name="repair-customer-address"
                 />
               </Field>
             </div>
