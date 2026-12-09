@@ -796,8 +796,32 @@ export default function RepairJobs({
   }
 
   function selectCustomer(id: string) {
-    const customer = options.customers.find((item) => item.id === id);
-    updateForm(getCustomerSelectPatch(customer));
+    const customer = options.customers.find((item) => String(item.id) === String(id));
+    setForm((current) => {
+      const patch = getCustomerSelectPatch(customer);
+      const keepVehicle =
+        current.vehicleMode === "existing" &&
+        current.vehicleId &&
+        !!customer &&
+        options.vehicles.some(
+          (v) => String(v.id) === String(current.vehicleId) && String(v.customerId) === String(customer.id),
+        );
+      return {
+        ...current,
+        ...patch,
+        ...(keepVehicle
+          ? {}
+          : {
+              vehicleId: "",
+              registration: "",
+              model: "",
+              make: "",
+              vehicleType: "Car",
+              year: "",
+              colour: "",
+            }),
+      };
+    });
   }
 
   function switchCustomerMode(nextMode: "existing" | "new") {

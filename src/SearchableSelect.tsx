@@ -204,12 +204,15 @@ export function SearchableSelect({
                   key={option.value}
                   type="button"
                   role="option"
-                  aria-selected={option.value === value}
-                  onClick={() => selectOption(option)}
+                  aria-selected={String(option.value) === String(value)}
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    selectOption(option);
+                  }}
                   onMouseEnter={() => setHighlightIndex(i)}
                   className={`searchable-option ${
                     highlightIndex === i ? "searchable-option-active" : ""
-                  } ${option.value === value ? "searchable-option-selected" : ""}`}
+                  } ${String(option.value) === String(value) ? "searchable-option-selected" : ""}`}
                 >
                   <div className="searchable-option-main">
                     <strong>{option.label}</strong>
