@@ -20,6 +20,7 @@ import {
   MapPin,
   MoreHorizontal,
   Package,
+  PackageCheck,
   Phone,
   Plus,
   Printer,
@@ -828,7 +829,7 @@ export default function RepairJobs({
     });
   }
 
-  async function handleSubmit(event: FormEvent, draft = false) {
+  async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     setFormError("");
 
@@ -942,11 +943,7 @@ export default function RepairJobs({
       }
 
       notify(
-        editingId
-          ? `${data.data.id} updated successfully`
-          : draft
-            ? `${data.data.id} saved as draft`
-            : `${data.data.id} created successfully`,
+        editingId ? `${data.data.id} updated successfully` : `${data.data.id} created successfully`,
       );
       await loadJobs();
       await loadOptions();
@@ -1245,879 +1242,410 @@ export default function RepairJobs({
 
   if (mode === "create") {
     const editing = Boolean(editingId);
+    const selectedCustomer = options.customers.find((c) => c.id === form.customerId) || null;
+    const selectedVehicle = options.vehicles.find((v) => v.id === form.vehicleId) || null;
+
     return (
-      <main className="dashboard repair-page">
+      <main className="dashboard repair-page finance-page">
         <div className="repair-subheader">
           <button className="back-button" onClick={() => setMode("list")}>
             <ArrowLeft size={17} />
           </button>
           <div>
-            <span>Repair Jobs / {editing ? editingId : "New Job"}</span>
-            <h2>{editing ? `Edit Repair Job ${editingId}` : "Create New Repair Job"}</h2>
+            <span>Repair Jobs / {editing ? detail?.id || editingId : "New Job"}</span>
+            <h2>{editing ? `Edit Repair Job ${detail?.id || editingId}` : "Create New Repair Job"}</h2>
             <p>
               {editing
-                ? "Update the repair details for this job."
-                : "Register the vehicle and capture all service requirements."}
+                ? "Update repair details, schedule, and assignment for this job."
+                : "Register the customer and vehicle, then capture the repair requirements."}
             </p>
           </div>
           <span className="draft-indicator">
-            {editing ? "Editing saved job" : "Draft · Not saved yet"}
+            {editing ? `Editing ${detail?.id || "job"}` : "Draft - Not saved yet"}
           </span>
         </div>
 
-        <form className="job-form" onSubmit={(event) => handleSubmit(event)}>
-          {formError && (
-            <div className="login-error" role="alert">
-              <span>{formError}</span>
-            </div>
-          )}
-
-          {optionsError && (
-            <div className="login-error" role="alert">
-              <span>{optionsError}</span>
-              <button type="button" onClick={() => void loadOptions()} disabled={optionsLoading}>
-                {optionsLoading ? "Retrying…" : "Retry"}
-              </button>
-            </div>
-          )}
-
-          <section className="form-card">
-            <div className="form-card-title">
-              <span>
-                <User size={19} />
-              </span>
-              <div>
-                <h3>Customer Information</h3>
-                <p>Select an existing customer or register a new customer.</p>
+        <form id="repair-job-form" className="finance-form" onSubmit={handleSubmit}>
+          <div>
+            {formError && (
+              <div className="login-error" role="alert" style={{ marginBottom: 14 }}>
+                <span>{formError}</span>
               </div>
-            </div>
+            )}
 
-            {!editing && (
-              <div className="mode-tabs">
-                <button
-                  type="button"
-                  className={form.customerMode === "existing" ? "active" : ""}
-                  onClick={() => switchCustomerMode("existing")}
-                >
-                  Existing Customer
-                </button>
-                <button
-                  type="button"
-                  className={form.customerMode === "new" ? "active" : ""}
-                  onClick={() => switchCustomerMode("new")}
-                >
-                  Register New Customer
+            {optionsError && (
+              <div className="login-error" role="alert" style={{ marginBottom: 14 }}>
+                <span>{optionsError}</span>
+                <button type="button" onClick={() => void loadOptions()} disabled={optionsLoading}>
+                  {optionsLoading ? "Retrying..." : "Retry"}
                 </button>
               </div>
             )}
 
-            <div className="form-grid">
-              {form.customerMode === "existing" && !editing && (
-                <div className="wide">
-                  <SearchableSelect
-                    label="Select Customer"
-                    placeholder="Search customer by name, phone or email..."
-                    value={form.customerId}
-                    onChange={selectCustomer}
-                    options={customerSelectOptions}
-                    loading={optionsLoading}
-                    required
-                    noResultsMessage={
-                      optionsLoaded
-                        ? "No active customers found. Register a new customer instead."
-                        : "Loading customers…"
-                    }
-                  />
-                </div>
-              )}
-
-              <Field label="Customer Name" required>
-                <input
-                  required
-                  value={form.customerName}
-                  disabled={editing || form.customerMode === "existing"}
-                  onChange={(event) => updateForm({ customerName: event.target.value })}
-                  placeholder="Full name"
-                  autoComplete="off"
-                  name="repair-customer-name"
-                />
-              </Field>
-              <Field label="Phone Number" required>
-                <input
-                  required
-                  value={form.customerPhone}
-                  disabled={editing || form.customerMode === "existing"}
-                  onChange={(event) => updateForm({ customerPhone: event.target.value })}
-                  placeholder="07X XXX XXXX"
-                  autoComplete="off"
-                  name="repair-customer-phone"
-                  inputMode="tel"
-                />
-              </Field>
-              <Field label="Email Address">
-                <input
-                  type="email"
-                  value={form.customerEmail}
-                  disabled={editing || form.customerMode === "existing"}
-                  onChange={(event) => updateForm({ customerEmail: event.target.value })}
-                  placeholder="customer@email.com"
-                  autoComplete="off"
-                  name="repair-customer-email"
-                />
-              </Field>
-              <Field label="Address" wide>
-                <input
-                  value={form.customerAddress}
-                  disabled={editing || form.customerMode === "existing"}
-                  onChange={(event) => updateForm({ customerAddress: event.target.value })}
-                  placeholder="Street, city and district"
-                  autoComplete="off"
-                  name="repair-customer-address"
-                />
-              </Field>
-            </div>
-          </section>
-
-          <section className="form-card">
-            <div className="form-card-title">
-              <span>
-                <Car size={19} />
-              </span>
-              <div>
-                <h3>Vehicle Information</h3>
-                <p>Select a registered vehicle or add a new one.</p>
-              </div>
-            </div>
-
-            {!editing && (
-              <div className="mode-tabs">
-                <button
-                  type="button"
-                  className={form.vehicleMode === "existing" ? "active" : ""}
-                  onClick={() => updateForm({ vehicleMode: "existing" })}
-                >
-                  Existing Vehicle
-                </button>
-                <button
-                  type="button"
-                  className={form.vehicleMode === "new" ? "active" : ""}
-                  onClick={() => updateForm({ vehicleMode: "new" })}
-                >
-                  Register New Vehicle
-                </button>
-              </div>
-            )}
-
-            <div className="form-grid form-grid-3">
-              {form.vehicleMode === "existing" && !editing && (
-                <div className="wide">
-                  <SearchableSelect
-                    label="Select Vehicle"
-                    placeholder={
-                      form.customerId
-                        ? "Search this customer's vehicles by registration..."
-                        : "Search vehicle by registration, make or model..."
-                    }
-                    value={form.vehicleId}
-                    onChange={selectVehicle}
-                    options={vehicleSelectOptions}
-                    loading={optionsLoading}
-                    required
-                    noResultsMessage={
-                      form.customerId
-                        ? "No vehicles registered for this customer yet."
-                        : optionsLoaded
-                          ? "No vehicles registered yet."
-                          : "Loading vehicles…"
-                    }
-                  />
-                </div>
-              )}
-
-              <Field label="Registration Number" required>
-                <input
-                  required
-                  value={form.registration}
-                  disabled={editing}
-                  onChange={(event) => updateForm({ registration: event.target.value })}
-                  placeholder="e.g. CAA-4587"
-                />
-              </Field>
-              <Field label="Vehicle Type">
-                <Select
-                  value={form.vehicleType}
-                  onChange={(value) => updateForm({ vehicleType: value })}
-                  disabled={editing}
-                >
-                  {(options.vehicleTypes.length
-                    ? options.vehicleTypes
-                    : ["Car", "Van", "Lorry", "Motorbike", "Three-Wheeler", "Other"]
-                  ).map((type) => (
-                    <option key={type} value={type}>
-                      {type}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-              <Field label="Make">
-                <input
-                  value={form.make}
-                  disabled={editing}
-                  onChange={(event) => updateForm({ make: event.target.value })}
-                  placeholder="e.g. Toyota"
-                />
-              </Field>
-              <Field label="Model" required>
-                <input
-                  required
-                  value={form.model}
-                  disabled={editing}
-                  onChange={(event) => updateForm({ model: event.target.value })}
-                  placeholder="e.g. Prius"
-                />
-              </Field>
-              <Field label="Year">
-                <input
-                  type="number"
-                  value={form.year}
-                  disabled={editing}
-                  onChange={(event) => updateForm({ year: event.target.value })}
-                  placeholder="e.g. 2018"
-                />
-              </Field>
-              <Field label="Colour">
-                <input
-                  value={form.colour}
-                  disabled={editing}
-                  onChange={(event) => updateForm({ colour: event.target.value })}
-                  placeholder="e.g. Pearl White"
-                />
-              </Field>
-            </div>
-          </section>
-
-          <section className="form-card">
-            <div className="form-card-title">
-              <span>
-                <Wrench size={19} />
-              </span>
-              <div>
-                <h3>Repair Details</h3>
-                <p>Record the complaint, inspection details and job schedule.</p>
-              </div>
-            </div>
-            <div className="form-grid form-grid-3">
-              <Field label="Job ID">
-                <input value={editing ? editingId ?? "" : "Auto-generated"} disabled />
-              </Field>
-              <Field label="Received Date" required>
-                <input
-                  required
-                  type="datetime-local"
-                  value={form.receivedDate}
-                  onChange={(event) => updateForm({ receivedDate: event.target.value })}
-                  disabled={editing}
-                />
-              </Field>
-              <Field label="Expected Completion">
-                <input
-                  type="date"
-                  value={form.expectedCompletion}
-                  onChange={(event) => updateForm({ expectedCompletion: event.target.value })}
-                />
-              </Field>
-              <Field label="Priority" required>
-                <Select
-                  value={form.priority}
-                  onChange={(value) => updateForm({ priority: value as Priority })}
-                >
-                  {PRIORITY_OPTIONS.map((priority) => (
-                    <option key={priority}>{priority}</option>
-                  ))}
-                </Select>
-              </Field>
-              <div>
-                <SearchableSelect
-                  label="Assign Mechanic"
-                  placeholder="Search active mechanics by name..."
-                  value={form.mechanicId}
-                  onChange={(value) => updateForm({ mechanicId: value })}
-                  options={mechanicSelectOptions}
-                  loading={optionsLoading}
-                  noResultsMessage={
-                    optionsLoaded
-                      ? "No active employees found. Add employees in Employee Management."
-                      : "Loading mechanics…"
-                  }
-                />
-              </div>
-              <Field label="Required Services">
-                <Select
-                  value={form.services}
-                  onChange={(value) => updateForm({ services: value })}
-                >
-                  {SERVICE_OPTIONS.map((service) => (
-                    <option key={service}>{service}</option>
-                  ))}
-                </Select>
-              </Field>
-              {editing && (
-                <Field label="Estimated Cost" wide>
-                  <div className="input-suffix">
-                    <input
-                      type="number"
-                      min="0"
-                      value={form.estimatedCost}
-                      onChange={(event) => updateForm({ estimatedCost: event.target.value })}
-                      placeholder="0"
-                    />
-                    <span>LKR</span>
-                  </div>
-                </Field>
-              )}
-              <Field label="Customer Complaint" wide>
-                <textarea
-                  value={form.complaint}
-                  onChange={(event) => updateForm({ complaint: event.target.value })}
-                  placeholder="Describe the reported issue..."
-                />
-              </Field>
-              <Field label="Initial Inspection Notes" wide>
-                <textarea
-                  value={form.inspectionNotes}
-                  onChange={(event) => updateForm({ inspectionNotes: event.target.value })}
-                  placeholder="Record visible issues, diagnostic findings and condition at receipt..."
-                />
-              </Field>
-              <Field label="Additional Notes" wide>
-                <textarea
-                  value={form.additionalNotes}
-                  onChange={(event) => updateForm({ additionalNotes: event.target.value })}
-                  placeholder="Add internal notes or special customer requests..."
-                />
-              </Field>
-            </div>
-          </section>
-
-          {!editing && (
-            <section className="form-card spare-parts-card">
+            <section className="form-card">
               <div className="form-card-title">
-                <span>
-                  <Package size={19} />
-                </span>
+                <span><User size={19} /></span>
                 <div>
-                  <h3>Spare Parts</h3>
-                  <p>
-                    Search existing inventory and add spare parts. Stock is only deducted when a
-                    part is issued to the mechanic.
-                  </p>
+                  <h3>Customer Information</h3>
+                  <p>Select an existing customer or register a new one for this repair job.</p>
                 </div>
               </div>
 
-              <div className="purchase-part-search spare-parts-search">
-                <label className="job-search">
-                  <Search size={15} />
-                  <input
-                    value={partSearch}
-                    onChange={(event) => {
-                      setPartSearch(event.target.value);
-                      setPartSearchOpen(true);
-                    }}
-                    onFocus={() => setPartSearchOpen(true)}
-                    placeholder="Search spare parts by part code or part name..."
-                  />
-                  {partSearch && (
-                    <button type="button" onClick={() => setPartSearch("")}>
-                      <X size={13} />
-                    </button>
-                  )}
-                </label>
-                {partSearchOpen && (
-                  <div className="purchase-part-results">
-                    {optionsLoading ? (
-                      <div className="purchase-part-empty">Loading spare parts…</div>
-                    ) : optionsError ? (
-                      <div className="purchase-part-empty">
-                        {optionsError}{" "}
-                        <button type="button" onClick={() => void loadOptions()}>
-                          Retry
-                        </button>
-                      </div>
-                    ) : options.parts.length === 0 ? (
-                      <div className="purchase-part-empty">
-                        No spare parts in inventory yet. Add parts in the Inventory module first.
-                      </div>
-                    ) : partResults.length === 0 ? (
-                      <div className="purchase-part-empty">
-                        No matching spare parts. Try a different code or name.
-                      </div>
-                    ) : (
-                      partResults.map((part) => (
-                        <button
-                          key={part.id}
-                          type="button"
-                          onClick={() => addDraftPart(part)}
-                        >
-                          <span className="purchase-part-main">
-                            <b>{part.name}</b>
-                            <small>{part.code}</small>
-                          </span>
-                          <span className="purchase-part-stock">
-                            New {part.newQty} · Recon {part.reconQty}
-                          </span>
-                          <span className="purchase-part-price">
-                            {lkr(part.sellingPrice)}
-                          </span>
-                          <Plus size={14} />
-                        </button>
-                      ))
-                    )}
+              {!editing && (
+                <div className="form-grid">
+                  <div className="job-field wide">
+                    <span>Customer Type <em>*</em></span>
+                    <div className="segmented-toggle">
+                      <button type="button" className={form.customerMode === "existing" ? "active" : ""} onClick={() => switchCustomerMode("existing")}>Existing Customer</button>
+                      <button type="button" className={form.customerMode === "new" ? "active" : ""} onClick={() => switchCustomerMode("new")}>New Customer</button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              <div className="form-grid">
+                {form.customerMode === "existing" && !editing && (
+                  <div className="wide">
+                    <SearchableSelect
+                      label="Select Customer"
+                      placeholder="Search customer by name, phone or email..."
+                      value={form.customerId}
+                      onChange={selectCustomer}
+                      options={customerSelectOptions}
+                      loading={optionsLoading}
+                      required
+                      noResultsMessage={optionsLoaded ? "No active customers found. Use New Customer instead." : "Loading customers..."}
+                    />
                   </div>
                 )}
-              </div>
 
-              <div className="table-scroll">
-                <table className="invoice-lines-table purchase-lines spare-parts-table">
-                  <thead>
-                    <tr>
-                      <th>Part Code</th>
-                      <th>Part Name</th>
-                      <th>Condition</th>
-                      <th>Quantity</th>
-                      <th>Unit Price</th>
-                      <th>Subtotal</th>
-                      <th>Action</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {draftParts.map((line) => {
-                      const quantity = Math.max(0, Number(line.quantity) || 0);
-                      const unitPrice = Math.max(0, Number(line.unitPrice) || 0);
-                      return (
-                        <tr key={line.key}>
-                          <td>
-                            <b>{line.code}</b>
-                          </td>
-                          <td>
-                            <b>{line.name}</b>
-                            <small>
-                              Available: New {line.newQty} · Recon {line.reconQty}
-                            </small>
-                          </td>
-                          <td>
-                            <select
-                              value={line.condition}
-                              onChange={(event) =>
-                                changeDraftPartCondition(
-                                  line.key,
-                                  event.target.value as ConditionCode,
-                                )
-                              }
-                            >
-                              <option value="BRAND_NEW">Brand New</option>
-                              <option value="RECONDITIONED">Reconditioned</option>
-                            </select>
-                          </td>
-                          <td>
-                            <input
-                              className="quantity-input"
-                              type="number"
-                              min="1"
-                              step="1"
-                              value={line.quantity}
-                              onChange={(event) =>
-                                updateDraftPart(line.key, { quantity: event.target.value })
-                              }
-                            />
-                          </td>
-                          <td>
-                            <div className="price-input">
-                              <span>LKR</span>
-                              <input
-                                type="number"
-                                min="0"
-                                step="0.01"
-                                value={line.unitPrice}
-                                onChange={(event) =>
-                                  updateDraftPart(line.key, { unitPrice: event.target.value })
-                                }
-                              />
-                            </div>
-                          </td>
-                          <td>
-                            <b>{lkr(quantity * unitPrice)}</b>
-                          </td>
-                          <td>
-                            <button
-                              type="button"
-                              className="remove-line"
-                              title="Remove part"
-                              onClick={() => removeDraftPart(line.key)}
-                            >
-                              <Trash2 size={14} />
-                            </button>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                    {draftParts.length === 0 && (
-                      <tr>
-                        <td colSpan={7} className="no-jobs">
-                          <Package size={22} />
-                          <b>No spare parts added</b>
-                          <span>Search above to add parts to this repair job.</span>
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-
-              <div className="spare-parts-summary">
-                <div>
-                  <span>Spare Parts Total</span>
-                  <b>{lkr(draftPartsTotal)}</b>
-                </div>
-                <div>
-                  <span>Labour Total</span>
-                  <b>{lkr(0)}</b>
-                </div>
-                <div className="spare-charge-input">
-                  <span>Other Charges</span>
-                  <div className="input-suffix">
-                    <input
-                      type="number"
-                      min="0"
-                      value={form.estimatedCost}
-                      onChange={(event) => updateForm({ estimatedCost: event.target.value })}
-                      placeholder="0"
-                    />
-                    <span>LKR</span>
+                <Field label="Customer Name" required>
+                  <input required={form.customerMode === "new"} value={form.customerName} disabled={editing || form.customerMode === "existing"} onChange={(event) => updateForm({ customerName: event.target.value })} placeholder="Full name" autoComplete="off" name="repair-customer-name" />
+                </Field>
+                <Field label="Phone Number" required>
+                  <input required={form.customerMode === "new"} value={form.customerPhone} disabled={editing || form.customerMode === "existing"} onChange={(event) => updateForm({ customerPhone: event.target.value })} placeholder="07X XXX XXXX" autoComplete="off" name="repair-customer-phone" inputMode="tel" />
+                </Field>
+                <Field label="Email Address">
+                  <input type="email" value={form.customerEmail} disabled={editing || form.customerMode === "existing"} onChange={(event) => updateForm({ customerEmail: event.target.value })} placeholder="customer@email.com" autoComplete="off" name="repair-customer-email" />
+                </Field>
+                <Field label="Address" wide>
+                  <input value={form.customerAddress} disabled={editing || form.customerMode === "existing"} onChange={(event) => updateForm({ customerAddress: event.target.value })} placeholder="Street, city and district" autoComplete="off" name="repair-customer-address" />
+                </Field>
+                {selectedCustomer && form.customerMode === "existing" && !editing && (
+                  <div className="supplier-new-actions wide">
+                    <small>Selected: <b>{selectedCustomer.name}</b>{selectedCustomer.phone ? ` | ${selectedCustomer.phone}` : ""}</small>
                   </div>
-                </div>
-                <div className="spare-total">
-                  <span>Estimated Job Total</span>
-                  <strong>{lkr(estimatedJobTotal)}</strong>
-                </div>
+                )}
               </div>
             </section>
-          )}
 
-          {editing && (
-            <section className="form-card spare-parts-card">
+            <section className="form-card">
               <div className="form-card-title">
-                <span>
-                  <Package size={19} />
-                </span>
+                <span><Car size={19} /></span>
                 <div>
-                  <h3>Spare Parts</h3>
-                  <p>
-                    Requested parts can be edited or removed. Issued parts are locked and must be
-                    returned to stock — they are never edited or deleted.
-                  </p>
+                  <h3>Vehicle Information</h3>
+                  <p>Select a registered vehicle or add a new one for the selected customer.</p>
                 </div>
               </div>
 
-              {optionsError && (
-                <div className="login-error" role="alert">
-                  <span>{optionsError}</span>
-                  <button type="button" onClick={() => void loadOptions()} disabled={optionsLoading}>
-                    {optionsLoading ? "Retrying…" : "Retry"}
-                  </button>
+              {!editing && (
+                <div className="form-grid">
+                  <div className="job-field wide">
+                    <span>Vehicle Type <em>*</em></span>
+                    <div className="segmented-toggle">
+                      <button type="button" className={form.vehicleMode === "existing" ? "active" : ""} onClick={() => updateForm(getVehicleModePatch("existing"))}>Existing Vehicle</button>
+                      <button type="button" className={form.vehicleMode === "new" ? "active" : ""} onClick={() => updateForm(getVehicleModePatch("new"))}>New Vehicle</button>
+                    </div>
+                  </div>
                 </div>
               )}
 
-              <div className="purchase-part-search spare-parts-search">
-                <label className="job-search">
-                  <Search size={15} />
-                  <input
-                    value={partSearch}
-                    onChange={(event) => {
-                      setPartSearch(event.target.value);
-                      setPartSearchOpen(true);
-                    }}
-                    onFocus={() => setPartSearchOpen(true)}
-                    placeholder="Search spare parts to request for this job..."
-                  />
-                  {partSearch && (
-                    <button type="button" onClick={() => setPartSearch("")}>
-                      <X size={13} />
-                    </button>
-                  )}
-                </label>
-                {partSearchOpen && (
-                  <div className="purchase-part-results">
-                    {optionsLoading ? (
-                      <div className="purchase-part-empty">Loading spare parts…</div>
-                    ) : optionsError ? (
-                      <div className="purchase-part-empty">Spare parts could not be loaded.</div>
-                    ) : options.parts.length === 0 ? (
-                      <div className="purchase-part-empty">
-                        No spare parts in inventory yet. Add parts in the Inventory module first.
-                      </div>
-                    ) : partResults.length === 0 ? (
-                      <div className="purchase-part-empty">
-                        No matching spare parts. Try a different code or name.
-                      </div>
-                    ) : (
-                      partResults.map((part) => (
-                        <button
-                          key={part.id}
-                          type="button"
-                          disabled={savingPart}
-                          onClick={() => void addPartToExistingJob(part)}
-                        >
-                          <span className="purchase-part-main">
-                            <b>{part.name}</b>
-                            <small>{part.code}</small>
-                          </span>
-                          <span className="purchase-part-stock">
-                            New {part.newQty} · Recon {part.reconQty}
-                          </span>
-                          <span className="purchase-part-price">{lkr(part.sellingPrice)}</span>
-                          <Plus size={14} />
-                        </button>
-                      ))
-                    )}
+              <div className="form-grid form-grid-3">
+                {form.vehicleMode === "existing" && !editing && (
+                  <div className="wide">
+                    <SearchableSelect
+                      label="Select Vehicle"
+                      placeholder={form.customerId ? "Search this customer's vehicles by registration..." : "Search vehicle by registration, make or model..."}
+                      value={form.vehicleId}
+                      onChange={selectVehicle}
+                      options={vehicleSelectOptions}
+                      loading={optionsLoading}
+                      required
+                      noResultsMessage={form.customerId ? "No vehicles registered for this customer yet. Use New Vehicle." : optionsLoaded ? "No vehicles registered yet." : "Loading vehicles..."}
+                    />
+                  </div>
+                )}
+
+                <Field label="Registration Number" required>
+                  <input required={form.vehicleMode === "new"} value={form.registration} disabled={editing || form.vehicleMode === "existing"} onChange={(event) => updateForm({ registration: event.target.value })} placeholder="e.g. CAA-4587" />
+                </Field>
+                <Field label="Vehicle Type">
+                  <Select value={form.vehicleType} onChange={(value) => updateForm({ vehicleType: value })} disabled={editing || form.vehicleMode === "existing"}>
+                    {(options.vehicleTypes.length ? options.vehicleTypes : ["Car", "Van", "Lorry", "Motorbike", "Three-Wheeler", "Other"]).map((type) => (<option key={type} value={type}>{type}</option>))}
+                  </Select>
+                </Field>
+                <Field label="Make">
+                  <input value={form.make} disabled={editing || form.vehicleMode === "existing"} onChange={(event) => updateForm({ make: event.target.value })} placeholder="e.g. Toyota" />
+                </Field>
+                <Field label="Model" required>
+                  <input required={form.vehicleMode === "new"} value={form.model} disabled={editing || form.vehicleMode === "existing"} onChange={(event) => updateForm({ model: event.target.value })} placeholder="e.g. Prius" />
+                </Field>
+                <Field label="Year">
+                  <input type="number" value={form.year} disabled={editing || form.vehicleMode === "existing"} onChange={(event) => updateForm({ year: event.target.value })} placeholder="e.g. 2018" />
+                </Field>
+                <Field label="Colour">
+                  <input value={form.colour} disabled={editing || form.vehicleMode === "existing"} onChange={(event) => updateForm({ colour: event.target.value })} placeholder="e.g. Pearl White" />
+                </Field>
+                {selectedVehicle && form.vehicleMode === "existing" && !editing && (
+                  <div className="supplier-new-actions wide">
+                    <small>Selected: <b>{selectedVehicle.reg}</b> {selectedVehicle.make} {selectedVehicle.model}</small>
                   </div>
                 )}
               </div>
+            </section>
 
-              <div className="table-scroll">
-                <table className="invoice-lines-table purchase-lines spare-parts-table">
-                  <thead>
-                    <tr>
-                      <th>Part Code</th>
-                      <th>Part Name</th>
-                      <th>Condition</th>
-                      <th>Quantity</th>
-                      <th>Unit Price</th>
-                      <th>Subtotal</th>
-                      <th>Status</th>
-                      <th>Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {existingParts.map((line) => {
-                      const editable = line.stockStatus === "REQUESTED";
-                      const rowEditing = partEditor?.id === line.id;
-                      const editor = rowEditing ? partEditor : null;
-                      const quantity = editor
-                        ? Math.max(0, Number(editor.quantity) || 0)
-                        : line.quantity;
-                      const unitPrice = editor
-                        ? Math.max(0, Number(editor.unitPrice) || 0)
-                        : line.unitPrice;
-                      return (
-                        <tr key={line.id}>
-                          <td>
-                            <b>{line.code}</b>
-                          </td>
-                          <td>
-                            <b>{line.name}</b>
-                            <small>
-                              Available: New {line.conditionCode === "BRAND_NEW" ? line.availableStock : "—"} ·
-                              Recon {line.conditionCode === "RECONDITIONED" ? line.availableStock : "—"}
-                            </small>
-                          </td>
-                          <td>
-                            {editable && editor ? (
-                              <select
-                                value={editor.condition}
-                                onChange={(event) =>
-                                  setPartEditor((current) =>
-                                    current
-                                      ? {
-                                          ...current,
-                                          condition: event.target.value as ConditionCode,
-                                        }
-                                      : current,
-                                  )
-                                }
-                              >
+            <section className="form-card">
+              <div className="form-card-title">
+                <span><Wrench size={19} /></span>
+                <div>
+                  <h3>Repair Details</h3>
+                  <p>Record the complaint, inspection details, schedule, and assignment.</p>
+                </div>
+              </div>
+              <div className="form-grid form-grid-3">
+                <Field label="Job ID">
+                  <input value={editing ? detail?.id || editingId || "" : "Auto-generated"} disabled />
+                </Field>
+                <Field label="Received Date" required>
+                  <input required type="datetime-local" value={form.receivedDate} onChange={(event) => updateForm({ receivedDate: event.target.value })} disabled={editing} />
+                </Field>
+                <Field label="Expected Completion">
+                  <input type="date" value={form.expectedCompletion} onChange={(event) => updateForm({ expectedCompletion: event.target.value })} />
+                </Field>
+                <Field label="Priority" required>
+                  <Select value={form.priority} onChange={(value) => updateForm({ priority: value as Priority })}>
+                    {PRIORITY_OPTIONS.map((priority) => (<option key={priority}>{priority}</option>))}
+                  </Select>
+                </Field>
+                <div>
+                  <SearchableSelect
+                    label="Assign Mechanic"
+                    placeholder="Search active mechanics by name..."
+                    value={form.mechanicId}
+                    onChange={(value) => updateForm({ mechanicId: value })}
+                    options={mechanicSelectOptions}
+                    loading={optionsLoading}
+                    noResultsMessage={optionsLoaded ? "No active employees found. Add employees in Employee Management." : "Loading mechanics..."}
+                  />
+                </div>
+                <Field label="Required Services">
+                  <Select value={form.services} onChange={(value) => updateForm({ services: value })}>
+                    {SERVICE_OPTIONS.map((service) => (<option key={service}>{service}</option>))}
+                  </Select>
+                </Field>
+                <Field label="Customer Complaint" wide>
+                  <textarea value={form.complaint} onChange={(event) => updateForm({ complaint: event.target.value })} placeholder="Describe the reported issue..." />
+                </Field>
+                <Field label="Initial Inspection Notes" wide>
+                  <textarea value={form.inspectionNotes} onChange={(event) => updateForm({ inspectionNotes: event.target.value })} placeholder="Record visible issues, diagnostic findings and condition at receipt..." />
+                </Field>
+                <Field label="Additional Notes" wide>
+                  <textarea value={form.additionalNotes} onChange={(event) => updateForm({ additionalNotes: event.target.value })} placeholder="Add internal notes or special customer requests..." />
+                </Field>
+              </div>
+            </section>
+
+            {!editing && (
+              <section className="form-card spare-parts-card purchase-items">
+                <div className="form-card-title">
+                  <span><Package size={19} /></span>
+                  <div>
+                    <h3>Spare Parts</h3>
+                    <p>Search inventory and add parts now. Stock is deducted only when a part is issued to the mechanic.</p>
+                  </div>
+                </div>
+                <div className="purchase-part-search spare-parts-search" style={{ paddingInline: 19 }}>
+                  <label className="job-search">
+                    <Search size={15} />
+                    <input value={partSearch} onChange={(event) => { setPartSearch(event.target.value); setPartSearchOpen(true); }} onFocus={() => setPartSearchOpen(true)} placeholder="Search spare parts by part code or part name..." />
+                    {partSearch && <button type="button" onClick={() => { setPartSearch(""); setPartSearchOpen(false); }}><X size={13} /></button>}
+                  </label>
+                  {partSearchOpen && (
+                    <div className="purchase-part-results">
+                      {optionsLoading ? <div className="purchase-part-empty">Loading spare parts...</div>
+                        : optionsError ? <div className="purchase-part-empty">{optionsError} <button type="button" onClick={() => void loadOptions()}>Retry</button></div>
+                        : options.parts.length === 0 ? <div className="purchase-part-empty">No spare parts in inventory yet. Add parts in Inventory first.</div>
+                        : partResults.length === 0 ? <div className="purchase-part-empty">No matching spare parts. Try a different code or name.</div>
+                        : partResults.map((part) => (
+                          <button key={part.id} type="button" onClick={() => addDraftPart(part)}>
+                            <span className="purchase-part-main"><b>{part.name}</b><small>{part.code}</small></span>
+                            <span className="purchase-part-stock">New {part.newQty} | Recon {part.reconQty}</span>
+                            <span className="purchase-part-price">{lkr(part.sellingPrice)}</span>
+                            <Plus size={14} />
+                          </button>
+                        ))}
+                    </div>
+                  )}
+                </div>
+                <div className="table-scroll">
+                  <table className="invoice-lines-table purchase-lines spare-parts-table">
+                    <thead>
+                      <tr><th>Part Code</th><th>Part Name</th><th>Condition</th><th>Quantity</th><th>Unit Price</th><th>Subtotal</th><th>Action</th></tr>
+                    </thead>
+                    <tbody>
+                      {draftParts.map((line) => {
+                        const quantity = Math.max(0, Number(line.quantity) || 0);
+                        const unitPrice = Math.max(0, Number(line.unitPrice) || 0);
+                        return (
+                          <tr key={line.key}>
+                            <td><b>{line.code}</b></td>
+                            <td><b>{line.name}</b><small>Available: New {line.newQty} | Recon {line.reconQty}</small></td>
+                            <td>
+                              <select value={line.condition} onChange={(event) => changeDraftPartCondition(line.key, event.target.value as ConditionCode)}>
                                 <option value="BRAND_NEW">Brand New</option>
                                 <option value="RECONDITIONED">Reconditioned</option>
                               </select>
-                            ) : (
-                              <span
-                                className={`item-type ${
-                                  line.conditionCode === "BRAND_NEW" ? "part" : "service"
-                                }`}
-                              >
-                                {line.condition}
-                              </span>
-                            )}
-                          </td>
-                          <td>
-                            {editable && editor ? (
-                              <input
-                                className="quantity-input"
-                                type="number"
-                                min="1"
-                                step="1"
-                                value={editor.quantity}
-                                onChange={(event) =>
-                                  setPartEditor((current) =>
-                                    current ? { ...current, quantity: event.target.value } : current,
-                                  )
-                                }
-                              />
-                            ) : (
-                              line.quantity
-                            )}
-                          </td>
-                          <td>
-                            {editable && editor ? (
-                              <div className="price-input">
-                                <span>LKR</span>
-                                <input
-                                  type="number"
-                                  min="0"
-                                  step="0.01"
-                                  value={editor.unitPrice}
-                                  onChange={(event) =>
-                                    setPartEditor((current) =>
-                                      current
-                                        ? { ...current, unitPrice: event.target.value }
-                                        : current,
-                                    )
-                                  }
-                                />
-                              </div>
-                            ) : (
-                              lkr(line.unitPrice)
-                            )}
-                          </td>
-                          <td>
-                            <b>{lkr(quantity * unitPrice)}</b>
-                          </td>
-                          <td>
-                            <span
-                              className={`status-chip ${
-                                line.stockStatus === "ISSUED"
-                                  ? "warning"
-                                  : line.stockStatus === "RETURNED"
-                                    ? "danger"
-                                    : "info"
-                              }`}
-                            >
-                              <span />
-                              {line.stockStatus === "REQUESTED"
-                                ? "Requested"
-                                : line.stockStatus === "ISSUED"
-                                  ? "Issued"
-                                  : line.stockStatus === "RETURNED"
-                                    ? "Returned"
-                                    : line.stockStatus}
-                            </span>
-                          </td>
-                          <td className="part-row-actions">
-                            {editable && editor ? (
-                              <>
-                                <button
-                                  type="button"
-                                  title="Save changes"
-                                  onClick={() => void saveExistingPart(line)}
-                                  disabled={savingPart}
-                                >
-                                  <Save size={13} />
-                                </button>
-                                <button
-                                  type="button"
-                                  title="Cancel edit"
-                                  onClick={() => setPartEditor(null)}
-                                  disabled={savingPart}
-                                >
-                                  <X size={13} />
-                                </button>
-                              </>
-                            ) : editable ? (
-                              <button
-                                type="button"
-                                title="Edit requested part"
-                                onClick={() =>
-                                  setPartEditor({
-                                    id: line.id,
-                                    quantity: String(line.quantity),
-                                    unitPrice: String(line.unitPrice),
-                                    condition: line.conditionCode,
-                                  })
-                                }
-                                disabled={savingPart}
-                              >
-                                <Edit3 size={13} />
-                              </button>
-                            ) : null}
-                            {editable && (
-                              <button
-                                type="button"
-                                title="Remove requested part"
-                                onClick={() => void removeExistingPart(line)}
-                                disabled={savingPart}
-                              >
-                                <Trash2 size={13} />
-                              </button>
-                            )}
-                            {editable && canIssueParts && (
-                              <button
-                                type="button"
-                                className="part-issue-button"
-                                onClick={() => void issueExistingPart(line)}
-                                disabled={savingPart}
-                              >
-                                Issue
-                              </button>
-                            )}
-                            {line.stockStatus === "ISSUED" && canIssueParts && (
-                              <button
-                                type="button"
-                                className="part-return-button"
-                                onClick={() => void returnExistingPart(line)}
-                                disabled={savingPart}
-                              >
-                                Return
-                              </button>
-                            )}
-                            {line.stockStatus === "RETURNED" && <small>No actions</small>}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                    {existingParts.length === 0 && (
-                      <tr>
-                        <td colSpan={8} className="no-jobs">
-                          <Package size={22} />
-                          <b>No spare parts on this job</b>
-                          <span>Search above to request a part for this repair job.</span>
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </section>
-          )}
-
-          <div className="form-actions">
-            <button type="button" onClick={() => setMode("list")} disabled={loading}>
-              Cancel
-            </button>
-            {!editing && (
-              <button
-                type="button"
-                onClick={(event) =>
-                  handleSubmit(event as unknown as FormEvent, true)
-                }
-                disabled={loading}
-              >
-                <Save size={16} /> Save Draft
-              </button>
+                            </td>
+                            <td><input className="quantity-input" type="number" min="1" step="1" value={line.quantity} onChange={(event) => updateDraftPart(line.key, { quantity: event.target.value })} /></td>
+                            <td><div className="price-input"><span>LKR</span><input type="number" min="0" step="0.01" value={line.unitPrice} onChange={(event) => updateDraftPart(line.key, { unitPrice: event.target.value })} /></div></td>
+                            <td><b>{lkr(quantity * unitPrice)}</b></td>
+                            <td><button type="button" className="remove-line" title="Remove part" onClick={() => removeDraftPart(line.key)}><Trash2 size={14} /></button></td>
+                          </tr>
+                        );
+                      })}
+                      {draftParts.length === 0 && (
+                        <tr><td colSpan={7} className="no-jobs"><Package size={22} /><b>No spare parts added</b><span>Search above to add parts to this repair job.</span></td></tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
             )}
-            <button type="submit" className="primary-action" disabled={loading}>
-              <Plus size={16} /> {loading ? "Saving…" : editing ? "Save Changes" : "Create Job"}
-            </button>
+
+            {editing && (
+              <section className="form-card spare-parts-card purchase-items">
+                <div className="form-card-title">
+                  <span><Package size={19} /></span>
+                  <div>
+                    <h3>Spare Parts</h3>
+                    <p>Requested parts can be edited or removed. Issued parts must be returned, not deleted.</p>
+                  </div>
+                </div>
+                <div className="purchase-part-search spare-parts-search" style={{ paddingInline: 19 }}>
+                  <label className="job-search">
+                    <Search size={15} />
+                    <input value={partSearch} onChange={(event) => { setPartSearch(event.target.value); setPartSearchOpen(true); }} onFocus={() => setPartSearchOpen(true)} placeholder="Search spare parts to request for this job..." />
+                    {partSearch && <button type="button" onClick={() => { setPartSearch(""); setPartSearchOpen(false); }}><X size={13} /></button>}
+                  </label>
+                  {partSearchOpen && (
+                    <div className="purchase-part-results">
+                      {optionsLoading ? <div className="purchase-part-empty">Loading spare parts...</div>
+                        : optionsError ? <div className="purchase-part-empty">Spare parts could not be loaded.</div>
+                        : options.parts.length === 0 ? <div className="purchase-part-empty">No spare parts in inventory yet.</div>
+                        : partResults.length === 0 ? <div className="purchase-part-empty">No matching spare parts.</div>
+                        : partResults.map((part) => (
+                          <button key={part.id} type="button" disabled={savingPart} onClick={() => void addPartToExistingJob(part)}>
+                            <span className="purchase-part-main"><b>{part.name}</b><small>{part.code}</small></span>
+                            <span className="purchase-part-stock">New {part.newQty} | Recon {part.reconQty}</span>
+                            <span className="purchase-part-price">{lkr(part.sellingPrice)}</span>
+                            <Plus size={14} />
+                          </button>
+                        ))}
+                    </div>
+                  )}
+                </div>
+                <div className="table-scroll">
+                  <table className="invoice-lines-table purchase-lines spare-parts-table">
+                    <thead>
+                      <tr><th>Part Code</th><th>Part Name</th><th>Condition</th><th>Quantity</th><th>Unit Price</th><th>Subtotal</th><th>Status</th><th>Actions</th></tr>
+                    </thead>
+                    <tbody>
+                      {existingParts.map((line) => {
+                        const editable = line.stockStatus === "REQUESTED";
+                        const rowEditing = partEditor?.id === line.id;
+                        const editor = rowEditing ? partEditor : null;
+                        const quantity = editor ? Math.max(0, Number(editor.quantity) || 0) : line.quantity;
+                        const unitPrice = editor ? Math.max(0, Number(editor.unitPrice) || 0) : line.unitPrice;
+                        return (
+                          <tr key={line.id}>
+                            <td><b>{line.code}</b></td>
+                            <td><b>{line.name}</b><small>Available: {line.availableStock}</small></td>
+                            <td>{editable && editor ? (
+                              <select value={editor.condition} onChange={(event) => setPartEditor((current) => current ? { ...current, condition: event.target.value as ConditionCode } : current)}>
+                                <option value="BRAND_NEW">Brand New</option>
+                                <option value="RECONDITIONED">Reconditioned</option>
+                              </select>
+                            ) : <span className={`item-type ${line.conditionCode === "BRAND_NEW" ? "part" : "service"}`}>{line.condition}</span>}</td>
+                            <td>{editable && editor ? <input className="quantity-input" type="number" min="1" step="1" value={editor.quantity} onChange={(event) => setPartEditor((current) => current ? { ...current, quantity: event.target.value } : current)} /> : line.quantity}</td>
+                            <td>{editable && editor ? <div className="price-input"><span>LKR</span><input type="number" min="0" step="0.01" value={editor.unitPrice} onChange={(event) => setPartEditor((current) => current ? { ...current, unitPrice: event.target.value } : current)} /></div> : lkr(line.unitPrice)}</td>
+                            <td><b>{lkr(quantity * unitPrice)}</b></td>
+                            <td><span className={`status-chip ${line.stockStatus === "ISSUED" ? "warning" : line.stockStatus === "RETURNED" ? "danger" : "info"}`}><span />{line.stockStatus === "REQUESTED" ? "Requested" : line.stockStatus === "ISSUED" ? "Issued" : line.stockStatus === "RETURNED" ? "Returned" : line.stockStatus}</span></td>
+                            <td className="part-row-actions">
+                              {editable && editor ? (<>
+                                <button type="button" title="Save changes" onClick={() => void saveExistingPart(line)} disabled={savingPart}><Save size={13} /></button>
+                                <button type="button" title="Cancel edit" onClick={() => setPartEditor(null)} disabled={savingPart}><X size={13} /></button>
+                              </>) : editable ? (
+                                <button type="button" title="Edit requested part" onClick={() => setPartEditor({ id: line.id, quantity: String(line.quantity), unitPrice: String(line.unitPrice), condition: line.conditionCode })} disabled={savingPart}><Edit3 size={13} /></button>
+                              ) : null}
+                              {editable && <button type="button" title="Remove requested part" onClick={() => void removeExistingPart(line)} disabled={savingPart}><Trash2 size={13} /></button>}
+                              {editable && canIssueParts && <button type="button" className="part-issue-button" onClick={() => void issueExistingPart(line)} disabled={savingPart}>Issue</button>}
+                              {line.stockStatus === "ISSUED" && canIssueParts && <button type="button" className="part-return-button" onClick={() => void returnExistingPart(line)} disabled={savingPart}>Return</button>}
+                              {line.stockStatus === "RETURNED" && <small>No actions</small>}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                      {existingParts.length === 0 && (
+                        <tr><td colSpan={8} className="no-jobs"><Package size={22} /><b>No spare parts on this job</b><span>Search above to request a part for this repair job.</span></td></tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            )}
           </div>
+
+          <aside className="invoice-summary-aside">
+            <article className="detail-card">
+              <div className="detail-card-title"><h3>Job Summary</h3></div>
+              <div className="invoice-calculation">
+                <div><span>Customer</span><b>{form.customerName || (form.customerMode === "existing" ? "Select customer" : "New customer")}</b></div>
+                <div><span>Vehicle</span><b>{form.registration || (form.vehicleMode === "existing" ? "Select vehicle" : "New vehicle")}</b></div>
+                <div><span>Priority</span><b>{form.priority}</b></div>
+                <div><span>Service</span><b>{form.services || "-"}</b></div>
+                <div><span>Parts</span><b>{editing ? existingParts.length : draftParts.length} line(s)</b></div>
+                <div><span>Parts Total</span><b>{lkr(editing ? existingParts.reduce((s, p) => s + Number(p.subtotal || 0), 0) : draftPartsTotal)}</b></div>
+                {!editing && (<>
+                  <div><span>Other Charges</span><b>{lkr(otherCharges)}</b></div>
+                  <div className="grand-total"><span>Estimated Total</span><strong>{lkr(estimatedJobTotal)}</strong></div>
+                </>)}
+                {editing && <div><span>Estimated Cost</span><b>{lkr(Number(form.estimatedCost) || 0)}</b></div>}
+              </div>
+              {!editing && (
+                <div style={{ marginTop: 14 }}>
+                  <Field label="Other Charges (LKR)">
+                    <input type="number" min="0" value={form.estimatedCost} onChange={(event) => updateForm({ estimatedCost: event.target.value })} placeholder="0" />
+                  </Field>
+                </div>
+              )}
+            </article>
+            <div className="stock-deduction-note purchase-stock-note">
+              <PackageCheck size={17} />
+              <div>
+                <b>Stock handling</b>
+                <p>Adding parts to a repair job does not deduct stock. Stock is deducted only when a part is issued to the mechanic.</p>
+              </div>
+            </div>
+          </aside>
         </form>
+
+        <div className="form-actions">
+          <button type="button" onClick={() => setMode(editingId && detail ? "details" : "list")} disabled={loading}>Cancel</button>
+          <button className="primary-action" type="submit" form="repair-job-form" disabled={loading}>
+            {editing ? <Save size={16} /> : <Plus size={16} />}
+            {loading ? "Saving..." : editing ? "Save Changes" : "Create Repair Job"}
+          </button>
+        </div>
       </main>
     );
   }
