@@ -567,6 +567,47 @@ export async function getRepairJobOptions() {
     }
   }
 
+  // If users were created with the Mechanic role (User Management), make sure
+  // they appear as assignable mechanics by ensuring a linked employee record.
+  const mechanicUsers = await prisma.users.findMany({
+    where: {
+      is_active: true,
+      user_roles: { some: { roles: { role_name: "Mechanic" } } },
+    },
+    select: { id: true, full_name: true, phone: true, email: true },
+  });
+  for (const u of mechanicUsers) {
+    const existing = await prisma.employees.findFirst({ where: { user_id: u.id } });
+    if (existing) {
+      // Keep the employee active and in sync with the user name/role.
+      if (!existing.is_active || existing.full_name !== u.full_name || !existing.position) {
+        await prisma.employees.update({
+          where: { id: existing.id },
+          data: {
+            is_active: true,
+            full_name: u.full_name,
+            position: existing.position || "Mechanic",
+            phone: existing.phone ?? u.phone ?? null,
+            email: existing.email ?? u.email ?? null,
+          },
+        }).catch(() => {});
+      }
+      continue;
+    }
+    const code = await nextCode("employees", "employee_code", "EMP");
+    await prisma.employees.create({
+      data: {
+        employee_code: code,
+        full_name: u.full_name,
+        phone: u.phone ?? null,
+        email: u.email ?? null,
+        position: "Mechanic",
+        is_active: true,
+        user_id: u.id,
+      },
+    }).catch(() => {});
+  }
+
   const [customers, vehicles, mechanics, parts, vehicleTypes] = await Promise.all([
     prisma.customers.findMany({ orderBy: { full_name: "asc" } }),
     prisma.vehicles.findMany({
