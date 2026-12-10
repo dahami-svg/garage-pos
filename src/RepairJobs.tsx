@@ -633,15 +633,22 @@ export default function RepairJobs({
       .slice(0, 12);
   }, [options.parts, labourForm.description]);
 
-  const customerSelectOptions = useMemo(
-    () =>
-      options.customers.map((customer) => ({
-        label: customer.name,
-        value: customer.id,
-        detail: [customer.phone, customer.email].filter(Boolean).join(" · ") || undefined,
-      })),
-    [options.customers],
-  );
+  const customerSelectOptions = useMemo(() => {
+    const list = options.customers.map((customer) => ({
+      label: customer.name,
+      value: customer.id,
+      detail: [customer.phone, customer.email].filter(Boolean).join(" · ") || undefined,
+    }));
+    // Sort or move "Walk-in Customer" to the top of the list
+    list.sort((a, b) => {
+      const aIsWalkIn = a.label.toLowerCase().includes("walk-in");
+      const bIsWalkIn = b.label.toLowerCase().includes("walk-in");
+      if (aIsWalkIn && !bIsWalkIn) return -1;
+      if (!aIsWalkIn && bIsWalkIn) return 1;
+      return a.label.localeCompare(b.label);
+    });
+    return list;
+  }, [options.customers]);
 
   const vehicleSelectOptions = useMemo(() => {
     const scoped =
