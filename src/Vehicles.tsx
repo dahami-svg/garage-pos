@@ -757,9 +757,9 @@ export default function Vehicles({ notify }: { notify: (message: string) => void
                         <button onClick={() => openForm(v)}>
                           <Edit3 size={14} /> Edit Vehicle
                         </button>
-                        <button onClick={() => notify(`Repair job started for ${v.reg}`)}>
+                        {/*<button onClick={() => notify(`Repair job started for ${v.reg}`)}>
                           <Wrench size={14} /> Create Repair Job
-                        </button>
+                        </button>*/}
                       </div>
                     )}
                   </td>
