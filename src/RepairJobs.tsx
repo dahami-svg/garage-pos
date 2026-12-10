@@ -604,10 +604,16 @@ export default function RepairJobs({
     ];
   }, [jobs]);
 
-  const mechanicOptions = useMemo(
-    () => Array.from(new Set(jobs.map((job) => job.mechanic))).sort(),
-    [jobs],
-  );
+  const mechanicOptions = useMemo(() => {
+    const names = new Set<string>();
+    jobs.forEach((job) => {
+      if (job.mechanic && job.mechanic !== "Unassigned") names.add(job.mechanic);
+    });
+    options.mechanics.forEach((m) => {
+      if (m.name) names.add(m.name);
+    });
+    return Array.from(names).sort((a, b) => a.localeCompare(b));
+  }, [jobs, options.mechanics]);
 
   const partResults = useMemo(() => {
     const term = partSearch.trim().toLowerCase();
@@ -1051,7 +1057,7 @@ export default function RepairJobs({
     }
   }
 
-  async function saveMechanic() {
+  async function saveMechanic(mechanicIdValue = assignMechanicId) {
     if (!detail) return;
     setSavingMechanic(true);
     try {
@@ -1059,7 +1065,7 @@ export default function RepairJobs({
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ mechanicId: assignMechanicId || null }),
+        body: JSON.stringify({ mechanicId: mechanicIdValue || null }),
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
@@ -1067,6 +1073,7 @@ export default function RepairJobs({
         return;
       }
       notify(`Mechanic assigned: ${data.data.mechanic}`);
+      setAssignMechanicId(data.data.mechanicId ?? "");
       await refreshDetail(detail.numericId);
       await loadJobs();
     } catch {
@@ -2112,16 +2119,21 @@ export default function RepairJobs({
                   label="Assign Mechanic"
                   placeholder="Search active mechanics by name..."
                   value={assignMechanicId}
-                  onChange={setAssignMechanicId}
+                  onChange={(value) => {
+                    setAssignMechanicId(value);
+                    if (value !== (detail?.mechanicId ?? "")) {
+                      void saveMechanic(value);
+                    }
+                  }}
                   options={mechanicSelectOptions}
                   loading={optionsLoading}
                   noResultsMessage={
                     optionsLoaded
-                      ? "No active employees found. Add employees in Employee Management."
+                      ? "No active mechanics found. Add a Mechanic in User Management (or an active employee)."
                       : "Loading mechanics…"
                   }
                 />
-                <button onClick={saveMechanic} disabled={savingMechanic}>
+                <button onClick={() => void saveMechanic()} disabled={savingMechanic}>
                   {savingMechanic ? "Saving…" : "Assign"}
                 </button>
               </div>

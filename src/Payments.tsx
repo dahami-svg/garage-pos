@@ -108,7 +108,15 @@ const invoices: Invoice[] = [
   { id: "INV-2088", customer: "Sachini Fernando", total: 48000, paid: 18000 },
 ];
 const lkr = (n: number) => `LKR ${n.toLocaleString("en-LK")}`;
-export default function Payments({ notify }: { notify: (m: string) => void }) {
+export default function Payments({
+  notify,
+  systemLogo = "",
+  businessName = "CHAMAL AUTO PARTS",
+}: {
+  notify: (m: string) => void;
+  systemLogo?: string;
+  businessName?: string;
+}) {
   const [payments, setPayments] = useState(initial),
     [mode, setMode] = useState<Mode>("list"),
     [selectedId, setSelectedId] = useState(initial[0].id),
@@ -347,11 +355,11 @@ export default function Payments({ notify }: { notify: (m: string) => void }) {
         <article className="payment-receipt">
           <header>
             <div>
-              <span>
-                <ReceiptText size={23} />
+              <span className={systemLogo ? "receipt-logo has-logo" : "receipt-logo"}>
+                {systemLogo ? <img src={systemLogo} alt="Garage logo" className="receipt-logo-img" /> : <ReceiptText size={23} />}
               </span>
               <div>
-                <h3>Chamal Auto Parts</h3>
+                <h3>{businessName}</h3>
                 <p>128, High Level Road, Nugegoda · 011 281 4500</p>
               </div>
             </div>
@@ -375,7 +383,7 @@ export default function Payments({ notify }: { notify: (m: string) => void }) {
             <div>
               <span>Payment Date</span>
               <b>{selected.date}</b>
-              <small>Recorded by Chamal</small>
+              <small>Recorded by {businessName}</small>
             </div>
             <div>
               <span>Invoice Number</span>
@@ -411,7 +419,7 @@ export default function Payments({ notify }: { notify: (m: string) => void }) {
               <span />
               <b>Authorized Signature</b>
             </div>
-            <p>This receipt confirms payment received by Chamal Auto Parts.</p>
+            <p>This receipt confirms payment received by {businessName}.</p>
           </footer>
         </article>
         <section className="panel payment-history-panel no-print">
