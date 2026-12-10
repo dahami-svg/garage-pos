@@ -1,4 +1,4 @@
-import cookieParser from "cookie-parser";
+﻿import cookieParser from "cookie-parser";
 import authRoutes from "./routes/auth.routes";
 import attendanceRoutes from "./routes/attendance.routes";
 import customerRoutes from "./routes/customer.routes";
@@ -10,6 +10,7 @@ import salesRoutes from "./routes/sales.routes";
 import userRoutes from "./routes/user.routes";
 import settingsRoutes from "./routes/settings.routes";
 import supplierRoutes from "./routes/supplier.routes";
+import vehicleRoutes from "./routes/vehicle.routes";
 import "dotenv/config";
 import express from "express";
 import cors from "cors";
@@ -54,6 +55,7 @@ app.use("/api/repair-jobs", repairJobRoutes);
 app.use("/api/sales", salesRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/settings", settingsRoutes);
+app.use("/api/vehicles", vehicleRoutes);
 
 // Basic API route
 app.get("/", (_req, res) => {

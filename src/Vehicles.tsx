@@ -1,5 +1,4 @@
-import { FormEvent, useEffect, useMemo, useState } from "react";
-import { nextId } from "./db";
+﻿import { FormEvent, useEffect, useMemo, useState } from "react";
 import { SearchableSelect } from "./SearchableSelect";
 import {
   ArrowLeft,
@@ -13,7 +12,6 @@ import {
   FileText,
   Filter,
   Fuel,
-  Gauge,
   MoreHorizontal,
   Palette,
   Plus,
@@ -28,14 +26,16 @@ import {
 const API_URL = "http://localhost:5000/api";
 
 type Vehicle = {
+  numericId: string;
   id: string;
   reg: string;
+  customerId: string;
   customer: string;
   phone: string;
   type: string;
   brand: string;
   model: string;
-  year: number;
+  year: number | null;
   colour: string;
   fuel: string;
   chassis: string;
@@ -45,137 +45,41 @@ type Vehicle = {
 };
 type Mode = "list" | "form" | "details";
 type Tab = "Overview" | "Repair History" | "Invoices";
+type CustomerMode = "existing" | "new";
 
-const vehicles: Vehicle[] = [
-  {
-    id: "VEH-0001",
-    reg: "CAA-4587",
-    customer: "Nimal Perera",
-    phone: "077 234 8891",
-    type: "Car",
-    brand: "Toyota",
-    model: "Prius",
-    year: 2015,
-    colour: "Pearl White",
-    fuel: "Hybrid",
-    chassis: "ZVW30-5482190",
-    engine: "2ZR-FXE-841902",
-    last: "24 May 2026",
-    jobs: 9,
-  },
-  {
-    id: "VEH-0002",
-    reg: "WP CAB-9214",
-    customer: "Sachini Fernando",
-    phone: "071 680 2240",
-    type: "Car",
-    brand: "Honda",
-    model: "Vezel",
-    year: 2017,
-    colour: "Black",
-    fuel: "Hybrid",
-    chassis: "RU3-1218492",
-    engine: "LEB-3201849",
-    last: "24 May 2026",
-    jobs: 6,
-  },
-  {
-    id: "VEH-0003",
-    reg: "WP NC-6732",
-    customer: "M. A. Traders",
-    phone: "011 284 9022",
-    type: "Lorry",
-    brand: "Isuzu",
-    model: "Elf",
-    year: 2012,
-    colour: "White",
-    fuel: "Diesel",
-    chassis: "NKR85-7002184",
-    engine: "4JJ1-892110",
-    last: "23 May 2026",
-    jobs: 14,
-  },
-  {
-    id: "VEH-0004",
-    reg: "BIK-7721",
-    customer: "Chamika Dias",
-    phone: "077 819 4432",
-    type: "Motorbike",
-    brand: "Yamaha",
-    model: "FZ-S",
-    year: 2020,
-    colour: "Blue",
-    fuel: "Petrol",
-    chassis: "ME1RG4450L0012841",
-    engine: "G3J8E-109284",
-    last: "22 May 2026",
-    jobs: 2,
-  },
-  {
-    id: "VEH-0005",
-    reg: "QY-3058",
-    customer: "Suresh Raj",
-    phone: "072 442 9001",
-    type: "Three-Wheeler",
-    brand: "Bajaj",
-    model: "RE",
-    year: 2018,
-    colour: "Green",
-    fuel: "Petrol",
-    chassis: "MD2A25BZ8JWL44320",
-    engine: "AZZWEJ44129",
-    last: "20 May 2026",
-    jobs: 7,
-  },
-  {
-    id: "VEH-0006",
-    reg: "WP PV-8804",
-    customer: "Lanka Fresh Foods",
-    phone: "011 278 4055",
-    type: "Van",
-    brand: "Toyota",
-    model: "Hiace",
-    year: 2013,
-    colour: "Silver",
-    fuel: "Diesel",
-    chassis: "KDH201-0149208",
-    engine: "1KD-2481920",
-    last: "21 May 2026",
-    jobs: 18,
-  },
-];
+type CustomerOption = { id: string; name: string; phone?: string; email?: string };
+
 const repairs = [
-  {
-    id: "JOB-1048",
-    date: "24 May 2026",
-    service: "Engine diagnostic & tune-up",
-    status: "In Progress",
-    cost: 42500,
-  },
-  {
-    id: "JOB-1016",
-    date: "08 Apr 2026",
-    service: "Full service & oil change",
-    status: "Completed",
-    cost: 28500,
-  },
-  {
-    id: "JOB-0914",
-    date: "17 Nov 2023",
-    service: "Hybrid battery inspection",
-    status: "Completed",
-    cost: 18000,
-  },
+  { id: "JOB-0000", date: "—", service: "No repair history loaded", status: "Info", cost: 0 },
 ];
-const invoices = [
-  { id: "INV-2099", date: "24 May 2026", total: 40000, balance: 15000, status: "Partially Paid" },
-  { id: "INV-2012", date: "08 Apr 2026", total: 28500, balance: 0, status: "Paid" },
-];
+const invoices = [{ id: "INV-0000", date: "—", total: 0, balance: 0, status: "Info" }];
 const lkr = (n: number) => `LKR ${n.toLocaleString("en-LK")}`;
 
+function vehicleFromApi(row: any): Vehicle {
+  return {
+    numericId: String(row?.numericId ?? ""),
+    id: String(row?.id ?? ""),
+    reg: String(row?.reg ?? ""),
+    customerId: String(row?.customerId ?? ""),
+    customer: String(row?.customer ?? ""),
+    phone: String(row?.phone ?? ""),
+    type: String(row?.type ?? "Car"),
+    brand: String(row?.brand ?? ""),
+    model: String(row?.model ?? ""),
+    year: row?.year == null || row?.year === "" ? null : Number(row.year),
+    colour: String(row?.colour ?? ""),
+    fuel: String(row?.fuel ?? ""),
+    chassis: String(row?.chassis ?? ""),
+    engine: String(row?.engine ?? ""),
+    last: String(row?.last ?? ""),
+    jobs: Number(row?.jobs ?? 0),
+  };
+}
+
 export default function Vehicles({ notify }: { notify: (message: string) => void }) {
+  const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [mode, setMode] = useState<Mode>("list");
-  const [selected, setSelected] = useState(vehicles[0]);
+  const [selectedId, setSelectedId] = useState("");
   const [tab, setTab] = useState<Tab>("Overview");
   const [search, setSearch] = useState("");
   const [type, setType] = useState("All Types");
@@ -183,42 +87,80 @@ export default function Vehicles({ notify }: { notify: (message: string) => void
   const [customer, setCustomer] = useState("All Customers");
   const [menu, setMenu] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [loadError, setLoadError] = useState("");
+  const [formError, setFormError] = useState("");
+
+  const [customerMode, setCustomerMode] = useState<CustomerMode>("existing");
   const [formCustomer, setFormCustomer] = useState("");
+  const [formCustomerName, setFormCustomerName] = useState("");
   const [formPhone, setFormPhone] = useState("");
-  const [customersList, setCustomersList] = useState<{ id: string; name: string; phone?: string; email?: string }[]>([]);
+  const [formReg, setFormReg] = useState("");
+  const [formType, setFormType] = useState("Car");
+  const [formBrand, setFormBrand] = useState("");
+  const [formModel, setFormModel] = useState("");
+  const [formYear, setFormYear] = useState<string>("");
+  const [formColour, setFormColour] = useState("");
+  const [formFuel, setFormFuel] = useState("Petrol");
+  const [formChassis, setFormChassis] = useState("");
+  const [formEngine, setFormEngine] = useState("");
+  const [formNotes, setFormNotes] = useState("");
+
+  const [customersList, setCustomersList] = useState<CustomerOption[]>([]);
+
+  const selected = vehicles.find((v) => v.numericId === selectedId) ?? vehicles[0] ?? null;
+
+  async function loadVehicles() {
+    setLoading(true);
+    setLoadError("");
+    try {
+      const res = await fetch(`${API_URL}/vehicles`, { credentials: "include" });
+      const data = await res.json().catch(() => null);
+      if (res.status === 401) {
+        setLoadError("Your session expired. Sign in again to load vehicles.");
+        return;
+      }
+      if (!res.ok || !data?.success) {
+        setLoadError(data?.message || "Unable to load vehicles.");
+        return;
+      }
+      const rows: Vehicle[] = (Array.isArray(data.data) ? data.data : []).map(vehicleFromApi);
+      setVehicles(rows);
+      setSelectedId((current) => (rows.some((v) => v.numericId === current) ? current : rows[0]?.numericId ?? ""));
+    } catch {
+      setLoadError("Unable to reach the server to load vehicles.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function loadCustomers() {
+    try {
+      const res = await fetch(`${API_URL}/repair-jobs/options`, { credentials: "include" });
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.success && Array.isArray(data.data?.customers)) {
+        setCustomersList(data.data.customers);
+        return;
+      }
+    } catch {}
+    try {
+      const res = await fetch(`${API_URL}/customers`, { credentials: "include" });
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.success && Array.isArray(data.data)) {
+        const mapped = data.data.map((c: any) => ({
+          id: String(c.numericId ?? c.id ?? ""),
+          name: String(c.name ?? ""),
+          phone: String(c.phone ?? ""),
+          email: String(c.email ?? ""),
+        }));
+        setCustomersList(mapped);
+      }
+    } catch {}
+  }
 
   useEffect(() => {
-    async function loadCustomers() {
-      try {
-        const res = await fetch(`${API_URL}/repair-jobs/options`, { credentials: "include" });
-        const data = await res.json().catch(() => null);
-        if (res.ok && data?.success && Array.isArray(data.data?.customers)) {
-          setCustomersList(data.data.customers);
-          if (data.data.customers.length > 0 && !formCustomer) {
-            setFormCustomer(data.data.customers[0].id);
-            if (!formPhone) setFormPhone(data.data.customers[0].phone ?? "");
-          }
-        }
-      } catch {
-        try {
-          const res = await fetch(`${API_URL}/customers`, { credentials: "include" });
-          const data = await res.json().catch(() => null);
-          if (res.ok && data?.success && Array.isArray(data.data)) {
-            const mapped = data.data.map((c: any) => ({
-              id: String(c.id ?? c.numericId ?? ""),
-              name: String(c.name ?? ""),
-              phone: String(c.phone ?? ""),
-            }));
-            setCustomersList(mapped);
-            if (mapped.length > 0 && !formCustomer) {
-              setFormCustomer(mapped[0].id);
-              if (!formPhone) setFormPhone(mapped[0].phone ?? "");
-            }
-          }
-        } catch {}
-      }
-    }
+    void loadVehicles();
     void loadCustomers();
   }, []);
 
@@ -226,7 +168,7 @@ export default function Vehicles({ notify }: { notify: (message: string) => void
     const list = customersList.map((c) => ({
       label: c.name,
       value: c.id,
-      detail: [c.phone, c.email].filter(Boolean).join(" · ") || undefined,
+      detail: [c.phone, c.email].filter(Boolean).join(" • ") || undefined,
     }));
     list.sort((a, b) => {
       const aIsWalkIn = a.label.toLowerCase().includes("walk-in");
@@ -238,22 +180,83 @@ export default function Vehicles({ notify }: { notify: (message: string) => void
     return list;
   }, [customersList]);
 
+  const brandOptions = useMemo(
+    () => ["All Brands", ...Array.from(new Set(vehicles.map((v) => v.brand).filter(Boolean))).sort()],
+    [vehicles],
+  );
+  const customerOptions = useMemo(
+    () => ["All Customers", ...Array.from(new Set(vehicles.map((v) => v.customer).filter(Boolean))).sort()],
+    [vehicles],
+  );
+
   const filtered = useMemo(
     () =>
       vehicles.filter((v) => {
         const term = search.toLowerCase();
         return (
-          [v.reg, v.customer].some((x) => x.toLowerCase().includes(term)) &&
-
+          [v.reg, v.customer, v.brand, v.model].some((x) => String(x).toLowerCase().includes(term)) &&
           (brand === "All Brands" || v.brand === brand) &&
-          (customer === "All Customers" || v.customer === customer)
+          (customer === "All Customers" || v.customer === customer) &&
+          (type === "All Types" || v.type === type)
         );
       }),
-    [search, type, brand, customer],
+    [vehicles, search, type, brand, customer],
   );
 
+  const switchCustomerMode = (next: CustomerMode) => {
+    if (editing) return;
+    setCustomerMode(next);
+    setFormError("");
+    if (next === "new") {
+      setFormCustomer("");
+      setFormCustomerName("");
+      setFormPhone("");
+    } else {
+      const first = customersList[0];
+      setFormCustomer(first?.id ?? "");
+      setFormCustomerName(first?.name ?? "");
+      setFormPhone(first?.phone ?? "");
+    }
+  };
+
+  const resetForm = (v?: Vehicle) => {
+    setFormError("");
+    if (v) {
+      setCustomerMode("existing");
+      setFormCustomer(v.customerId || "");
+      setFormCustomerName(v.customer || "");
+      setFormPhone(v.phone || "");
+      setFormReg(v.reg || "");
+      setFormType(v.type || "Car");
+      setFormBrand(v.brand || "");
+      setFormModel(v.model || "");
+      setFormYear(v.year == null ? "" : String(v.year));
+      setFormColour(v.colour || "");
+      setFormFuel(v.fuel || "Petrol");
+      setFormChassis(v.chassis || "");
+      setFormEngine(v.engine || "");
+      setFormNotes("");
+    } else {
+      setCustomerMode("existing");
+      const first = customersList[0];
+      setFormCustomer(first?.id ?? "");
+      setFormCustomerName(first?.name ?? "");
+      setFormPhone(first?.phone ?? "");
+      setFormReg("");
+      setFormType("Car");
+      setFormBrand("");
+      setFormModel("");
+      setFormYear("");
+      setFormColour("");
+      setFormFuel("Petrol");
+      setFormChassis("");
+      setFormEngine("");
+      setFormNotes("");
+    }
+  };
+
   const openDetails = (v: Vehicle) => {
-    setSelected(v);
+    setSelectedId(v.numericId);
     setTab("Overview");
     setMenu(null);
     setMode("details");
@@ -261,26 +264,93 @@ export default function Vehicles({ notify }: { notify: (message: string) => void
   };
   const openForm = (v?: Vehicle) => {
     if (v) {
-      setSelected(v);
-      const match = customersList.find((c) => c.name.toLowerCase() === v.customer.toLowerCase());
-      setFormCustomer(match ? match.id : (customersList[0]?.id ?? v.customer));
-      setFormPhone(v.phone || match?.phone || "");
+      setSelectedId(v.numericId);
+      resetForm(v);
     } else {
-      const first = customersList[0];
-      setFormCustomer(first?.id ?? "");
-      setFormPhone(first?.phone ?? "");
+      resetForm();
     }
     setEditing(!!v);
     setMenu(null);
-    setSaved(false);
     setMode("form");
     window.scrollTo(0, 0);
   };
-  const submit = (e: FormEvent) => {
+
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
-    setSaved(true);
-    notify(editing ? `${selected.reg} updated successfully` : "Vehicle added successfully");
-    setTimeout(() => setMode(editing ? "details" : "list"), 350);
+    if (saving) return;
+    setFormError("");
+    if (customerMode === "existing" && !formCustomer) {
+      setFormError("Please select a customer.");
+      return;
+    }
+    if (customerMode === "new" && !formCustomerName.trim()) {
+      setFormError("Customer name is required.");
+      return;
+    }
+    if (customerMode === "new" && !formPhone.trim()) {
+      setFormError("Customer phone number is required.");
+      return;
+    }
+    if (!formReg.trim()) {
+      setFormError("Registration number is required.");
+      return;
+    }
+    if (!formBrand.trim()) {
+      setFormError("Brand is required.");
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const payload: any = {
+        registrationNumber: formReg.trim(),
+        type: formType,
+        brand: formBrand.trim(),
+        model: formModel.trim(),
+        year: formYear === "" ? null : Number(formYear),
+        colour: formColour.trim(),
+        fuel: formFuel,
+        chassis: formChassis.trim(),
+        engine: formEngine.trim(),
+        notes: formNotes.trim(),
+      };
+      if (customerMode === "existing") {
+        payload.customerId = formCustomer;
+      } else {
+        payload.customerName = formCustomerName.trim();
+        payload.customerPhone = formPhone.trim();
+      }
+
+      const res = await fetch(
+        editing && selected ? `${API_URL}/vehicles/${selected.numericId}` : `${API_URL}/vehicles`,
+        {
+          method: editing ? "PATCH" : "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify(payload),
+        },
+      );
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.success) {
+        setFormError(data?.message || "Unable to save vehicle.");
+        return;
+      }
+      const saved = vehicleFromApi(data.data);
+      setVehicles((items) => {
+        const exists = items.some((v) => v.numericId === saved.numericId);
+        if (exists) return items.map((v) => (v.numericId === saved.numericId ? saved : v));
+        return [saved, ...items];
+      });
+      setSelectedId(saved.numericId);
+      notify(editing ? `${saved.reg} updated successfully` : "Vehicle added successfully");
+      // refresh customers so a newly-created customer appears next time
+      if (customerMode === "new") void loadCustomers();
+      setMode(editing ? "details" : "list");
+    } catch {
+      setFormError("Unable to reach the server. Please try again.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   if (mode === "form")
@@ -291,13 +361,108 @@ export default function Vehicles({ notify }: { notify: (message: string) => void
             <ArrowLeft size={17} />
           </button>
           <div>
-            <span>Vehicles / {editing ? selected.reg : "New Vehicle"}</span>
+            <span>Vehicles / {editing && selected ? selected.reg : "New Vehicle"}</span>
             <h2>{editing ? "Edit Vehicle" : "Add New Vehicle"}</h2>
             <p>Register ownership, identification and technical information.</p>
           </div>
-          <span className="draft-indicator">{editing ? selected.reg : "New registration"}</span>
+          <span className="draft-indicator">{editing && selected ? selected.reg : "New registration"}</span>
         </div>
         <form className="job-form" onSubmit={submit}>
+          {formError && (
+            <div className="login-error" role="alert">
+              <span>{formError}</span>
+            </div>
+          )}
+
+          <section className="form-card">
+            <div className="form-card-title">
+              <span>
+                <User size={19} />
+              </span>
+              <div>
+                <h3>Customer Information</h3>
+                <p>Select an existing customer or register a new one for this vehicle.</p>
+              </div>
+            </div>
+
+            {!editing && (
+              <div className="form-grid">
+                <div className="job-field wide">
+                  <span>
+                    Customer Type <em>*</em>
+                  </span>
+                  <div className="segmented-toggle">
+                    <button
+                      type="button"
+                      className={customerMode === "existing" ? "active" : ""}
+                      onClick={() => switchCustomerMode("existing")}
+                    >
+                      Existing Customer
+                    </button>
+                    <button
+                      type="button"
+                      className={customerMode === "new" ? "active" : ""}
+                      onClick={() => switchCustomerMode("new")}
+                    >
+                      New Customer
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <div className="form-grid form-grid-3">
+              {customerMode === "existing" && !editing && (
+                <div className="wide">
+                  <SearchableSelect
+                    label="Select Customer"
+                    value={formCustomer}
+                    onChange={(val) => {
+                      setFormCustomer(val);
+                      const matched = customersList.find((c) => String(c.id) === String(val));
+                      if (matched) {
+                        setFormCustomerName(matched.name);
+                        setFormPhone(matched.phone ?? "");
+                      }
+                    }}
+                    options={customerSelectOptions}
+                    placeholder="Search customer by name or phone..."
+                    required
+                  />
+                </div>
+              )}
+
+              <Field label="Customer Name" required>
+                <input
+                  required={customerMode === "new"}
+                  value={formCustomerName}
+                  disabled={editing || customerMode === "existing"}
+                  onChange={(e) => setFormCustomerName(e.target.value)}
+                  placeholder="Full name"
+                  autoComplete="off"
+                />
+              </Field>
+              <Field label="Phone Number" required>
+                <input
+                  required={customerMode === "new"}
+                  value={formPhone}
+                  disabled={editing || customerMode === "existing"}
+                  onChange={(e) => setFormPhone(e.target.value)}
+                  placeholder="07X XXX XXXX"
+                  autoComplete="off"
+                />
+              </Field>
+              {customerMode === "existing" && formCustomer && !editing && (
+                <div className="supplier-new-actions wide">
+                  <small>
+                    Selected: <b>{formCustomerName || "Customer"}</b>
+                    {formPhone ? ` | ${formPhone}` : ""}
+                  </small>
+                </div>
+              )}
+            </div>
+          </section>
+
           <section className="form-card">
             <div className="form-card-title">
               <span>
@@ -309,106 +474,73 @@ export default function Vehicles({ notify }: { notify: (message: string) => void
               </div>
             </div>
             <div className="form-grid form-grid-3">
-              <Field label="Customer" required>
-                <SearchableSelect
-                  value={formCustomer}
-                  onChange={(val) => {
-                    setFormCustomer(val);
-                    const matched = customersList.find((c) => String(c.id) === String(val));
-                    if (matched?.phone) {
-                      setFormPhone(matched.phone);
-                    }
-                  }}
-                  options={customerSelectOptions}
-                  placeholder="Search customer by name or phone..."
-                />
-              </Field>
               <Field label="Registration No." required>
                 <input
                   required
-                  defaultValue={editing ? selected.reg : ""}
+                  value={formReg}
+                  onChange={(e) => setFormReg(e.target.value)}
                   placeholder="e.g. CAA-4587"
-                  pattern="[A-Za-z0-9 -]{4,15}"
+                  pattern="[A-Za-z0-9 -]{3,30}"
                 />
               </Field>
               <Field label="Vehicle Type" required>
-                <Select defaultValue={editing ? selected.type : "Car"}>
+                <Select value={formType} onChange={(e) => setFormType(e.target.value)}>
                   {["Motorbike", "Three-Wheeler", "Car", "Van", "Lorry", "Other"].map((x) => (
                     <option key={x}>{x}</option>
                   ))}
                 </Select>
               </Field>
               <Field label="Brand" required>
-                <input
-                  required
-                  defaultValue={editing ? selected.brand : ""}
-                  placeholder="e.g. Toyota"
-                />
+                <input required value={formBrand} onChange={(e) => setFormBrand(e.target.value)} placeholder="e.g. Toyota" />
               </Field>
-              <Field label="Phone No" required>
-                <input
-                  required
-                  value={formPhone}
-                  onChange={(e) => setFormPhone(e.target.value)}
-                  placeholder="e.g. 0712345678"
-                />
+              <Field label="Model">
+                <input value={formModel} onChange={(e) => setFormModel(e.target.value)} placeholder="e.g. Prius" />
               </Field>
-              {/*<Field label="Year" required>
+              <Field label="Manufactured Year">
                 <input
-                  required
                   type="number"
-                  min="1950"
-                  max="2025"
-                  defaultValue={editing ? selected.year : 2020}
+                  min="1900"
+                  max="2100"
+                  value={formYear}
+                  onChange={(e) => setFormYear(e.target.value)}
+                  placeholder="e.g. 2018"
                 />
               </Field>
               <Field label="Colour">
-                <input defaultValue={editing ? selected.colour : ""} placeholder="Vehicle colour" />
+                <input value={formColour} onChange={(e) => setFormColour(e.target.value)} placeholder="Vehicle colour" />
               </Field>
-              <Field label="Fuel Type" required>
-                <Select defaultValue={editing ? selected.fuel : "Petrol"}>
+              <Field label="Fuel Type">
+                <Select value={formFuel} onChange={(e) => setFormFuel(e.target.value)}>
                   {["Petrol", "Diesel", "Hybrid", "Electric", "Other"].map((x) => (
                     <option key={x}>{x}</option>
                   ))}
                 </Select>
               </Field>
-              <Field label="Chassis No." required>
-                <input
-                  required
-                  defaultValue={editing ? selected.chassis : ""}
-                  placeholder="Chassis / VIN number"
-                />
+              <Field label="Chassis No.">
+                <input value={formChassis} onChange={(e) => setFormChassis(e.target.value)} placeholder="Chassis / VIN number" />
               </Field>
-              <Field label="Engine No." required>
-                <input
-                  required
-                  defaultValue={editing ? selected.engine : ""}
-                  placeholder="Engine number"
-                />
-              </Field>*/}
+              <Field label="Engine No.">
+                <input value={formEngine} onChange={(e) => setFormEngine(e.target.value)} placeholder="Engine number" />
+              </Field>
               <Field label="Notes" wide>
-                <textarea placeholder="Condition, accessories or customer requests..." />
+                <textarea value={formNotes} onChange={(e) => setFormNotes(e.target.value)} placeholder="Condition, accessories or customer requests..." />
               </Field>
             </div>
-            {saved && (
-              <div className="inline-success">
-                <CheckCircle2 size={15} /> Vehicle information validated and saved.
-              </div>
-            )}
           </section>
+
           <div className="form-actions">
-            <button type="button" onClick={() => setMode(editing ? "details" : "list")}>
+            <button type="button" onClick={() => setMode(editing ? "details" : "list")} disabled={saving}>
               Cancel
             </button>
-            <button className="primary-action" type="submit">
-              <CheckCircle2 size={15} /> {editing ? "Save Changes" : "Save Vehicle"}
+            <button className="primary-action" type="submit" disabled={saving}>
+              <CheckCircle2 size={15} /> {saving ? "Saving..." : editing ? "Save Changes" : "Save Vehicle"}
             </button>
           </div>
         </form>
       </main>
     );
 
-  if (mode === "details")
+  if (mode === "details" && selected)
     return (
       <main className="dashboard repair-page entity-page">
         <div className="repair-subheader detail-header">
@@ -418,10 +550,11 @@ export default function Vehicles({ notify }: { notify: (message: string) => void
           <div>
             <span>Vehicles / {selected.reg}</span>
             <h2>
-              {selected.brand} {selected.model} <span className="entity-status active">Active</span>
+              {[selected.brand, selected.model].filter(Boolean).join(" ") || "Vehicle"}{" "}
+              <span className="entity-status active">Active</span>
             </h2>
             <p>
-              {selected.reg} · {selected.year} · {selected.type}
+              {selected.reg} • {selected.type}
             </p>
           </div>
           <div className="detail-actions">
@@ -442,23 +575,21 @@ export default function Vehicles({ notify }: { notify: (message: string) => void
           </span>
           <div>
             <small>{selected.type}</small>
-            <h3>
-              {selected.brand} {selected.model}
-            </h3>
+            <h3>{[selected.brand, selected.model].filter(Boolean).join(" ") || "Vehicle"}</h3>
             <p>{selected.reg}</p>
           </div>
           <dl>
             <div>
               <dt>Owner</dt>
-              <dd>{selected.customer}</dd>
+              <dd>{selected.customer || "—"}</dd>
             </div>
             <div>
               <dt>Phone</dt>
-              <dd>{selected.phone}</dd>
+              <dd>{selected.phone || "—"}</dd>
             </div>
             <div>
               <dt>Last Service</dt>
-              <dd>{selected.last}</dd>
+              <dd>{selected.last || "—"}</dd>
             </div>
             <div>
               <dt>Total Jobs</dt>
@@ -486,20 +617,12 @@ export default function Vehicles({ notify }: { notify: (message: string) => void
                   </div>
                   <dl className="entity-specs">
                     <Spec icon={Car} label="Registration" value={selected.reg} />
-                    <Spec
-                      icon={Settings2}
-                      label="Brand / Model"
-                      value={`${selected.brand} ${selected.model}`}
-                    />
-                    <Spec
-                      icon={CalendarDays}
-                      label="Manufactured Year"
-                      value={String(selected.year)}
-                    />
-                    <Spec icon={Palette} label="Colour" value={selected.colour} />
-                    <Spec icon={Fuel} label="Fuel Type" value={selected.fuel} />                    
-                    <Spec icon={FileText} label="Chassis Number" value={selected.chassis} />
-                    <Spec icon={Settings2} label="Engine Number" value={selected.engine} />
+                    <Spec icon={Settings2} label="Brand / Model" value={[selected.brand, selected.model].filter(Boolean).join(" ") || "—"} />
+                    <Spec icon={CalendarDays} label="Manufactured Year" value={selected.year ? String(selected.year) : "—"} />
+                    <Spec icon={Palette} label="Colour" value={selected.colour || "—"} />
+                    <Spec icon={Fuel} label="Fuel Type" value={selected.fuel || "—"} />
+                    <Spec icon={FileText} label="Chassis Number" value={selected.chassis || "—"} />
+                    <Spec icon={Settings2} label="Engine Number" value={selected.engine || "—"} />
                   </dl>
                 </article>
                 <article>
@@ -513,23 +636,23 @@ export default function Vehicles({ notify }: { notify: (message: string) => void
                     <span>
                       <User size={23} />
                     </span>
-                    <h4>{selected.customer}</h4>
-                    <p>{selected.phone}</p>
-                    <button onClick={() => notify("Customer profile opened")}>
-                      View Customer Profile
-                    </button>
+                    <h4>{selected.customer || "—"}</h4>
+                    <p>{selected.phone || "—"}</p>
                   </div>
                 </article>
               </div>
             )}
-            {tab === "Repair History" && (
-              <HistoryTable rows={repairs} type="repair" notify={notify} />
-            )}
-            {tab === "Invoices" && <HistoryTable rows={invoices} type="invoice" notify={notify} />}
+            {tab === "Repair History" && <HistoryTable rows={repairs as any} type="repair" notify={notify} />}
+            {tab === "Invoices" && <HistoryTable rows={invoices as any} type="invoice" notify={notify} />}
           </div>
         </section>
       </main>
     );
+
+  const total = vehicles.length;
+  const carCount = vehicles.filter((v) => v.type === "Car").length;
+  const bikeCount = vehicles.filter((v) => v.type === "Motorbike").length;
+  const threeWheelCount = vehicles.filter((v) => v.type === "Three-Wheeler").length;
 
   return (
     <main className="dashboard repair-page entity-page">
@@ -544,10 +667,10 @@ export default function Vehicles({ notify }: { notify: (message: string) => void
       </div>
       <section className="repair-summary">
         {[
-          ["Total Vehicles", "186", "All registered vehicles", Car, "blue"],
-          ["Cars", "112", "60% of fleet", Car, "green"],
-          ["Motorbikes", "38", "20% of fleet", Bike, "violet"],
-          ["Three-Wheelers", "21", "11% of fleet", Truck, "orange"],
+          ["Total Vehicles", String(total), "All registered vehicles", Car, "blue"],
+          ["Cars", String(carCount), total ? `${Math.round((carCount / total) * 100)}% of fleet` : "—", Car, "green"],
+          ["Motorbikes", String(bikeCount), total ? `${Math.round((bikeCount / total) * 100)}% of fleet` : "—", Bike, "violet"],
+          ["Three-Wheelers", String(threeWheelCount), total ? `${Math.round((threeWheelCount / total) * 100)}% of fleet` : "—", Truck, "orange"],
         ].map(([label, value, note, Icon, tone]) => (
           <article key={label as string}>
             <span className={tone as string}>
@@ -565,35 +688,15 @@ export default function Vehicles({ notify }: { notify: (message: string) => void
         <div className="entity-filters">
           <label className="job-search">
             <Search size={15} />
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search registration or customer..."
-            />
+            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search registration or customer..." />
             {search && (
               <button onClick={() => setSearch("")}>
                 <X size={13} />
               </button>
             )}
           </label>
-          <FilterSelect
-            label="Customer"
-            value={customer}
-            set={setCustomer}
-            options={["All Customers", ...new Set(vehicles.map((v) => v.customer))]}
-          />
-          {/*<FilterSelect
-            label="Vehicle Type"
-            value={type}
-            set={setType}
-            options={["All Types", ...new Set(vehicles.map((v) => v.type))]}
-          />*/}
-          <FilterSelect
-            label="Brand"
-            value={brand}
-            set={setBrand}
-            options={["All Brands", ...new Set(vehicles.map((v) => v.brand))]}
-          />
+          <FilterSelect label="Customer" value={customer} set={setCustomer} options={customerOptions} />
+          <FilterSelect label="Brand" value={brand} set={setBrand} options={brandOptions} />
           <button
             className="filter-button"
             onClick={() => {
@@ -602,6 +705,7 @@ export default function Vehicles({ notify }: { notify: (message: string) => void
               setBrand("All Brands");
               setCustomer("All Customers");
             }}
+            title="Clear filters"
           >
             <Filter size={15} />
           </button>
@@ -609,7 +713,10 @@ export default function Vehicles({ notify }: { notify: (message: string) => void
         <div className="repair-table-heading">
           <div>
             <h3>Vehicle Directory</h3>
-            <p>Showing {filtered.length} registered vehicles</p>
+            <p>
+              {loading ? "Loading vehicles..." : `Showing ${filtered.length} registered vehicles`}
+              {loadError ? ` • ${loadError}` : ""}
+            </p>
           </div>
         </div>
         <div className="table-scroll">
@@ -618,48 +725,31 @@ export default function Vehicles({ notify }: { notify: (message: string) => void
               <tr>
                 <th>Registration No.</th>
                 <th>Customer</th>
-                {/*<th>Type</th>*/}
                 <th>Brand / Model</th>
-                {/*<th>Year</th>
-                <th>Fuel</th>
-                <th>Last Service</th>*/}
                 <th>Actions</th>
               </tr>
             </thead>
             <tbody>
               {filtered.map((v) => (
-                <tr key={v.reg}>
+                <tr key={v.numericId}>
                   <td>
                     <button className="reg-button" onClick={() => openDetails(v)}>
                       {v.reg}
                     </button>
                   </td>
                   <td>
-                    <b>{v.customer}</b>
-                    <small>{v.phone}</small>
+                    <b>{v.customer || "—"}</b>
+                    <small>{v.phone || "—"}</small>
                   </td>
-                  {/*<td>
-                    <span className="vehicle-type">
-                      <Car size={13} /> {v.type}
-                    </span>
-                  </td>*/}
                   <td>
-                    <b>
-                      {v.brand} {v.model}
-                    </b>
-                    <small>{v.colour}</small>
+                    <b>{[v.brand, v.model].filter(Boolean).join(" ") || "—"}</b>
+                    <small>{v.colour || v.type}</small>
                   </td>
-                  {/*<td>{v.year}</td>
-                  <td>{v.fuel}</td>
-                  <td>{v.last}</td>*/}
                   <td className="action-cell">
-                    <button
-                      className="row-menu"
-                      onClick={() => setMenu(menu === v.reg ? null : v.reg)}
-                    >
+                    <button className="row-menu" onClick={() => setMenu(menu === v.numericId ? null : v.numericId)}>
                       <MoreHorizontal size={17} />
                     </button>
-                    {menu === v.reg && (
+                    {menu === v.numericId && (
                       <div className="job-actions-menu">
                         <button onClick={() => openDetails(v)}>
                           <Eye size={14} /> View Vehicle
@@ -670,26 +760,27 @@ export default function Vehicles({ notify }: { notify: (message: string) => void
                         <button onClick={() => notify(`Repair job started for ${v.reg}`)}>
                           <Wrench size={14} /> Create Repair Job
                         </button>
-                        <button onClick={() => notify(`Estimate started for ${v.reg}`)}>
-                          <FileText size={14} /> Create Estimate
-                        </button>
                       </div>
                     )}
                   </td>
                 </tr>
               ))}
+              {!loading && filtered.length === 0 && (
+                <tr>
+                  <td colSpan={4} style={{ padding: 24, textAlign: "center", color: "#64748b" }}>
+                    No vehicles found.
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
         <div className="repair-pagination">
-          <span>
-            Showing 1–{filtered.length} of {filtered.length} vehicles
-          </span>
+          <span>Showing 1–{filtered.length} of {filtered.length} vehicles</span>
           <div>
             <button disabled>‹</button>
             <button className="active">1</button>
-            <button>2</button>
-            <button>›</button>
+            <button disabled>›</button>
           </div>
         </div>
       </section>
@@ -697,17 +788,7 @@ export default function Vehicles({ notify }: { notify: (message: string) => void
   );
 }
 
-function Field({
-  label,
-  required,
-  wide,
-  children,
-}: {
-  label: string;
-  required?: boolean;
-  wide?: boolean;
-  children: React.ReactNode;
-}) {
+function Field({ label, required, wide, children }: { label: string; required?: boolean; wide?: boolean; children: React.ReactNode }) {
   return (
     <label className={`job-field ${wide ? "wide" : ""}`}>
       <span>
@@ -718,15 +799,19 @@ function Field({
   );
 }
 function Select({
-  defaultValue,
+  value,
+  onChange,
   children,
 }: {
-  defaultValue: string | number;
+  value: string | number;
+  onChange: React.ChangeEventHandler<HTMLSelectElement>;
   children: React.ReactNode;
 }) {
   return (
     <span className="job-select-wrap">
-      <select defaultValue={defaultValue}>{children}</select>
+      <select value={value} onChange={onChange}>
+        {children}
+      </select>
       <ChevronDown size={14} />
     </span>
   );
@@ -773,12 +858,7 @@ function HistoryTable({
   type: string;
   notify: (m: string) => void;
 }) {
-  const keys =
-    type === "repair"
-      ? ["id", "date", "service", "status", "cost"]
-      : type === "estimate"
-        ? ["id", "date", "amount", "status"]
-        : ["id", "date", "total", "balance", "status"];
+  const keys = type === "repair" ? ["id", "date", "service", "status", "cost"] : ["id", "date", "total", "balance", "status"];
   return (
     <div>
       <div className="customer-tab-heading">
@@ -791,15 +871,7 @@ function HistoryTable({
           <thead>
             <tr>
               {keys.map((k) => (
-                <th key={k}>
-                  {k === "id"
-                    ? type === "repair"
-                      ? "Job ID"
-                      : type === "estimate"
-                        ? "Estimate ID"
-                        : "Invoice"
-                    : k}
-                </th>
+                <th key={k}>{k === "id" ? (type === "repair" ? "Job ID" : "Invoice") : k}</th>
               ))}
               <th />
             </tr>
@@ -810,13 +882,9 @@ function HistoryTable({
                 {keys.map((k) => (
                   <td key={k}>
                     {["cost", "amount", "total", "balance"].includes(k) ? (
-                      <b>{lkr(row[k] as number)}</b>
+                      <b>{lkr(Number(row[k]) || 0)}</b>
                     ) : k === "status" ? (
-                      <span
-                        className={`entity-status ${(row[k] as string).toLowerCase().replace(/ /g, "-")}`}
-                      >
-                        {row[k]}
-                      </span>
+                      <span className={`entity-status ${String(row[k]).toLowerCase().replace(/ /g, "-")}`}>{row[k]}</span>
                     ) : (
                       <b>{row[k]}</b>
                     )}
