@@ -245,9 +245,9 @@ export default function SettingsPage({ notify }: { notify: (m: string) => void }
                   </div>
                 </div>
                 <div className="logo-upload">
-                  <span>
+                  <span className={config.logo ? "logo-upload-preview has-logo" : "logo-upload-preview"}>
                     {config.logo ? (
-                      <img src={config.logo} alt="Garage Logo" style={{ width: 48, height: 48, objectFit: "contain", borderRadius: 6 }} />
+                      <img src={config.logo} alt="Garage Logo" className="logo-upload-img" />
                     ) : (
                       <Building2 size={30} />
                     )}

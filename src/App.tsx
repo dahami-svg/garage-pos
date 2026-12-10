@@ -530,9 +530,9 @@ function App({
       )}
       <aside className={`sidebar ${sidebarOpen ? "open" : ""}`}>
         <div className="brand">
-          <div className="brand-mark">
+          <div className={`brand-mark${systemLogo ? " brand-mark-logo" : ""}`}>
             {systemLogo ? (
-              <img src={systemLogo} alt="Logo" style={{ width: 28, height: 28, objectFit: "contain", borderRadius: 4 }} />
+              <img src={systemLogo} alt="Logo" className="brand-logo-img" />
             ) : (
               <Wrench size={22} strokeWidth={2.4} />
             )}
