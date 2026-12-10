@@ -1498,7 +1498,7 @@ export default function SalesInvoices({
               <div>
                 <b>{businessName}</b>
                 <span>128, High Level Road, Wakwella, Sri Lanka</span>
-                <span>011 281 4500 · 077 700 4500</span>
+                <span>076 681 1612</span>
                 <span>service@autocare.lk</span>
               </div>
               <div>
