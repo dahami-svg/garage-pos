@@ -911,7 +911,6 @@ export default function Customers({ notify, can, roles }: CustomersProps) {
                 <th>Registered Date</th>
                 <th>Total Vehicles</th>
                 <th>Total Spent</th>
-                <th>Status</th>
                 <th />
               </tr>
             </thead>
@@ -957,9 +956,9 @@ export default function Customers({ notify, can, roles }: CustomersProps) {
                       </small>
                     )}
                   </td>
-                  <td>
+                  {/*<td>
                     <CustomerStatus status={customer.status} />
-                  </td>
+                  </td>*/}
                   <td className="action-cell">
                     <button
                       className="row-menu"
