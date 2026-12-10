@@ -390,9 +390,7 @@ export default function Customers({ notify, can, roles }: CustomersProps) {
     if (!phonePattern.test(compactPhone)) errors.phone = "Enter a valid Sri Lankan phone number";
     if (compactAlt && !phonePattern.test(compactAlt))
       errors.altPhone = "Enter a valid alternative phone number";
-    if (!form.email.includes("@")) errors.email = "Enter a valid email address";
-    if (!form.address.trim()) errors.address = "Address is required";
-    if (!form.city.trim()) errors.city = "City is required";
+    if (form.email.trim() && !form.email.includes("@")) errors.email = "Enter a valid email address";
     setFormErrors(errors);
     return !Object.keys(errors).length;
   };
@@ -569,7 +567,7 @@ export default function Customers({ notify, can, roles }: CustomersProps) {
                 />
                 {formErrors.altPhone && <small className="error-copy">{formErrors.altPhone}</small>}
               </Field>
-              <Field label="Email Address" required>
+              <Field label="Email Address" >
                 <input
                   className={formErrors.email ? "input-error" : ""}
                   type="email"
@@ -579,7 +577,7 @@ export default function Customers({ notify, can, roles }: CustomersProps) {
                 />
                 {formErrors.email && <small className="error-copy">{formErrors.email}</small>}
               </Field>
-              <Field label="Address" required wide>
+              <Field label="Address" wide>
                 <input
                   className={formErrors.address ? "input-error" : ""}
                   value={form.address}
@@ -588,12 +586,12 @@ export default function Customers({ notify, can, roles }: CustomersProps) {
                 />
                 {formErrors.address && <small className="error-copy">{formErrors.address}</small>}
               </Field>
-              <Field label="City" required>
+              <Field label="City" >
                 <input
                   className={formErrors.city ? "input-error" : ""}
                   value={form.city}
                   onChange={(event) => update("city", event.target.value)}
-                  placeholder="e.g. Nugegoda"
+                  placeholder="e.g. galle"
                 />
                 {formErrors.city && <small className="error-copy">{formErrors.city}</small>}
               </Field>
