@@ -420,20 +420,26 @@ export default function SalesInvoices({
 
   async function openInvoiceById(id: string) {
     const existing = invoices.find((invoice) => invoice.numericId === id);
-    if (existing) {
-      openDetails(existing);
-      return;
-    }
     try {
+      // Always reload from the API so repair invoices reflect the latest
+      // billable parts/labour before the preview is shown.
       const res = await fetch(`${API_URL}/sales/invoices/${id}`, { credentials: "include" });
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        notify(data.message || "Unable to load the invoice.");
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.success) {
+        replaceInvoice(data.data);
+        openDetails(data.data);
         return;
       }
-      replaceInvoice(data.data);
-      openDetails(data.data);
+      if (existing) {
+        openDetails(existing);
+        return;
+      }
+      notify(data?.message || "Unable to load the invoice.");
     } catch {
+      if (existing) {
+        openDetails(existing);
+        return;
+      }
       notify("Unable to reach the server.");
     }
   }
@@ -1801,7 +1807,10 @@ export default function SalesInvoices({
               {filteredInvoices.map((invoice) => (
                 <tr key={invoice.numericId}>
                   <td>
-                    <button className="inventory-code" onClick={() => openDetails(invoice)}>
+                    <button
+                      className="inventory-code"
+                      onClick={() => void openInvoiceById(invoice.numericId)}
+                    >
                       {invoice.id}
                     </button>
                     {invoice.repairJobCode && <small>{invoice.repairJobCode}</small>}
@@ -1853,7 +1862,7 @@ export default function SalesInvoices({
                     </button>
                     {actionInvoice === invoice.numericId && (
                       <div className="job-actions-menu sales-actions">
-                        <button onClick={() => openDetails(invoice)}>
+                        <button onClick={() => void openInvoiceById(invoice.numericId)}>
                           <Eye size={14} /> View Invoice
                         </button>
                         <button onClick={() => notify(`${invoice.id} sent to printer`)}>

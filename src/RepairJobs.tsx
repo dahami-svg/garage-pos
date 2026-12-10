@@ -18,6 +18,7 @@ import {
   Filter,
   Mail,
   MapPin,
+  Minus,
   MoreHorizontal,
   Package,
   PackageCheck,
@@ -46,6 +47,8 @@ type RepairJobsProps = {
 };
 
 type PageMode = "list" | "create" | "details";
+
+type DetailEditSection = "customer" | "vehicle" | "notes";
 
 type Priority = "Low" | "Medium" | "High" | "Urgent";
 
@@ -450,14 +453,7 @@ export default function RepairJobs({
   const [savingStatus, setSavingStatus] = useState(false);
   const [savingMechanic, setSavingMechanic] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [labourForm, setLabourForm] = useState({
-    id: "",
-    description: "",
-    quantity: "1",
-    unitPrice: "",
-  });
   const [savingLabour, setSavingLabour] = useState(false);
-  const [labourSearchOpen, setLabourSearchOpen] = useState(false);
   const [draftParts, setDraftParts] = useState<DraftPart[]>([]);
   const [partSearch, setPartSearch] = useState("");
   const [partSearchOpen, setPartSearchOpen] = useState(false);
@@ -467,6 +463,29 @@ export default function RepairJobs({
   const [existingParts, setExistingParts] = useState<RepairJobPart[]>([]);
   const [partEditor, setPartEditor] = useState<PartEditor | null>(null);
   const [savingPart, setSavingPart] = useState(false);
+  const [serviceCharge, setServiceCharge] = useState({ description: "Service Charge", amount: "" });
+  const [savingService, setSavingService] = useState(false);
+  const [editSection, setEditSection] = useState<DetailEditSection | null>(null);
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [customerEdit, setCustomerEdit] = useState({
+    fullName: "",
+    phone: "",
+    email: "",
+    address: "",
+  });
+  const [vehicleEdit, setVehicleEdit] = useState({
+    registrationNumber: "",
+    typeName: "Car",
+    make: "",
+    model: "",
+    year: "",
+    colour: "",
+  });
+  const [notesEdit, setNotesEdit] = useState({
+    complaint: "",
+    inspectionNotes: "",
+    additionalNotes: "",
+  });
 
   // Action-level permissions. Module access is already enforced by the page
   // gate in App.tsx; these flags additionally hide destructive actions that
@@ -626,18 +645,6 @@ export default function RepairJobs({
       )
       .slice(0, 12);
   }, [options.parts, partSearch]);
-
-  const labourPartResults = useMemo(() => {
-    const term = labourForm.description.trim().toLowerCase();
-    const active = options.parts.filter((part) => part.active);
-    if (!term) return active.slice(0, 15);
-    return active
-      .filter(
-        (part) =>
-          part.code.toLowerCase().includes(term) || part.name.toLowerCase().includes(term),
-      )
-      .slice(0, 12);
-  }, [options.parts, labourForm.description]);
 
   const customerSelectOptions = useMemo(() => {
     const list = options.customers.map((customer) => ({
@@ -825,14 +832,14 @@ export default function RepairJobs({
         ...(keepVehicle
           ? {}
           : {
-              vehicleId: "",
-              registration: "",
-              model: "",
-              make: "",
-              vehicleType: "Car",
-              year: "",
-              colour: "",
-            }),
+            vehicleId: "",
+            registration: "",
+            model: "",
+            make: "",
+            vehicleType: "Car",
+            year: "",
+            colour: "",
+          }),
       };
     });
   }
@@ -999,6 +1006,7 @@ export default function RepairJobs({
     setActionJob(null);
     setMode("details");
     setDetail(null);
+    setEditSection(null);
     setLoading(true);
     try {
       const res = await fetch(`${API_URL}/repair-jobs/${job.numericId}`, {
@@ -1029,6 +1037,112 @@ export default function RepairJobs({
       setDetail(data.data);
       setStatusUpdate(data.data.status);
       setAssignMechanicId(data.data.mechanicId ?? "");
+    }
+  }
+
+  function openDetailEdit(section: DetailEditSection) {
+    if (!detail) return;
+    if (section === "customer") {
+      setCustomerEdit({
+        fullName: detail.customer,
+        phone: detail.phone,
+        email: detail.email,
+        address: detail.address,
+      });
+    } else if (section === "vehicle") {
+      setVehicleEdit({
+        registrationNumber: detail.reg,
+        typeName: detail.type || "Car",
+        make: detail.make,
+        model: detail.model,
+        year: detail.year ? String(detail.year) : "",
+        colour: detail.colour,
+      });
+    } else {
+      setNotesEdit({
+        complaint: detail.complaint,
+        inspectionNotes: detail.inspectionNotes,
+        additionalNotes: detail.additionalNotes,
+      });
+    }
+    setEditSection(section);
+  }
+
+  async function saveDetailEdit() {
+    if (!detail || !editSection) return;
+
+    let body: Record<string, unknown>;
+    let successMessage: string;
+
+    if (editSection === "customer") {
+      const fullName = customerEdit.fullName.trim();
+      const phone = customerEdit.phone.trim();
+      if (!fullName) {
+        notify("Customer name is required.");
+        return;
+      }
+      if (!phone) {
+        notify("Customer phone number is required.");
+        return;
+      }
+      body = {
+        customer: {
+          fullName,
+          phone,
+          email: customerEdit.email.trim(),
+          address: customerEdit.address.trim(),
+        },
+      };
+      successMessage = "Customer information updated.";
+    } else if (editSection === "vehicle") {
+      const registrationNumber = vehicleEdit.registrationNumber.trim();
+      if (!registrationNumber) {
+        notify("Vehicle registration number is required.");
+        return;
+      }
+      body = {
+        vehicle: {
+          registrationNumber,
+          typeName: vehicleEdit.typeName,
+          make: vehicleEdit.make.trim(),
+          model: vehicleEdit.model.trim(),
+          year: vehicleEdit.year.trim() ? Number(vehicleEdit.year) : null,
+          colour: vehicleEdit.colour.trim(),
+        },
+      };
+      successMessage = "Vehicle information updated.";
+    } else {
+      body = {
+        complaint: notesEdit.complaint,
+        inspectionNotes: notesEdit.inspectionNotes,
+        additionalNotes: notesEdit.additionalNotes,
+      };
+      successMessage = "Complaint & inspection updated.";
+    }
+
+    setSavingEdit(true);
+    try {
+      const res = await fetch(`${API_URL}/repair-jobs/${detail.numericId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify(body),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.success) {
+        notify(data?.message || "Unable to save changes.");
+        return;
+      }
+      setDetail(data.data);
+      setStatusUpdate(data.data.status);
+      setAssignMechanicId(data.data.mechanicId ?? "");
+      setEditSection(null);
+      notify(successMessage);
+      await Promise.all([loadJobs(), loadOptions()]);
+    } catch {
+      notify("Unable to reach the server.");
+    } finally {
+      setSavingEdit(false);
     }
   }
 
@@ -1083,45 +1197,6 @@ export default function RepairJobs({
     }
   }
 
-  async function saveLabour() {
-    if (!detail) return;
-    const description = labourForm.description.trim();
-    const quantity = Math.max(1, Math.floor(Number(labourForm.quantity) || 1));
-    const unitPrice = Math.max(0, Number(labourForm.unitPrice) || 0);
-    if (!description) {
-      notify("Enter a labour description before saving.");
-      return;
-    }
-    setSavingLabour(true);
-    try {
-      const editingLabour = Boolean(labourForm.id);
-      const res = await fetch(
-        editingLabour
-          ? `${API_URL}/repair-jobs/${detail.numericId}/labour/${labourForm.id}`
-          : `${API_URL}/repair-jobs/${detail.numericId}/labour`,
-        {
-          method: editingLabour ? "PATCH" : "POST",
-          headers: { "Content-Type": "application/json" },
-          credentials: "include",
-          body: JSON.stringify({ description, quantity, unitPrice }),
-        },
-      );
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        notify(data.message || "Unable to save labour.");
-        return;
-      }
-      setDetail(data.data);
-      setLabourForm({ id: "", description: "", quantity: "1", unitPrice: "" });
-      notify(editingLabour ? "Labour updated and invoice synced." : "Labour added to the job.");
-      await loadJobs();
-    } catch {
-      notify("Unable to reach the server.");
-    } finally {
-      setSavingLabour(false);
-    }
-  }
-
   async function removeLabour(labourId: string) {
     if (!detail) return;
     if (!window.confirm("Remove this labour line from the repair job?")) return;
@@ -1137,9 +1212,6 @@ export default function RepairJobs({
         return;
       }
       setDetail(data.data);
-      if (labourForm.id === labourId) {
-        setLabourForm({ id: "", description: "", quantity: "1", unitPrice: "" });
-      }
       notify("Labour removed and invoice synced.");
       await loadJobs();
     } catch {
@@ -1230,6 +1302,59 @@ export default function RepairJobs({
     }
     if (!window.confirm(`Remove ${line.name} (${line.code}) from this job?`)) return;
     await runPartRequest(`/${line.id}`, "DELETE", undefined, "Requested part removed.");
+  }
+
+  async function changePartQuantity(line: RepairJobPart, delta: number) {
+    if (line.stockStatus !== "REQUESTED") {
+      notify("Only requested parts can be changed. Issued parts must be returned.");
+      return;
+    }
+    if (savingPart) return;
+    const nextQuantity = line.quantity + delta;
+    if (nextQuantity < 1) {
+      notify("Quantity cannot go below 1. Remove the part instead.");
+      return;
+    }
+    await runPartRequest(
+      `/${line.id}`,
+      "PATCH",
+      { quantity: nextQuantity },
+      delta > 0
+        ? `${line.name} quantity increased to ${nextQuantity}.`
+        : `${line.name} quantity reduced to ${nextQuantity}.`,
+    );
+  }
+
+  async function addServiceCharge() {
+    if (!detail) return;
+    const amount = Number(serviceCharge.amount);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      notify("Enter a valid service charge amount greater than 0.");
+      return;
+    }
+    const description = serviceCharge.description.trim() || "Service Charge";
+    setSavingService(true);
+    try {
+      const res = await fetch(`${API_URL}/repair-jobs/${detail.numericId}/labour`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ description, quantity: 1, unitPrice: amount }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.success) {
+        notify(data?.message || "Unable to add the service charge.");
+        return;
+      }
+      setDetail(data.data);
+      setServiceCharge({ description: "Service Charge", amount: "" });
+      notify(`${description} added to the job.`);
+      await loadJobs();
+    } catch {
+      notify("Unable to reach the server.");
+    } finally {
+      setSavingService(false);
+    }
   }
 
   async function issueExistingPart(line: RepairJobPart) {
@@ -1512,16 +1637,16 @@ export default function RepairJobs({
                     <div className="purchase-part-results">
                       {optionsLoading ? <div className="purchase-part-empty">Loading spare parts...</div>
                         : optionsError ? <div className="purchase-part-empty">{optionsError} <button type="button" onClick={() => void loadOptions()}>Retry</button></div>
-                        : options.parts.length === 0 ? <div className="purchase-part-empty">No spare parts in inventory yet. Add parts in Inventory first.</div>
-                        : partResults.length === 0 ? <div className="purchase-part-empty">No matching spare parts. Try a different code or name.</div>
-                        : partResults.map((part) => (
-                          <button key={part.id} type="button" onClick={() => addDraftPart(part)}>
-                            <span className="purchase-part-main"><b>{part.name}</b><small>{part.code}</small></span>
-                            <span className="purchase-part-stock">New {part.newQty} | Recon {part.reconQty}</span>
-                            <span className="purchase-part-price">{lkr(part.sellingPrice)}</span>
-                            <Plus size={14} />
-                          </button>
-                        ))}
+                          : options.parts.length === 0 ? <div className="purchase-part-empty">No spare parts in inventory yet. Add parts in Inventory first.</div>
+                            : partResults.length === 0 ? <div className="purchase-part-empty">No matching spare parts. Try a different code or name.</div>
+                              : partResults.map((part) => (
+                                <button key={part.id} type="button" onClick={() => addDraftPart(part)}>
+                                  <span className="purchase-part-main"><b>{part.name}</b><small>{part.code}</small></span>
+                                  <span className="purchase-part-stock">New {part.newQty} | Recon {part.reconQty}</span>
+                                  <span className="purchase-part-price">{lkr(part.sellingPrice)}</span>
+                                  <Plus size={14} />
+                                </button>
+                              ))}
                     </div>
                   )}
                 </div>
@@ -1579,16 +1704,16 @@ export default function RepairJobs({
                     <div className="purchase-part-results">
                       {optionsLoading ? <div className="purchase-part-empty">Loading spare parts...</div>
                         : optionsError ? <div className="purchase-part-empty">Spare parts could not be loaded.</div>
-                        : options.parts.length === 0 ? <div className="purchase-part-empty">No spare parts in inventory yet.</div>
-                        : partResults.length === 0 ? <div className="purchase-part-empty">No matching spare parts.</div>
-                        : partResults.map((part) => (
-                          <button key={part.id} type="button" disabled={savingPart} onClick={() => void addPartToExistingJob(part)}>
-                            <span className="purchase-part-main"><b>{part.name}</b><small>{part.code}</small></span>
-                            <span className="purchase-part-stock">New {part.newQty} | Recon {part.reconQty}</span>
-                            <span className="purchase-part-price">{lkr(part.sellingPrice)}</span>
-                            <Plus size={14} />
-                          </button>
-                        ))}
+                          : options.parts.length === 0 ? <div className="purchase-part-empty">No spare parts in inventory yet.</div>
+                            : partResults.length === 0 ? <div className="purchase-part-empty">No matching spare parts.</div>
+                              : partResults.map((part) => (
+                                <button key={part.id} type="button" disabled={savingPart} onClick={() => void addPartToExistingJob(part)}>
+                                  <span className="purchase-part-main"><b>{part.name}</b><small>{part.code}</small></span>
+                                  <span className="purchase-part-stock">New {part.newQty} | Recon {part.reconQty}</span>
+                                  <span className="purchase-part-price">{lkr(part.sellingPrice)}</span>
+                                  <Plus size={14} />
+                                </button>
+                              ))}
                     </div>
                   )}
                 </div>
@@ -1713,6 +1838,9 @@ export default function RepairJobs({
       return TIMELINE_STAGES.indexOf(effective);
     })();
 
+    const finalizedJob = ["Completed", "Delivered", "Cancelled"].includes(detail.status);
+    const canModifyParts = canEditRepairs && !finalizedJob;
+
     return (
       <main className="dashboard repair-page">
         <div className="repair-subheader detail-header">
@@ -1730,11 +1858,11 @@ export default function RepairJobs({
             <button onClick={() => notify("Job card sent to printer")}>
               <Printer size={15} /> Print Job Card
             </button>
-            {canEditRepairs && (
+            {/*}  {canEditRepairs && (
               <button className="primary-action" onClick={() => startEdit(detail)}>
                 <Edit3 size={15} /> Edit Job
               </button>
-            )}
+            )} */}
             {canDeleteRepairs && (
               <button
                 onClick={() => deleteJob(detail.numericId)}
@@ -1799,92 +1927,319 @@ export default function RepairJobs({
               <article className="detail-card info-card">
                 <div className="detail-card-title">
                   <h3>Customer Information</h3>
+                  {canEditRepairs && editSection !== "customer" && (
+                    <button
+                      type="button"
+                      title="Edit customer information"
+                      onClick={() => openDetailEdit("customer")}
+                    >
+                      <Edit3 size={13} /> Edit
+                    </button>
+                  )}
                 </div>
-                <div className="person-heading">
-                  <span>
-                    {detail.customer
-                      .split(" ")
-                      .slice(0, 2)
-                      .map((part) => part[0]?.toUpperCase() ?? "")
-                      .join("") || "C"}
-                  </span>
-                  <div>
-                    <b>{detail.customer}</b>
-                    <small>Customer record</small>
+                {editSection === "customer" ? (
+                  <div className="detail-edit">
+                    <Field label="Customer Name" required>
+                      <input
+                        value={customerEdit.fullName}
+                        onChange={(event) =>
+                          setCustomerEdit({ ...customerEdit, fullName: event.target.value })
+                        }
+                        placeholder="Full name"
+                        autoComplete="off"
+                      />
+                    </Field>
+                    <Field label="Phone Number" required>
+                      <input
+                        value={customerEdit.phone}
+                        onChange={(event) =>
+                          setCustomerEdit({ ...customerEdit, phone: event.target.value })
+                        }
+                        placeholder="07X XXX XXXX"
+                        inputMode="tel"
+                        autoComplete="off"
+                      />
+                    </Field>
+                    <Field label="Email Address">
+                      <input
+                        type="email"
+                        value={customerEdit.email}
+                        onChange={(event) =>
+                          setCustomerEdit({ ...customerEdit, email: event.target.value })
+                        }
+                        placeholder="customer@email.com"
+                        autoComplete="off"
+                      />
+                    </Field>
+                    <Field label="Address">
+                      <input
+                        value={customerEdit.address}
+                        onChange={(event) =>
+                          setCustomerEdit({ ...customerEdit, address: event.target.value })
+                        }
+                        placeholder="Street, city and district"
+                        autoComplete="off"
+                      />
+                    </Field>
+                    <div className="detail-edit-actions">
+                      <button type="button" onClick={() => setEditSection(null)} disabled={savingEdit}>
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        className="primary-action"
+                        onClick={() => void saveDetailEdit()}
+                        disabled={savingEdit}
+                      >
+                        {savingEdit ? "Saving…" : "Save Changes"}
+                      </button>
+                    </div>
                   </div>
-                </div>
-                <dl>
-                  <div>
-                    <dt>
-                      <Phone size={14} /> Phone
-                    </dt>
-                    <dd>{detail.phone || "—"}</dd>
-                  </div>
-                  <div>
-                    <dt>
-                      <Mail size={14} /> Email
-                    </dt>
-                    <dd>{detail.email || "—"}</dd>
-                  </div>
-                  <div>
-                    <dt>
-                      <MapPin size={14} /> Address
-                    </dt>
-                    <dd>{detail.address || "—"}</dd>
-                  </div>
-                </dl>
+                ) : (
+                  <>
+                    <div className="person-heading">
+                      <span>
+                        {detail.customer
+                          .split(" ")
+                          .slice(0, 2)
+                          .map((part) => part[0]?.toUpperCase() ?? "")
+                          .join("") || "C"}
+                      </span>
+                      <div>
+                        <b>{detail.customer}</b>
+                        <small>Customer record</small>
+                      </div>
+                    </div>
+                    <dl>
+                      <div>
+                        <dt>
+                          <Phone size={14} /> Phone
+                        </dt>
+                        <dd>{detail.phone || "—"}</dd>
+                      </div>
+                      <div>
+                        <dt>
+                          <Mail size={14} /> Email
+                        </dt>
+                        <dd>{detail.email || "—"}</dd>
+                      </div>
+                      <div>
+                        <dt>
+                          <MapPin size={14} /> Address
+                        </dt>
+                        <dd>{detail.address || "—"}</dd>
+                      </div>
+                    </dl>
+                  </>
+                )}
               </article>
 
               <article className="detail-card info-card">
                 <div className="detail-card-title">
                   <h3>Vehicle Information</h3>
+                  {canEditRepairs && editSection !== "vehicle" && (
+                    <button
+                      type="button"
+                      title="Edit vehicle information"
+                      onClick={() => openDetailEdit("vehicle")}
+                    >
+                      <Edit3 size={13} /> Edit
+                    </button>
+                  )}
                 </div>
-                <div className="vehicle-heading">
-                  <span>
-                    <Car size={22} />
-                  </span>
-                  <div>
-                    <b>{detail.model || detail.make || "Vehicle"}</b>
-                    <small>{detail.reg}</small>
+                {editSection === "vehicle" ? (
+                  <div className="detail-edit">
+                    <div className="detail-edit-grid">
+                      <Field label="Registration Number" required>
+                        <input
+                          value={vehicleEdit.registrationNumber}
+                          onChange={(event) =>
+                            setVehicleEdit({ ...vehicleEdit, registrationNumber: event.target.value })
+                          }
+                          placeholder="e.g. CAA-4587"
+                          autoComplete="off"
+                        />
+                      </Field>
+                      <Field label="Vehicle Type">
+                        <Select
+                          value={vehicleEdit.typeName}
+                          onChange={(value) => setVehicleEdit({ ...vehicleEdit, typeName: value })}
+                        >
+                          {Array.from(
+                            new Set(
+                              [...options.vehicleTypes, detail.type, "Car", "Van", "Lorry", "Motorbike", "Three-Wheeler", "Other"].filter(
+                                (type): type is string => Boolean(type),
+                              ),
+                            ),
+                          ).map((type) => (
+                            <option key={type} value={type}>
+                              {type}
+                            </option>
+                          ))}
+                        </Select>
+                      </Field>
+                      <Field label="Make">
+                        <input
+                          value={vehicleEdit.make}
+                          onChange={(event) =>
+                            setVehicleEdit({ ...vehicleEdit, make: event.target.value })
+                          }
+                          placeholder="e.g. Toyota"
+                          autoComplete="off"
+                        />
+                      </Field>
+                      <Field label="Model">
+                        <input
+                          value={vehicleEdit.model}
+                          onChange={(event) =>
+                            setVehicleEdit({ ...vehicleEdit, model: event.target.value })
+                          }
+                          placeholder="e.g. Prius"
+                          autoComplete="off"
+                        />
+                      </Field>
+                      <Field label="Year">
+                        <input
+                          type="number"
+                          value={vehicleEdit.year}
+                          onChange={(event) =>
+                            setVehicleEdit({ ...vehicleEdit, year: event.target.value })
+                          }
+                          placeholder="e.g. 2018"
+                          autoComplete="off"
+                        />
+                      </Field>
+                      <Field label="Colour">
+                        <input
+                          value={vehicleEdit.colour}
+                          onChange={(event) =>
+                            setVehicleEdit({ ...vehicleEdit, colour: event.target.value })
+                          }
+                          placeholder="e.g. Pearl White"
+                          autoComplete="off"
+                        />
+                      </Field>
+                    </div>
+                    <div className="detail-edit-actions">
+                      <button type="button" onClick={() => setEditSection(null)} disabled={savingEdit}>
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        className="primary-action"
+                        onClick={() => void saveDetailEdit()}
+                        disabled={savingEdit}
+                      >
+                        {savingEdit ? "Saving…" : "Save Changes"}
+                      </button>
+                    </div>
                   </div>
-                </div>
-                <dl className="vehicle-specs">
-                  <div>
-                    <dt>Type</dt>
-                    <dd>{detail.type || "—"}</dd>
-                  </div>
-                  <div>
-                    <dt>Year</dt>
-                    <dd>{detail.year ?? "—"}</dd>
-                  </div>
-                  <div>
-                    <dt>Colour</dt>
-                    <dd>{detail.colour || "—"}</dd>
-                  </div>
-                  <div>
-                    <dt>Make</dt>
-                    <dd>{detail.make || "—"}</dd>
-                  </div>
-                </dl>
+                ) : (
+                  <>
+                    <div className="vehicle-heading">
+                      <span>
+                        <Car size={22} />
+                      </span>
+                      <div>
+                        <b>{detail.model || detail.make || "Vehicle"}</b>
+                        <small>{detail.reg}</small>
+                      </div>
+                    </div>
+                    <dl className="vehicle-specs">
+                      <div>
+                        <dt>Type</dt>
+                        <dd>{detail.type || "—"}</dd>
+                      </div>
+                      <div>
+                        <dt>Year</dt>
+                        <dd>{detail.year ?? "—"}</dd>
+                      </div>
+                      <div>
+                        <dt>Colour</dt>
+                        <dd>{detail.colour || "—"}</dd>
+                      </div>
+                      <div>
+                        <dt>Make</dt>
+                        <dd>{detail.make || "—"}</dd>
+                      </div>
+                    </dl>
+                  </>
+                )}
               </article>
             </div>
 
             <article className="detail-card complaint-card">
               <div className="detail-card-title">
-                <h3>Complaint & Inspection</h3>
+                <h3>Complaint &amp; Inspection</h3>
+                {canEditRepairs && editSection !== "notes" && (
+                  <button
+                    type="button"
+                    title="Edit complaint and inspection"
+                    onClick={() => openDetailEdit("notes")}
+                  >
+                    <Edit3 size={13} /> Edit
+                  </button>
+                )}
               </div>
-              <div>
-                <span>Customer Complaint</span>
-                <p>{detail.complaint || "No complaint recorded."}</p>
-              </div>
-              <div>
-                <span>Inspection Findings</span>
-                <p>{detail.inspectionNotes || "No inspection notes recorded."}</p>
-              </div>
-              <div>
-                <span>Additional Notes</span>
-                <p>{detail.additionalNotes || "No additional notes."}</p>
-              </div>
+              {editSection === "notes" ? (
+                <div className="detail-edit">
+                  <Field label="Customer Complaint">
+                    <textarea
+                      value={notesEdit.complaint}
+                      onChange={(event) =>
+                        setNotesEdit({ ...notesEdit, complaint: event.target.value })
+                      }
+                      placeholder="Describe the reported issue..."
+                    />
+                  </Field>
+                  <Field label="Inspection Findings">
+                    <textarea
+                      value={notesEdit.inspectionNotes}
+                      onChange={(event) =>
+                        setNotesEdit({ ...notesEdit, inspectionNotes: event.target.value })
+                      }
+                      placeholder="Record visible issues and diagnostic findings..."
+                    />
+                  </Field>
+                  <Field label="Additional Notes">
+                    <textarea
+                      value={notesEdit.additionalNotes}
+                      onChange={(event) =>
+                        setNotesEdit({ ...notesEdit, additionalNotes: event.target.value })
+                      }
+                      placeholder="Add internal notes or special customer requests..."
+                    />
+                  </Field>
+                  <div className="detail-edit-actions">
+                    <button type="button" onClick={() => setEditSection(null)} disabled={savingEdit}>
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      className="primary-action"
+                      onClick={() => void saveDetailEdit()}
+                      disabled={savingEdit}
+                    >
+                      {savingEdit ? "Saving…" : "Save Changes"}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <div>
+                    <span>Customer Complaint</span>
+                    <p>{detail.complaint || "No complaint recorded."}</p>
+                  </div>
+                  <div>
+                    <span>Inspection Findings</span>
+                    <p>{detail.inspectionNotes || "No inspection notes recorded."}</p>
+                  </div>
+                  <div>
+                    <span>Additional Notes</span>
+                    <p>{detail.additionalNotes || "No additional notes."}</p>
+                  </div>
+                </>
+              )}
             </article>
 
             <article className="detail-card services-card">
@@ -1902,6 +2257,7 @@ export default function RepairJobs({
                     <th>Qty.</th>
                     <th>Unit Cost</th>
                     <th>Total</th>
+                    <th>Actions</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1910,32 +2266,6 @@ export default function RepairJobs({
                       <td>
                         <b>{item.description}</b>
                         <small>Labour</small>
-                        {canEditRepairs && (
-                          <span className="labour-row-actions">
-                            <button
-                              type="button"
-                              title="Edit labour"
-                              onClick={() =>
-                                setLabourForm({
-                                  id: item.id,
-                                  description: item.description,
-                                  quantity: String(item.quantity),
-                                  unitPrice: String(item.unitPrice),
-                                })
-                              }
-                            >
-                              <Edit3 size={13} />
-                            </button>
-                            <button
-                              type="button"
-                              title="Remove labour"
-                              onClick={() => void removeLabour(item.id)}
-                              disabled={savingLabour}
-                            >
-                              <Trash2 size={13} />
-                            </button>
-                          </span>
-                        )}
                       </td>
                       <td>
                         <span className="item-type service">Service</span>
@@ -1945,37 +2275,90 @@ export default function RepairJobs({
                       <td>
                         <b>{lkr(item.subtotal)}</b>
                       </td>
-                    </tr>
-                  ))}
-                  {detail.parts.map((item) => (
-                    <tr key={`part-${item.id}`}>
-                      <td>
-                        <b>{item.name}</b>
-                        <small>{item.code}</small>
-                      </td>
-                      <td>
-                        <span className="item-type part">Part</span>
-                        <small>
-                          {item.condition} ·{" "}
-                          {item.stockStatus === "REQUESTED"
-                            ? "Requested"
-                            : item.stockStatus === "ISSUED"
-                              ? "Issued"
-                              : item.stockStatus === "RETURNED"
-                                ? "Returned"
-                                : item.stockStatus}
-                        </small>
-                      </td>
-                      <td>{item.quantity}</td>
-                      <td>{lkr(item.unitPrice)}</td>
-                      <td>
-                        <b>{lkr(item.subtotal)}</b>
+                      <td className="part-row-actions">
+                        {canModifyParts && (
+                          <button
+                            type="button"
+                            title="Remove labour"
+                            onClick={() => void removeLabour(item.id)}
+                            disabled={savingLabour}
+                          >
+                            <Trash2 size={12} />
+                          </button>
+                        )}
                       </td>
                     </tr>
                   ))}
+                  {detail.parts.map((item) => {
+                    const editable = canModifyParts && item.stockStatus === "REQUESTED";
+                    return (
+                      <tr key={`part-${item.id}`}>
+                        <td>
+                          <b>{item.name}</b>
+                          <small>
+                            {item.code} · {item.condition}
+                          </small>
+                        </td>
+                        <td>
+                          <span className="item-type part">Part</span>
+                          <small>
+                            {item.stockStatus === "REQUESTED"
+                              ? "Requested"
+                              : item.stockStatus === "ISSUED"
+                                ? "Issued"
+                                : item.stockStatus === "RETURNED"
+                                  ? "Returned"
+                                  : item.stockStatus}
+                          </small>
+                        </td>
+                        <td>
+                          {editable ? (
+                            <div className="qty-stepper">
+                              <button
+                                type="button"
+                                title="Decrease quantity"
+                                onClick={() => void changePartQuantity(item, -1)}
+                                disabled={savingPart || item.quantity <= 1}
+                              >
+                                <Minus size={12} />
+                              </button>
+                              <span>{item.quantity}</span>
+                              <button
+                                type="button"
+                                title="Increase quantity"
+                                onClick={() => void changePartQuantity(item, 1)}
+                                disabled={savingPart}
+                              >
+                                <Plus size={12} />
+                              </button>
+                            </div>
+                          ) : (
+                            item.quantity
+                          )}
+                        </td>
+                        <td>{lkr(item.unitPrice)}</td>
+                        <td>
+                          <b>{lkr(item.subtotal)}</b>
+                        </td>
+                        <td className="part-row-actions">
+                          {editable && (
+                            <button
+                              type="button"
+                              title="Remove part"
+                              onClick={() => void removeExistingPart(item)}
+                              disabled={savingPart}
+                            >
+                              <Trash2 size={12} /> Remove
+                            </button>
+                          )}
+                          {!editable && item.stockStatus === "REQUESTED" && <small>Locked</small>}
+                        </td>
+                      </tr>
+                    );
+                  })}
                   {!detail.labour.length && !detail.parts.length && (
                     <tr>
-                      <td colSpan={5} className="no-jobs">
+                      <td colSpan={6} className="no-jobs">
                         <FileText size={20} />
                         <b>No parts or services added yet</b>
                         <span>Parts and labour will appear here once recorded.</span>
@@ -1984,102 +2367,133 @@ export default function RepairJobs({
                   )}
                 </tbody>
               </table>
-              {canEditRepairs && (
-                <div className="labour-editor">
-                  <div className="labour-editor-grid">
-                    <label style={{ position: "relative" }}>
-                      <span>Labour Description / Inventory Search</span>
+              {canModifyParts && (
+                <div className="parts-editor">
+                  <div className="parts-editor-head">
+                    <span>
+                      <Package size={15} /> Add Spare Part
+                    </span>
+                    <small>
+                      Search inventory to request parts. Use + / − in the Qty column to change
+                      quantity. Totals update automatically.
+                    </small>
+                  </div>
+                  <div className="purchase-part-search spare-parts-search parts-editor-search">
+                    <label className="job-search">
+                      <Search size={15} />
                       <input
-                        value={labourForm.description}
+                        value={partSearch}
                         onChange={(event) => {
-                          setLabourForm((current) => ({ ...current, description: event.target.value }));
-                          setLabourSearchOpen(true);
+                          setPartSearch(event.target.value);
+                          setPartSearchOpen(true);
                         }}
-                        onFocus={() => setLabourSearchOpen(true)}
-                        placeholder="Search inventory products or type labour description..."
+                        onFocus={() => setPartSearchOpen(true)}
+                        placeholder="Search spare parts by part code or part name..."
                       />
-                      {labourSearchOpen && (
-                        <div className="labour-part-results">
-                          {optionsLoading ? (
-                            <div className="purchase-part-empty">Loading inventory products…</div>
-                          ) : options.parts.length === 0 ? (
-                            <div className="purchase-part-empty">No inventory products in stock.</div>
-                          ) : labourPartResults.length === 0 ? (
-                            <div className="purchase-part-empty">No matching inventory products.</div>
-                          ) : (
-                            labourPartResults.map((part) => (
-                              <button
-                                key={`labour-item-${part.id}`}
-                                type="button"
-                                onClick={() => {
-                                  setLabourForm((current) => ({
-                                    ...current,
-                                    description: part.name,
-                                    unitPrice: part.sellingPrice ? String(part.sellingPrice) : current.unitPrice,
-                                  }));
-                                  setLabourSearchOpen(false);
-                                }}
-                              >
-                                <span className="purchase-part-main">
-                                  <b>{part.name}</b>
-                                  <small>{part.code} · Stock: New {part.newQty} · Recon {part.reconQty}</small>
-                                </span>
-                                <span className="purchase-part-price">{lkr(part.sellingPrice)}</span>
-                                <Plus size={14} />
-                              </button>
-                            ))
-                          )}
-                        </div>
+                      {partSearch && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPartSearch("");
+                            setPartSearchOpen(false);
+                          }}
+                        >
+                          <X size={13} />
+                        </button>
                       )}
                     </label>
+                    {partSearchOpen && (
+                      <div className="purchase-part-results">
+                        {optionsLoading ? (
+                          <div className="purchase-part-empty">Loading spare parts...</div>
+                        ) : optionsError ? (
+                          <div className="purchase-part-empty">
+                            {optionsError}{" "}
+                            <button type="button" onClick={() => void loadOptions()}>
+                              Retry
+                            </button>
+                          </div>
+                        ) : options.parts.length === 0 ? (
+                          <div className="purchase-part-empty">
+                            No spare parts in inventory yet. Add parts in Inventory first.
+                          </div>
+                        ) : partResults.length === 0 ? (
+                          <div className="purchase-part-empty">
+                            No matching spare parts. Try a different code or name.
+                          </div>
+                        ) : (
+                          partResults.map((part) => (
+                            <button
+                              key={part.id}
+                              type="button"
+                              disabled={savingPart}
+                              onClick={() => void addPartToExistingJob(part)}
+                            >
+                              <span className="purchase-part-main">
+                                <b>{part.name}</b>
+                                <small>{part.code}</small>
+                              </span>
+                              <span className="purchase-part-stock">
+                                New {part.newQty} | Recon {part.reconQty}
+                              </span>
+                              <span className="purchase-part-price">{lkr(part.sellingPrice)}</span>
+                              <Plus size={14} />
+                            </button>
+                          ))
+                        )}
+                      </div>
+                    )}
+                  </div>
+                  <small className="parts-editor-note">
+                    <PackageCheck size={13} /> Adding a part does not deduct stock. Stock is
+                    deducted only when the part is issued to the mechanic.
+                  </small>
+                </div>
+              )}
+              {canModifyParts && (
+                <div className="parts-editor service-charge-editor">
+                  <div className="parts-editor-head">
+                    <span>
+                      <CircleDollarSign size={15} /> Service Charge
+                    </span>
+                    <small>
+                      Add a labour or service charge. It is included in the cost summary.
+                    </small>
+                  </div>
+                  <div className="service-charge-form">
                     <label>
-                      <span>Quantity</span>
+                      <span>Description</span>
                       <input
-                        type="number"
-                        min="1"
-                        value={labourForm.quantity}
+                        value={serviceCharge.description}
                         onChange={(event) =>
-                          setLabourForm((current) => ({ ...current, quantity: event.target.value }))
+                          setServiceCharge((current) => ({
+                            ...current,
+                            description: event.target.value,
+                          }))
                         }
+                        placeholder="e.g. Service Charge / Wheel Alignment"
                       />
                     </label>
                     <label>
-                      <span>Unit Cost (LKR)</span>
+                      <span>Amount (LKR)</span>
                       <input
                         type="number"
                         min="0"
-                        value={labourForm.unitPrice}
+                        step="0.01"
+                        value={serviceCharge.amount}
                         onChange={(event) =>
-                          setLabourForm((current) => ({ ...current, unitPrice: event.target.value }))
+                          setServiceCharge((current) => ({ ...current, amount: event.target.value }))
                         }
                         placeholder="0"
                       />
                     </label>
-                  </div>
-                  <div className="labour-editor-actions">
-                    <small>
-                      {labourForm.id
-                        ? "Editing an existing labour line — the linked invoice resyncs on save."
-                        : "Labour lines sync to the repair invoice automatically."}
-                    </small>
-                    {labourForm.id && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setLabourForm({ id: "", description: "", quantity: "1", unitPrice: "" })
-                        }
-                      >
-                        Cancel
-                      </button>
-                    )}
                     <button
                       type="button"
                       className="primary-action"
-                      onClick={() => void saveLabour()}
-                      disabled={savingLabour}
+                      onClick={() => void addServiceCharge()}
+                      disabled={savingService}
                     >
-                      <Plus size={14} />{" "}
-                      {savingLabour ? "Saving…" : labourForm.id ? "Save Labour" : "Add Labour"}
+                      <Plus size={14} /> {savingService ? "Adding…" : "Add Service Charge"}
                     </button>
                   </div>
                 </div>

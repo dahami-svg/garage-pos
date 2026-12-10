@@ -885,6 +885,22 @@ export async function createRepairJob(input: CreateRepairJobInput): Promise<Repa
   return mapDetail(row);
 }
 
+export type UpdateRepairJobCustomerInput = {
+  fullName?: string;
+  phone?: string;
+  email?: string;
+  address?: string;
+};
+
+export type UpdateRepairJobVehicleInput = {
+  registrationNumber?: string;
+  typeName?: string;
+  make?: string;
+  model?: string;
+  year?: number | string | null;
+  colour?: string;
+};
+
 export type UpdateRepairJobInput = {
   expectedCompletion?: string | null;
   priority?: string;
@@ -896,6 +912,8 @@ export type UpdateRepairJobInput = {
   estimatedCost?: number;
   status?: string;
   notes?: string;
+  customer?: UpdateRepairJobCustomerInput;
+  vehicle?: UpdateRepairJobVehicleInput;
   changedBy?: bigint;
   actorRoles?: string[];
 };
@@ -960,8 +978,25 @@ export async function updateRepairJob(id: bigint, input: UpdateRepairJobInput): 
     }
   }
 
+  // Customer, vehicle and complaint/inspection corrections update the shared
+  // customer & vehicle master records and the job's notes. They are allowed on
+  // finalized jobs so staff can fix data-entry mistakes without reopening the
+  // job. Everything that changes the job's workflow or money stays blocked.
+  const recordFieldsOnly =
+    (input.customer !== undefined ||
+      input.vehicle !== undefined ||
+      input.complaint !== undefined ||
+      input.inspectionNotes !== undefined ||
+      input.additionalNotes !== undefined) &&
+    input.status === undefined &&
+    input.expectedCompletion === undefined &&
+    input.priority === undefined &&
+    input.mechanicId === undefined &&
+    input.services === undefined &&
+    input.estimatedCost === undefined;
+
   // Block edits to finalized jobs unless this is an authorized reopen.
-  assertJobEditable(existing, input.actorRoles, reopening);
+  if (!recordFieldsOnly) assertJobEditable(existing, input.actorRoles, reopening);
 
   const data: any = { updated_at: new Date() };
   if (input.expectedCompletion !== undefined) data.estimated_completion = input.expectedCompletion ? new Date(input.expectedCompletion) : null;
@@ -973,6 +1008,68 @@ export async function updateRepairJob(id: bigint, input: UpdateRepairJobInput): 
   if (input.additionalNotes !== undefined) data.additional_notes = input.additionalNotes || null;
   if (input.estimatedCost !== undefined) data.estimated_cost = input.estimatedCost;
   if (nextStatusCode) data.job_status = nextStatusCode;
+
+  if (input.customer) {
+    const customerId = existing.customer_id;
+    if (!customerId) throw new Error("This repair job has no linked customer record to update.");
+    const patch = input.customer;
+    const customerData: any = { updated_at: new Date() };
+    if (patch.fullName !== undefined) {
+      const fullName = patch.fullName.trim();
+      if (!fullName) throw new Error("Customer name is required.");
+      customerData.full_name = fullName;
+    }
+    if (patch.phone !== undefined) {
+      const phone = patch.phone.trim();
+      if (!phone) throw new Error("Customer phone number is required.");
+      customerData.phone = phone;
+    }
+    if (patch.email !== undefined) customerData.email = patch.email.trim() || null;
+    if (patch.address !== undefined) customerData.address = patch.address.trim() || null;
+    await prisma.customers.update({ where: { id: customerId }, data: customerData });
+  }
+
+  if (input.vehicle) {
+    const vehicleId = existing.vehicle_id;
+    if (!vehicleId) throw new Error("This repair job has no linked vehicle record to update.");
+    const patch = input.vehicle;
+    const vehicleData: any = { updated_at: new Date() };
+    if (patch.registrationNumber !== undefined) {
+      const registration = patch.registrationNumber.trim();
+      if (!registration) throw new Error("Vehicle registration number is required.");
+      const conflict = await prisma.vehicles.findFirst({
+        where: { registration_number: registration, id: { not: vehicleId } },
+        select: { id: true },
+      });
+      if (conflict) {
+        throw new Error(`Registration ${registration} is already used by another vehicle.`);
+      }
+      vehicleData.registration_number = registration;
+      // repair_jobs keeps a denormalised copy used for quick filtering.
+      data.vehicle_number = registration;
+    }
+    if (patch.typeName !== undefined) {
+      const typeName = patch.typeName.trim() || "Car";
+      let vehicleType = await prisma.vehicle_types.findUnique({ where: { type_name: typeName } });
+      if (!vehicleType) vehicleType = await prisma.vehicle_types.create({ data: { type_name: typeName } });
+      vehicleData.vehicle_type_id = vehicleType.id;
+    }
+    if (patch.make !== undefined) vehicleData.make = patch.make.trim() || null;
+    if (patch.model !== undefined) vehicleData.model = patch.model.trim() || null;
+    if (patch.year !== undefined) {
+      if (patch.year === null || patch.year === "") {
+        vehicleData.year = null;
+      } else {
+        const year = Number(patch.year);
+        if (!Number.isInteger(year) || year < 1900 || year > 2200) {
+          throw new Error("Enter a valid vehicle year.");
+        }
+        vehicleData.year = year;
+      }
+    }
+    if (patch.colour !== undefined) vehicleData.colour = patch.colour.trim() || null;
+    await prisma.vehicles.update({ where: { id: vehicleId }, data: vehicleData });
+  }
 
   await prisma.repair_jobs.update({ where: { id }, data });
 
@@ -1020,10 +1117,8 @@ export async function addRepairJobPart(repairJobId: bigint, input: any, userId?:
     if (!job) throw new Error("Repair job not found.");
     await assertMechanicAssignment(tx, job, userId, actorRoles);
     assertJobEditable(job, actorRoles, false);
-    const editableStatuses = ["IN_PROGRESS", "WAITING_FOR_PARTS"];
-    if (!editableStatuses.includes(String(job.job_status)) && !isManagerOrAdmin(actorRoles)) {
-      throw new Error("Parts can only be requested while the job is IN_PROGRESS or WAITING_FOR_PARTS.");
-    }
+    // Parts may be planned at any stage of an open job. Finalized jobs
+    // (completed/delivered/cancelled) stay locked by assertJobEditable above.
 
     const part = await tx.parts.findUnique({ where: { id: partId }, include: { part_stock: true } });
     if (!part) throw new Error("Part not found.");

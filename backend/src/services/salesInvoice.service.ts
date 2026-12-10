@@ -179,6 +179,33 @@ export async function getInvoiceById(id: bigint): Promise<InvoiceView | null> {
   return row ? mapInvoice(row) : null;
 }
 
+/**
+ * Loads an invoice for display. Unpaid repair invoices are re-synced first so
+ * the preview always reflects the repair job's current billable parts (requested
+ * and issued) and labour, keeping the invoice total aligned with the estimate.
+ * A failed re-sync never blocks viewing the invoice.
+ */
+export async function getInvoiceForView(id: bigint): Promise<InvoiceView | null> {
+  const meta = await prisma.invoices.findUnique({
+    where: { id },
+    select: { repair_job_id: true, invoice_status: true },
+  });
+  if (
+    meta?.repair_job_id &&
+    meta.invoice_status !== "PAID" &&
+    meta.invoice_status !== "CANCELLED"
+  ) {
+    try {
+      await prisma.$transaction(async (tx) => {
+        await syncRepairJobInvoice(tx, meta.repair_job_id as bigint, null);
+      });
+    } catch (error) {
+      console.error("Repair invoice re-sync error:", error);
+    }
+  }
+  return getInvoiceById(id);
+}
+
 async function nextInvoiceCode(tx: Tx): Promise<string> {
   const max = await tx.invoices.aggregate({ _max: { id: true } });
   let n = Number(max?._max?.id ?? 0) + 1;
@@ -217,7 +244,7 @@ export async function ensureRepairInvoice(
         id: true,
         job_status: true,
         repair_job_labour: { select: { id: true } },
-        repair_job_parts: { where: { stock_status: "ISSUED" }, select: { id: true } },
+        repair_job_parts: { where: { stock_status: { not: "RETURNED" } }, select: { id: true } },
       },
     });
     if (!job) throw new Error("Repair job not found.");
@@ -225,7 +252,7 @@ export async function ensureRepairInvoice(
       throw new Error("Cancelled repair jobs cannot be invoiced.");
     }
     if (!job.repair_job_labour.length && !job.repair_job_parts.length) {
-      throw new Error("Add labour or issue at least one part before creating an invoice.");
+      throw new Error("Add labour or at least one part before creating an invoice.");
     }
 
     const synced = await syncRepairJobInvoice(tx, repairJobId, userId ?? null);

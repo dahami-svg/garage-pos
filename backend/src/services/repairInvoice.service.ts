@@ -31,7 +31,9 @@ export function computeInvoiceStatus(total: number, paid: number, current: strin
  * Ensures a single repair invoice exists for the repair job and syncs it from
  * issued repair parts + labour lines. Payments/allocations are preserved.
  *
- * - PART invoice items are rebuilt from ISSUED repair_job_parts (source of truth).
+ * - PART invoice items are rebuilt from all billable repair_job_parts
+ *   (requested + issued; returned parts are excluded) so the invoice matches the
+ *   job's estimated cost.
  * - LABOUR invoice items are rebuilt from repair_job_labour.
  * - SERVICE/OTHER items are preserved.
  * - No duplicate invoice record is created.
@@ -102,11 +104,14 @@ export async function syncRepairJobInvoice(
     });
   }
 
-  // Rebuild PART items from issued parts (source of truth).
+  // Rebuild PART items from all billable parts. Requested parts are included so
+  // the invoice reflects the estimated repair cost (returned parts are excluded).
   await tx.invoice_items.deleteMany({ where: { invoice_id: invoice.id, item_type: "PART" } });
 
-  const issuedParts = (job.repair_job_parts ?? []).filter((p: any) => p.stock_status === "ISSUED");
-  for (const p of issuedParts) {
+  const billableParts = (job.repair_job_parts ?? []).filter(
+    (p: any) => p.stock_status !== "RETURNED",
+  );
+  for (const p of billableParts) {
     const qty = Number(p.quantity ?? 0);
     const unit = Number(p.unit_price ?? 0);
     const subtotal = round2(qty * unit);

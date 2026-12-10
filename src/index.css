@@ -8924,6 +8924,50 @@ footer b {
   font-weight: 600;
 }
 
+.detail-edit {
+  padding: 16px;
+  display: grid;
+  gap: 12px;
+}
+
+.detail-edit-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.detail-edit-grid .job-field.wide {
+  grid-column: 1 / -1;
+}
+
+.detail-edit-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.detail-edit-actions button {
+  height: 32px;
+  padding: 0 13px;
+  color: #566479;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: var(--color-bg-surface);
+  font-size: 9px;
+  font-weight: 600;
+}
+
+.detail-edit-actions button.primary-action {
+  color: #ffffff;
+  border-color: #2563eb;
+  background: #2563eb;
+}
+
+.detail-edit-actions button:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
 .repair-timeline {
   padding: 27px 20px 23px;
   display: grid;
@@ -9913,6 +9957,155 @@ footer b {
 .spare-parts-search .purchase-part-results>button>svg {
   flex-shrink: 0;
   color: #2563eb;
+}
+
+/* Repair job details — services & parts editor */
+.qty-stepper {
+  display: inline-flex;
+  align-items: center;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: var(--color-bg-surface);
+}
+
+.qty-stepper button {
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  color: #4d5a6e;
+  border: 0;
+  background: #f6f8fb;
+  cursor: pointer;
+}
+
+.qty-stepper button:hover:not(:disabled) {
+  color: #1d4ed8;
+  background: #eef4ff;
+}
+
+.qty-stepper button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.qty-stepper span {
+  min-width: 27px;
+  color: #344157;
+  font-size: 9px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.parts-editor {
+  margin: 0 16px 16px;
+  padding: 12px;
+  display: grid;
+  gap: 10px;
+  border: 1px solid #eef1f5;
+  border-radius: 10px;
+  background: #fbfcfe;
+}
+
+.parts-editor-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.parts-editor-head>span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #2d394d;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.parts-editor-head small {
+  color: #8a96a6;
+  font-size: 8px;
+}
+
+.parts-editor-search {
+  margin-bottom: 0;
+  padding: 0;
+}
+
+.parts-editor-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #8a96a6;
+  font-size: 8px;
+}
+
+.service-charge-editor {
+  background: #f7fbf8;
+  border-color: #e3efe7;
+}
+
+.service-charge-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 10px;
+}
+
+.service-charge-form label {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.service-charge-form label > span {
+  color: #68768a;
+  font-size: 8px;
+  font-weight: 600;
+}
+
+.service-charge-form input {
+  height: 34px;
+  padding: 0 10px;
+  color: #344157;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  outline: none;
+  background: var(--color-bg-surface);
+  font-size: 9px;
+}
+
+.service-charge-form input:focus {
+  border-color: #2563eb;
+}
+
+.service-charge-form button {
+  height: 34px;
+  padding: 0 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #ffffff;
+  border: 1px solid #2563eb;
+  border-radius: 6px;
+  background: #2563eb;
+  font-size: 9px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.service-charge-form button:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+@media (max-width: 720px) {
+  .service-charge-form {
+    grid-template-columns: 1fr;
+  }
 }
 
 .spare-parts-table {

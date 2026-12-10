@@ -2,7 +2,7 @@ import type { RequestHandler } from "express";
 import { cancelSale, createSale, getSaleById, listSales, recordSalePayment } from "../services/sales.service";
 import {
   ensureRepairInvoice,
-  getInvoiceById,
+  getInvoiceForView,
   listBillableRepairJobs,
   listInvoices,
   listSaleParts,
@@ -88,7 +88,7 @@ export const getInvoiceHandler: RequestHandler = async (req, res) => {
   try {
     const id = parseId(req.params.id);
     if (!id) { res.status(400).json({ success: false, message: "Invalid invoice id." }); return; }
-    const data = await getInvoiceById(id);
+    const data = await getInvoiceForView(id);
     if (!data) { res.status(404).json({ success: false, message: "Invoice not found." }); return; }
     res.status(200).json({ success: true, data });
   } catch (error) {

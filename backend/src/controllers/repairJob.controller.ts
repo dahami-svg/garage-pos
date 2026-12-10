@@ -156,6 +156,29 @@ export const updateRepairJobHandler: RequestHandler = async (req, res) => {
     if (typeof body.status === "string") input.status = body.status;
     if (typeof body.notes === "string") input.notes = body.notes;
 
+    if (body.customer && typeof body.customer === "object") {
+      const raw = body.customer as Record<string, unknown>;
+      const customer: NonNullable<UpdateRepairJobInput["customer"]> = {};
+      if (typeof raw.fullName === "string") customer.fullName = raw.fullName;
+      if (typeof raw.phone === "string") customer.phone = raw.phone;
+      if (typeof raw.email === "string") customer.email = raw.email;
+      if (typeof raw.address === "string") customer.address = raw.address;
+      if (Object.keys(customer).length > 0) input.customer = customer;
+    }
+
+    if (body.vehicle && typeof body.vehicle === "object") {
+      const raw = body.vehicle as Record<string, unknown>;
+      const vehicle: NonNullable<UpdateRepairJobInput["vehicle"]> = {};
+      if (typeof raw.registrationNumber === "string") vehicle.registrationNumber = raw.registrationNumber;
+      if (typeof raw.typeName === "string") vehicle.typeName = raw.typeName;
+      if (typeof raw.make === "string") vehicle.make = raw.make;
+      if (typeof raw.model === "string") vehicle.model = raw.model;
+      if (raw.year === null) vehicle.year = null;
+      else if (typeof raw.year === "number" || typeof raw.year === "string") vehicle.year = raw.year;
+      if (typeof raw.colour === "string") vehicle.colour = raw.colour;
+      if (Object.keys(vehicle).length > 0) input.vehicle = vehicle;
+    }
+
     const job = await updateRepairJob(id, input);
     await writeAudit(req, res, "UPDATE_REPAIR_JOB", id, `Updated repair job ${job.id} (${job.status})`);
     res.status(200).json({ success: true, message: "Repair job updated successfully.", data: job });
