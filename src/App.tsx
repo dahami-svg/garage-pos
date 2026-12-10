@@ -393,7 +393,7 @@ function App({
         const res = await fetch("http://localhost:5000/api/settings", { credentials: "include" });
         const data = await res.json().catch(() => null);
         if (res.ok && data?.success && data?.data) {
-          if (data.data.logo) setSystemLogo(data.data.logo);
+          setSystemLogo(typeof data.data.logo === "string" ? data.data.logo : "");
           if (data.data.business) setSystemBusinessName(data.data.business);
         }
       } catch (err) {
@@ -401,6 +401,9 @@ function App({
       }
     }
     void loadSystemSettings();
+    const onUpdated = () => { void loadSystemSettings(); };
+    window.addEventListener("system-settings-updated", onUpdated);
+    return () => window.removeEventListener("system-settings-updated", onUpdated);
   }, []);
 
   const displayName = user.fullName?.trim() || user.username;
@@ -1067,9 +1070,9 @@ function App({
         ) : currentPage === "Purchases" ? (
           <Purchases notify={notify} />
         ) : currentPage === "Sales & Invoices" ? (
-          <SalesInvoices notify={notify} />
+          <SalesInvoices notify={notify} systemLogo={systemLogo} businessName={systemBusinessName} />
         ) : currentPage === "Payments" ? (
-          <Payments notify={notify} />
+          <Payments notify={notify} systemLogo={systemLogo} businessName={systemBusinessName} />
         ) : currentPage === "Expenses" ? (
           <Expenses notify={notify} />
         ) : currentPage === "Reports" ? (

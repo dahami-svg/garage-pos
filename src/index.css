@@ -2362,6 +2362,21 @@ footer b {
   color: white;
   border-radius: 9px;
   background: #2563eb;
+  overflow: hidden;
+}
+
+.payment-receipt>header>div:first-child>span.receipt-logo.has-logo {
+  background: transparent;
+  border-radius: 0;
+  overflow: visible;
+  padding: 0;
+}
+
+.receipt-logo-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
 }
 
 .payment-receipt h3 {
@@ -5995,6 +6010,21 @@ footer b {
   color: white;
   border-radius: 10px;
   background: #2563eb;
+  overflow: hidden;
+}
+
+.invoice-document-brand>span.invoice-document-logo.has-logo {
+  background: transparent;
+  border-radius: 0;
+  overflow: visible;
+  padding: 0;
+}
+
+.invoice-document-logo-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
 }
 
 .invoice-document-brand strong,

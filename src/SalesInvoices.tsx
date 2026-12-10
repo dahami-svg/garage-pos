@@ -234,7 +234,15 @@ function PaymentBadge({ status, label }: { status: InvoiceStatus; label?: string
   );
 }
 
-export default function SalesInvoices({ notify }: { notify: (message: string) => void }) {
+export default function SalesInvoices({
+  notify,
+  systemLogo = "",
+  businessName = "CHAMAL AUTO PARTS",
+}: {
+  notify: (message: string) => void;
+  systemLogo?: string;
+  businessName?: string;
+}) {
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [mode, setMode] = useState<Mode>("list");
@@ -1473,11 +1481,11 @@ export default function SalesInvoices({ notify }: { notify: (message: string) =>
           <article className="a4-invoice">
             <header className="invoice-document-header">
               <div className="invoice-document-brand">
-                <span>
-                  <Wrench size={26} />
+                <span className={systemLogo ? "invoice-document-logo has-logo" : "invoice-document-logo"}>
+                  {systemLogo ? <img src={systemLogo} alt="Garage logo" className="invoice-document-logo-img" /> : <Wrench size={26} />}
                 </span>
                 <div>
-                  <strong>Chamal Auto Parts</strong>
+                  <strong>{businessName}</strong>
                   <small>TRUSTED VEHICLE CARE</small>
                 </div>
               </div>
@@ -1488,7 +1496,7 @@ export default function SalesInvoices({ notify }: { notify: (message: string) =>
             </header>
             <section className="invoice-garage-details">
               <div>
-                <b>Chamal Auto Parts (Pvt) Ltd</b>
+                <b>{businessName}</b>
                 <span>128, High Level Road, Wakwella, Sri Lanka</span>
                 <span>011 281 4500 · 077 700 4500</span>
                 <span>service@autocare.lk</span>
@@ -1616,11 +1624,11 @@ export default function SalesInvoices({ notify }: { notify: (message: string) =>
               <div>
                 <span />
                 <b>Authorized Signature</b>
-                <small>Chamal Garage</small>
+                <small>{businessName}</small>
               </div>
             </section>
             <footer className="invoice-document-footer">
-              <p>Thank you for choosing Chamal Garage. We appreciate your business.</p>
+              <p>Thank you for choosing {businessName}. We appreciate your business.</p>
               <span>
                 Terms: Payment is due by the date shown above. Parts carry the supplier's stated
                 warranty.
