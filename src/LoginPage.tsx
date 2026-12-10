@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import {
   Mail,
   Lock,
@@ -33,6 +33,41 @@ export default function LoginPage({
   const [rememberMe, setRememberMe] = useState(true);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [branding, setBranding] = useState({
+    business: "Chamal Auto Parts (Pvt) Ltd",
+    logo: "",
+  });
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadBranding() {
+      try {
+        const res = await fetch(`${API_URL}/settings/branding`, {
+          credentials: "include",
+        });
+        const data = await res.json().catch(() => null);
+
+        if (cancelled || !res.ok || !data?.success || !data?.data) return;
+
+        setBranding({
+          business:
+            typeof data.data.business === "string" && data.data.business.trim()
+              ? data.data.business
+              : "Chamal Auto Parts (Pvt) Ltd",
+          logo: typeof data.data.logo === "string" ? data.data.logo : "",
+        });
+      } catch (err) {
+        console.error("Failed to load login branding:", err);
+      }
+    }
+
+    void loadBranding();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const isSignup = mode === "signup";
 
@@ -87,17 +122,17 @@ export default function LoginPage({
           body: JSON.stringify(
             isSignup
               ? {
-                  fullName: form.fullName.trim(),
-                  username: form.username.trim(),
-                  email: form.email.trim(),
-                  phone: form.phone.trim(),
-                  password: form.password,
-                }
+                fullName: form.fullName.trim(),
+                username: form.username.trim(),
+                email: form.email.trim(),
+                phone: form.phone.trim(),
+                password: form.password,
+              }
               : {
-                  username: form.username.trim(),
-                  password: form.password,
-                  rememberMe,
-                },
+                username: form.username.trim(),
+                password: form.password,
+                rememberMe,
+              },
           ),
         },
       );
@@ -107,9 +142,9 @@ export default function LoginPage({
       if (!response.ok || !data.success) {
         setError(
           data.message ||
-            (isSignup
-              ? "Unable to create your account. Please try again."
-              : "Unable to sign in. Please try again."),
+          (isSignup
+            ? "Unable to create your account. Please try again."
+            : "Unable to sign in. Please try again."),
         );
         return;
       }
@@ -147,12 +182,16 @@ export default function LoginPage({
       <main className="login-wrap">
         <div className="login-card">
           <div className="login-brand">
-            <div className="login-mark">
-              <WrenchIcon size={24} strokeWidth={2.4} />
+            <div className={`login-mark${branding.logo ? " login-mark-logo" : ""}`}>
+              {branding.logo ? (
+                <img src={branding.logo} alt="Logo" className="login-logo-img" />
+              ) : (
+                <WrenchIcon size={24} strokeWidth={2.4} />
+              )}
             </div>
 
             <div>
-              <strong>CHAMAL AUTO PARTS</strong>
+              <strong>{branding.business}</strong>
               <span>Garage Point of Sale</span>
             </div>
           </div>
@@ -395,7 +434,7 @@ export default function LoginPage({
               </button>
             </form>
 
-            <p className="login-switch">
+            {/*<p className="login-switch">
               {isSignup ? "Already have an account?" : "Don't have an account?"}{" "}
               <button
                 type="button"
@@ -404,7 +443,7 @@ export default function LoginPage({
               >
                 {isSignup ? "Sign in" : "Create one"}
               </button>
-            </p>
+            </p>*/}
 
             <p className="login-footer">
               &copy; 2026 Chamal Auto Parts · Colombo, Sri Lanka
