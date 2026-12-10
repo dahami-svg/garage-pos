@@ -1,4 +1,4 @@
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import { nextId } from "./db";
 import { SearchableSelect } from "./SearchableSelect";
 import {
@@ -24,6 +24,8 @@ import {
   Wrench,
   X,
 } from "lucide-react";
+
+const API_URL = "http://localhost:5000/api";
 
 type Vehicle = {
   id: string;
@@ -182,7 +184,59 @@ export default function Vehicles({ notify }: { notify: (message: string) => void
   const [menu, setMenu] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [saved, setSaved] = useState(false);
-  const [formCustomer, setFormCustomer] = useState("Nimal Perera");
+  const [formCustomer, setFormCustomer] = useState("");
+  const [formPhone, setFormPhone] = useState("");
+  const [customersList, setCustomersList] = useState<{ id: string; name: string; phone?: string; email?: string }[]>([]);
+
+  useEffect(() => {
+    async function loadCustomers() {
+      try {
+        const res = await fetch(`${API_URL}/repair-jobs/options`, { credentials: "include" });
+        const data = await res.json().catch(() => null);
+        if (res.ok && data?.success && Array.isArray(data.data?.customers)) {
+          setCustomersList(data.data.customers);
+          if (data.data.customers.length > 0 && !formCustomer) {
+            setFormCustomer(data.data.customers[0].id);
+            if (!formPhone) setFormPhone(data.data.customers[0].phone ?? "");
+          }
+        }
+      } catch {
+        try {
+          const res = await fetch(`${API_URL}/customers`, { credentials: "include" });
+          const data = await res.json().catch(() => null);
+          if (res.ok && data?.success && Array.isArray(data.data)) {
+            const mapped = data.data.map((c: any) => ({
+              id: String(c.id ?? c.numericId ?? ""),
+              name: String(c.name ?? ""),
+              phone: String(c.phone ?? ""),
+            }));
+            setCustomersList(mapped);
+            if (mapped.length > 0 && !formCustomer) {
+              setFormCustomer(mapped[0].id);
+              if (!formPhone) setFormPhone(mapped[0].phone ?? "");
+            }
+          }
+        } catch {}
+      }
+    }
+    void loadCustomers();
+  }, []);
+
+  const customerSelectOptions = useMemo(() => {
+    const list = customersList.map((c) => ({
+      label: c.name,
+      value: c.id,
+      detail: [c.phone, c.email].filter(Boolean).join(" · ") || undefined,
+    }));
+    list.sort((a, b) => {
+      const aIsWalkIn = a.label.toLowerCase().includes("walk-in");
+      const bIsWalkIn = b.label.toLowerCase().includes("walk-in");
+      if (aIsWalkIn && !bIsWalkIn) return -1;
+      if (!aIsWalkIn && bIsWalkIn) return 1;
+      return a.label.localeCompare(b.label);
+    });
+    return list;
+  }, [customersList]);
 
   const filtered = useMemo(
     () =>
@@ -208,9 +262,13 @@ export default function Vehicles({ notify }: { notify: (message: string) => void
   const openForm = (v?: Vehicle) => {
     if (v) {
       setSelected(v);
-      setFormCustomer(v.customer);
+      const match = customersList.find((c) => c.name.toLowerCase() === v.customer.toLowerCase());
+      setFormCustomer(match ? match.id : (customersList[0]?.id ?? v.customer));
+      setFormPhone(v.phone || match?.phone || "");
     } else {
-      setFormCustomer("Nimal Perera");
+      const first = customersList[0];
+      setFormCustomer(first?.id ?? "");
+      setFormPhone(first?.phone ?? "");
     }
     setEditing(!!v);
     setMenu(null);
@@ -254,15 +312,14 @@ export default function Vehicles({ notify }: { notify: (message: string) => void
               <Field label="Customer" required>
                 <SearchableSelect
                   value={formCustomer}
-                  onChange={(val) => setFormCustomer(val)}
-                  options={[
-                    { label: "Nimal Perera", value: "Nimal Perera", detail: "CUS-1028 · 077 234 8891" },
-                    { label: "Sachini Fernando", value: "Sachini Fernando", detail: "CUS-1027 · 071 680 2240" },
-                    { label: "Lanka Fresh Foods", value: "Lanka Fresh Foods", detail: "CUS-1026 · 011 278 4055" },
-                    { label: "M. A. Traders", value: "M. A. Traders", detail: "CUS-1024 · 011 284 9022" },
-                    { label: "Fathima Rizna", value: "Fathima Rizna", detail: "CUS-1025 · 075 330 8677" },
-                    { label: "Tharindu Wijesinghe", value: "Tharindu Wijesinghe", detail: "CUS-1023 · 076 445 1098" },
-                  ]}
+                  onChange={(val) => {
+                    setFormCustomer(val);
+                    const matched = customersList.find((c) => String(c.id) === String(val));
+                    if (matched?.phone) {
+                      setFormPhone(matched.phone);
+                    }
+                  }}
+                  options={customerSelectOptions}
                   placeholder="Search customer by name or phone..."
                 />
               </Field>
@@ -274,7 +331,7 @@ export default function Vehicles({ notify }: { notify: (message: string) => void
                   pattern="[A-Za-z0-9 -]{4,15}"
                 />
               </Field>
-              {/*<Field label="Vehicle Type" required>
+              <Field label="Vehicle Type" required>
                 <Select defaultValue={editing ? selected.type : "Car"}>
                   {["Motorbike", "Three-Wheeler", "Car", "Van", "Lorry", "Other"].map((x) => (
                     <option key={x}>{x}</option>
@@ -287,11 +344,12 @@ export default function Vehicles({ notify }: { notify: (message: string) => void
                   defaultValue={editing ? selected.brand : ""}
                   placeholder="e.g. Toyota"
                 />
-              </Field>*/}
+              </Field>
               <Field label="Phone No" required>
                 <input
                   required
-                  defaultValue={editing ? selected.model : ""}
+                  value={formPhone}
+                  onChange={(e) => setFormPhone(e.target.value)}
                   placeholder="e.g. 0712345678"
                 />
               </Field>
@@ -562,9 +620,9 @@ export default function Vehicles({ notify }: { notify: (message: string) => void
                 <th>Customer</th>
                 {/*<th>Type</th>*/}
                 <th>Brand / Model</th>
-                <th>Year</th>
+                {/*<th>Year</th>
                 <th>Fuel</th>
-                <th>Last Service</th>
+                <th>Last Service</th>*/}
                 <th>Actions</th>
               </tr>
             </thead>
@@ -591,9 +649,9 @@ export default function Vehicles({ notify }: { notify: (message: string) => void
                     </b>
                     <small>{v.colour}</small>
                   </td>
-                  <td>{v.year}</td>
+                  {/*<td>{v.year}</td>
                   <td>{v.fuel}</td>
-                  <td>{v.last}</td>
+                  <td>{v.last}</td>*/}
                   <td className="action-cell">
                     <button
                       className="row-menu"
