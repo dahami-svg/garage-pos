@@ -2373,7 +2373,7 @@ export default function RepairJobs({
                         <button onClick={() => openDetails(job)}>
                           <Eye size={14} /> View Job Details
                         </button>
-                        <button onClick={() => openDetails(job, true)}>
+                        {/*<button onClick={() => openDetails(job, true)}>
                           <Edit3 size={14} /> Edit Job
                         </button>
                         <button
@@ -2409,7 +2409,7 @@ export default function RepairJobs({
                           }}
                         >
                           <Printer size={14} /> Print Job Card
-                        </button>
+                        </button>*/}
                       </div>
                     )}
                   </td>
