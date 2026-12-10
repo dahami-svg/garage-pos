@@ -2286,9 +2286,9 @@ export default function RepairJobs({
                 : "Loading jobs…"}
             </p>
           </div>
-          <button onClick={() => notify("Table settings opened")}>
+          {/*<button onClick={() => notify("Table settings opened")}>
             <Settings2 size={15} /> Columns
-          </button>
+          </button>*/}
         </div>
         <div className="table-scroll repair-table-scroll">
           <table className="repair-table">

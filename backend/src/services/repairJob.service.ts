@@ -543,9 +543,9 @@ export async function getRepairJobById(
 export async function getRepairJobOptions() {
   const walkIn = await ensureWalkInCustomer();
   
-  // Ensure default mechanics exist if none are in the database
-  const mechanicCount = await prisma.employees.count({ where: { is_active: true } });
-  if (mechanicCount === 0) {
+  // Ensure there is at least one selectable mechanic when the employees table is empty.
+  const totalEmployees = await prisma.employees.count();
+  if (totalEmployees === 0) {
     const defaultMechanics = [
       { code: "EMP-001", name: "Kasun Silva", position: "Senior Mechanic" },
       { code: "EMP-002", name: "Ruwan Jayasuriya", position: "Mechanic" },
@@ -567,7 +567,7 @@ export async function getRepairJobOptions() {
     }
   }
 
-  const [customers, vehicles, mechanics, parts, vehicleTypes] = await Promise.all([
+  const [customers, vehicles, activeMechanics, parts, vehicleTypes] = await Promise.all([
     prisma.customers.findMany({ orderBy: { full_name: "asc" } }),
     prisma.vehicles.findMany({
       include: { vehicle_types: true, customers: true },
@@ -578,11 +578,18 @@ export async function getRepairJobOptions() {
     prisma.vehicle_types.findMany({ orderBy: { type_name: "asc" } }),
   ]);
 
+  // Fallback: if no active employees exist (e.g. all marked inactive), show all
+  // employees so the mechanic dropdown is still usable.
+  const mechanicRows =
+    activeMechanics.length > 0
+      ? activeMechanics
+      : await prisma.employees.findMany({ orderBy: { full_name: "asc" } });
+
   return {
     walkInCustomerId: walkIn.id.toString(),
     customers: customers.map((c) => ({ id: c.id.toString(), name: c.full_name, phone: c.phone, email: c.email ?? "", address: c.address ?? "" })),
     vehicles: vehicles.map((v) => ({ id: v.id.toString(), reg: v.registration_number, model: v.model ?? "", make: v.make ?? "", type: v.vehicle_types?.type_name ?? "Vehicle", customerId: v.customer_id.toString(), customerName: v.customers?.full_name ?? "" })),
-    mechanics: mechanics.map((m) => ({ id: m.id.toString(), name: m.full_name, designation: m.position ?? "" })),
+    mechanics: mechanicRows.map((m) => ({ id: m.id.toString(), name: m.full_name, designation: m.position ?? (m as any).department ?? "" })),
     parts: parts.map((p) => {
       const stocks = (p as any).part_stock ?? [];
       const newQty = Number(stocks.find((s: any) => s.condition_type === "BRAND_NEW")?.quantity ?? 0);
