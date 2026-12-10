@@ -143,7 +143,7 @@ export default function Vehicles({ notify }: { notify: (message: string) => void
         setCustomersList(data.data.customers);
         return;
       }
-    } catch {}
+    } catch { }
     try {
       const res = await fetch(`${API_URL}/customers`, { credentials: "include" });
       const data = await res.json().catch(() => null);
@@ -156,7 +156,7 @@ export default function Vehicles({ notify }: { notify: (message: string) => void
         }));
         setCustomersList(mapped);
       }
-    } catch {}
+    } catch { }
   }
 
   useEffect(() => {
@@ -496,7 +496,7 @@ export default function Vehicles({ notify }: { notify: (message: string) => void
               <Field label="Model">
                 <input value={formModel} onChange={(e) => setFormModel(e.target.value)} placeholder="e.g. Prius" />
               </Field>
-              <Field label="Manufactured Year">
+              {/*<Field label="Manufactured Year">
                 <input
                   type="number"
                   min="1900"
@@ -521,7 +521,7 @@ export default function Vehicles({ notify }: { notify: (message: string) => void
               </Field>
               <Field label="Engine No.">
                 <input value={formEngine} onChange={(e) => setFormEngine(e.target.value)} placeholder="Engine number" />
-              </Field>
+              </Field>*/}
               <Field label="Notes" wide>
                 <textarea value={formNotes} onChange={(e) => setFormNotes(e.target.value)} placeholder="Condition, accessories or customer requests..." />
               </Field>
@@ -618,11 +618,11 @@ export default function Vehicles({ notify }: { notify: (message: string) => void
                   <dl className="entity-specs">
                     <Spec icon={Car} label="Registration" value={selected.reg} />
                     <Spec icon={Settings2} label="Brand / Model" value={[selected.brand, selected.model].filter(Boolean).join(" ") || "—"} />
-                    <Spec icon={CalendarDays} label="Manufactured Year" value={selected.year ? String(selected.year) : "—"} />
+                    {/*<Spec icon={CalendarDays} label="Manufactured Year" value={selected.year ? String(selected.year) : "—"} />
                     <Spec icon={Palette} label="Colour" value={selected.colour || "—"} />
                     <Spec icon={Fuel} label="Fuel Type" value={selected.fuel || "—"} />
                     <Spec icon={FileText} label="Chassis Number" value={selected.chassis || "—"} />
-                    <Spec icon={Settings2} label="Engine Number" value={selected.engine || "—"} />
+                    <Spec icon={Settings2} label="Engine Number" value={selected.engine || "—"} />*/}
                   </dl>
                 </article>
                 <article>
