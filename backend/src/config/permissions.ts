@@ -146,6 +146,7 @@ export const VEHICLES_PERMISSION = "vehicles.view";
 export const REPAIRS_PERMISSION = "repairs.view";
 
 export const INVENTORY_PERMISSION = "inventory.view";
+export const PAYMENTS_PERMISSION = "payments.view";
 export const PURCHASES_PERMISSION = "purchases.view";
 export const SUPPLIERS_PERMISSION = "suppliers.view";
 export const SALES_PERMISSION = "sales.view";

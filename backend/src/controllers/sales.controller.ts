@@ -50,7 +50,9 @@ export const recordSalePaymentHandler: RequestHandler = async (req, res) => {
   try {
     const id = parseId(req.params.id);
     if (!id) { res.status(400).json({ success: false, message: "Invalid sale id." }); return; }
-    const data = await recordSalePayment(id, req.body ?? {});
+    const authUser = res.locals.authUser as { id: string } | undefined;
+    const userId = authUser ? BigInt(authUser.id) : undefined;
+    const data = await recordSalePayment(id, req.body ?? {}, userId);
     await writeAudit(req, res, "SALE_PAYMENT", "sales", id, `Recorded customer payment for ${data.id}`);
     res.status(201).json({ success: true, message: "Sale payment recorded successfully.", data });
   } catch (error) {

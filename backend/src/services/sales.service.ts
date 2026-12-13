@@ -1,6 +1,11 @@
 import { prisma } from "../config/prisma";
 import { applyStockDelta, nextCode, toCondition, toMoney, toPositiveInt } from "./stock.service";
-import { createInvoiceForSale } from "./salesInvoice.service";
+import { createInvoiceForSale, nextPaymentCode, paymentMethodCode } from "./salesInvoice.service";
+import { computeInvoiceStatus } from "./repairInvoice.service";
+
+function round2(value: number) {
+  return Math.round((value + Number.EPSILON) * 100) / 100;
+}
 
 const include = {
   customers: true,
@@ -144,12 +149,14 @@ export async function createSale(input: any, userId?: bigint) {
       tx,
       {
         id: sale.id,
+        sale_code: sale.sale_code,
         customer_id: customerId,
         sale_date: sale.sale_date,
         subtotal,
         discount,
         total_amount: total,
         paid_amount: paid,
+        payment_method: String(input.paymentMethod ?? input.payment_method ?? "").trim() || null,
         notes: sale.notes,
       },
       items.map((it) => ({
@@ -169,31 +176,81 @@ export async function createSale(input: any, userId?: bigint) {
   });
 }
 
-export async function recordSalePayment(id: bigint, input: any, _userId?: bigint) {
+export async function recordSalePayment(id: bigint, input: any, userId?: bigint) {
   const amount = toMoney(input.amount, "Payment amount");
   if (amount <= 0) throw new Error("Payment amount must be greater than zero.");
 
   return prisma.$transaction(async (tx) => {
-    const sale = await tx.sales.findUnique({ where: { id } });
+    await tx.$queryRaw`SELECT id FROM sales WHERE id = ${id} FOR UPDATE`;
+    const sale = await tx.sales.findUnique({ where: { id }, include: { invoices: true } });
     if (!sale) throw new Error("Sale not found.");
     if (sale.sale_status === "CANCELLED") {
       throw new Error("Cancelled sales cannot receive payments.");
     }
 
-    const total = Number(sale.total_amount);
-    const alreadyPaid = Number(sale.paid_amount);
-    const balance = Math.max(0, Math.round((total - alreadyPaid) * 100) / 100);
+    const invoice = sale.invoices[0] ?? null;
+    const total = round2(Number(invoice ? invoice.total_amount : sale.total_amount));
+    const alreadyPaid = round2(Number(invoice ? invoice.paid_amount : sale.paid_amount));
+    const balance = round2(Math.max(0, total - alreadyPaid));
     if (balance <= 0) throw new Error("This sale is already fully paid.");
     if (amount > balance) {
       throw new Error(`Payment exceeds the outstanding balance (${balance}).`);
     }
 
-    const newPaid = Math.round((alreadyPaid + amount) * 100) / 100;
+    const method = paymentMethodCode(input.method ?? invoice?.payment_method ?? "CASH");
+    const paymentDate = input.date ? new Date(input.date) : new Date();
+    if (Number.isNaN(paymentDate.getTime())) throw new Error("Payment date is invalid.");
+    const newPaid = round2(alreadyPaid + amount);
+    const newBalance = round2(Math.max(0, total - newPaid));
+
+    if (invoice) {
+      const status = computeInvoiceStatus(total, newPaid, invoice.invoice_status);
+      await tx.invoices.update({
+        where: { id: invoice.id },
+        data: {
+          paid_amount: newPaid,
+          balance_amount: newBalance,
+          invoice_status: status as any,
+          payment_method: method as any,
+        },
+      });
+    }
+
+    // Keep the payments register in sync whenever the sale belongs to a
+    // customer. Walk-in sales without a customer are surfaced from the sale
+    // paid amount instead.
+    if (sale.customer_id) {
+      const code = await nextPaymentCode(tx);
+      const payment = await tx.payments.create({
+        data: {
+          payment_code: code,
+          customer_id: sale.customer_id,
+          payment_date: paymentDate,
+          amount,
+          payment_method: method as any,
+          payment_status: "COMPLETED",
+          reference_number:
+            String(input.reference ?? "").trim() || invoice?.invoice_code || sale.sale_code,
+          notes: String(input.notes ?? "").trim() || `Payment for sale ${sale.sale_code}`,
+          received_by: userId ?? null,
+        },
+      });
+      if (invoice) {
+        await tx.payment_allocations.create({
+          data: {
+            payment_id: payment.id,
+            invoice_id: invoice.id,
+            allocated_amount: amount,
+          },
+        });
+      }
+    }
+
     await tx.sales.update({
       where: { id },
       data: {
         paid_amount: newPaid,
-        balance_amount: Math.round((total - newPaid) * 100) / 100,
+        balance_amount: newBalance,
       },
     });
 

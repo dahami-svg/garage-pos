@@ -1,8 +1,7 @@
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
   Banknote,
-  CalendarDays,
   CheckCircle2,
   ChevronDown,
   CircleDollarSign,
@@ -19,96 +18,63 @@ import {
   WalletCards,
   X,
 } from "lucide-react";
+import {
+  apiRequest,
+  type OutstandingInvoiceApi,
+  type PaymentApi,
+  type PaymentMethodCode,
+  type PaymentsSummaryApi,
+} from "./api";
 import { DateInput } from "./DateInput";
 
-type Payment = {
-  id: string;
-  date: string;
-  customer: string;
-  phone: string;
-  invoice: string;
-  method: "Cash" | "Card" | "Bank Transfer" | "Other";
-  amount: number;
-  reference: string;
-  status: "Completed" | "Pending" | "Reversed";
-};
-type Invoice = { id: string; customer: string; total: number; paid: number };
 type Mode = "list" | "form" | "details";
-const initial: Payment[] = [
-  {
-    id: "PAY-0842",
-    date: "24/05/2026",
-    customer: "Nimal Perera",
-    phone: "077 234 8891",
-    invoice: "INV-2099",
-    method: "Cash",
-    amount: 25000,
-    reference: "RCPT-0842",
-    status: "Completed",
-  },
-  {
-    id: "PAY-0841",
-    date: "24/05/2026",
-    customer: "Fathima Rizna",
-    phone: "075 330 8677",
-    invoice: "INV-2098",
-    method: "Card",
-    amount: 54900,
-    reference: "CARD-819204",
-    status: "Completed",
-  },
-  {
-    id: "PAY-0840",
-    date: "24/05/2026",
-    customer: "Lanka Fresh Foods",
-    phone: "011 278 4055",
-    invoice: "INV-2097",
-    method: "Bank Transfer",
-    amount: 15000,
-    reference: "BOC-240524-771",
-    status: "Completed",
-  },
-  {
-    id: "PAY-0839",
-    date: "23/05/2026",
-    customer: "Chamika Dias",
-    phone: "077 819 4432",
-    invoice: "INV-2096",
-    method: "Cash",
-    amount: 21000,
-    reference: "RCPT-0839",
-    status: "Completed",
-  },
-  {
-    id: "PAY-0838",
-    date: "22/05/2026",
-    customer: "Sachini Fernando",
-    phone: "071 680 2240",
-    invoice: "INV-2088",
-    method: "Other",
-    amount: 18000,
-    reference: "CHEQUE-11984",
-    status: "Pending",
-  },
-  {
-    id: "PAY-0837",
-    date: "21/05/2026",
-    customer: "M. A. Traders",
-    phone: "011 284 9022",
-    invoice: "INV-2085",
-    method: "Bank Transfer",
-    amount: 86750,
-    reference: "COM-TRF-882",
-    status: "Completed",
-  },
+
+const lkr = (n: number) =>
+  `LKR ${Number(n || 0).toLocaleString("en-LK", {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  })}`;
+
+const PAYMENT_METHODS: { value: PaymentMethodCode; label: string }[] = [
+  { value: "CASH", label: "Cash" },
+  { value: "CARD", label: "Card" },
+  { value: "BANK_TRANSFER", label: "Bank Transfer" },
+  { value: "CHEQUE", label: "Cheque" },
+  { value: "OTHER", label: "Other" },
 ];
-const invoices: Invoice[] = [
-  { id: "INV-2099", customer: "Nimal Perera", total: 40000, paid: 25000 },
-  { id: "INV-2097", customer: "Lanka Fresh Foods", total: 32500, paid: 15000 },
-  { id: "INV-2095", customer: "S. M. Holdings", total: 65000, paid: 0 },
-  { id: "INV-2088", customer: "Sachini Fernando", total: 48000, paid: 18000 },
-];
-const lkr = (n: number) => `LKR ${n.toLocaleString("en-LK")}`;
+
+function todayInSriLanka() {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Colombo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+}
+
+function dateMatchesFilter(value: string, filter: string) {
+  if (!value) return false;
+  const [year, month, day] = value.slice(0, 10).split("-").map(Number);
+  const target = new Date(Date.UTC(year, month - 1, day));
+  const today = todayInSriLanka();
+  const [ty, tm, td] = today.split("-").map(Number);
+  const todayDate = new Date(Date.UTC(ty, tm - 1, td));
+  if (filter === "Today") return value.slice(0, 10) === today;
+  if (filter === "All Dates") return true;
+  if (filter === "This Week") {
+    const diff = (todayDate.getTime() - target.getTime()) / 86_400_000;
+    return diff >= 0 && diff < 7;
+  }
+  if (filter === "Last Month") {
+    const lastMonth = new Date(Date.UTC(ty, tm - 2, 1));
+    return (
+      target.getUTCFullYear() === lastMonth.getUTCFullYear() &&
+      target.getUTCMonth() === lastMonth.getUTCMonth()
+    );
+  }
+  return target.getUTCFullYear() === ty && target.getUTCMonth() === tm - 1;
+}
+
 export default function Payments({
   notify,
   systemLogo = "",
@@ -118,67 +84,193 @@ export default function Payments({
   systemLogo?: string;
   businessName?: string;
 }) {
-  const [payments, setPayments] = useState(initial),
-    [mode, setMode] = useState<Mode>("list"),
-    [selectedId, setSelectedId] = useState(initial[0].id),
-    [search, setSearch] = useState(""),
-    [date, setDate] = useState("This Month"),
-    [customer, setCustomer] = useState("All Customers"),
-    [method, setMethod] = useState("All Methods"),
-    [status, setStatus] = useState("All Statuses"),
-    [menu, setMenu] = useState<string | null>(null);
-  const [invoiceId, setInvoiceId] = useState(invoices[0].id),
-    [amount, setAmount] = useState(15000),
-    [paymentMethod, setPaymentMethod] = useState<Payment["method"]>("Cash"),
-    [confirm, setConfirm] = useState(false);
-  const selected = payments.find((x) => x.id === selectedId) ?? payments[0],
-    invoice = invoices.find((x) => x.id === invoiceId) ?? invoices[0],
-    remaining = invoice.total - invoice.paid;
+  const [payments, setPayments] = useState<PaymentApi[]>([]);
+  const [outstanding, setOutstanding] = useState<OutstandingInvoiceApi[]>([]);
+  const [summary, setSummary] = useState<PaymentsSummaryApi | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const [mode, setMode] = useState<Mode>("list");
+  const [selectedId, setSelectedId] = useState("");
+  const [search, setSearch] = useState("");
+  const [date, setDate] = useState("All Dates");
+  const [customer, setCustomer] = useState("All Customers");
+  const [method, setMethod] = useState("All Methods");
+  const [status, setStatus] = useState("All Statuses");
+  const [menu, setMenu] = useState<string | null>(null);
+
+  const [invoiceId, setInvoiceId] = useState("");
+  const [formDate, setFormDate] = useState(todayInSriLanka());
+  const [amount, setAmount] = useState(0);
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethodCode>("CASH");
+  const [reference, setReference] = useState("");
+  const [notes, setNotes] = useState("");
+  const [confirm, setConfirm] = useState(false);
+
+  const selected = payments.find((x) => x.numericId === selectedId) ?? payments[0];
+  const chosenInvoice = outstanding.find((x) => x.numericId === invoiceId);
+  const remaining = chosenInvoice?.balance ?? 0;
+
+  const customers = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const invoice of outstanding) {
+      if (!map.has(invoice.customerId)) map.set(invoice.customerId, invoice.customer);
+    }
+    return Array.from(map, ([id, name]) => ({ id, name }));
+  }, [outstanding]);
+
   const filtered = useMemo(
     () =>
       payments.filter(
         (x) =>
-          [x.id, x.customer, x.invoice, x.reference].some((v) =>
-            v.toLowerCase().includes(search.toLowerCase()),
+          [x.id, x.customer, x.invoice, x.reference, x.phone, x.methodLabel].some((v) =>
+            String(v ?? "")
+              .toLowerCase()
+              .includes(search.toLowerCase()),
           ) &&
-          (date !== "Today" || x.date === "24/05/2026") &&
+          dateMatchesFilter(x.dateInput, date) &&
           (customer === "All Customers" || x.customer === customer) &&
-          (method === "All Methods" || x.method === method) &&
-          (status === "All Statuses" || x.status === status),
+          (method === "All Methods" || x.methodLabel === method) &&
+          (status === "All Statuses" || x.statusLabel === status),
       ),
     [payments, search, date, customer, method, status],
   );
-  const openDetails = (p: Payment) => {
-    setSelectedId(p.id);
+
+  async function loadPayments(preferredId?: string) {
+    try {
+      const res = await apiRequest<{ data: PaymentApi[] }>("/payments");
+      const rows = res.data ?? [];
+      setPayments(rows);
+      setSelectedId((current) => {
+        if (preferredId && rows.some((row) => row.numericId === preferredId)) return preferredId;
+        if (current && rows.some((row) => row.numericId === current)) return current;
+        return rows[0]?.numericId ?? "";
+      });
+      setLoadError("");
+    } catch (error) {
+      setLoadError((error as Error).message);
+    }
+  }
+
+  async function loadOutstandingInvoices() {
+    try {
+      const res = await apiRequest<{ data: OutstandingInvoiceApi[] }>(
+        "/payments/outstanding-invoices",
+      );
+      setOutstanding(res.data ?? []);
+    } catch (error) {
+      notify((error as Error).message);
+    }
+  }
+
+  async function loadSummary() {
+    try {
+      const res = await apiRequest<{ data: PaymentsSummaryApi }>("/payments/summary");
+      setSummary(res.data);
+    } catch {
+      /* the cards fall back to zero when the summary cannot be loaded */
+    }
+  }
+
+  useEffect(() => {
+    setLoading(true);
+    void Promise.all([loadPayments(), loadOutstandingInvoices(), loadSummary()]).finally(() =>
+      setLoading(false),
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Keep the selected invoice valid if the outstanding list is refreshed.
+  useEffect(() => {
+    if (mode !== "form") return;
+    if (!outstanding.length) {
+      if (invoiceId) setInvoiceId("");
+      return;
+    }
+    if (!outstanding.some((x) => x.numericId === invoiceId)) {
+      setInvoiceId(outstanding[0].numericId);
+      setAmount(outstanding[0].balance);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, outstanding, invoiceId]);
+
+  const openForm = () => {
+    const first = outstanding[0];
+    setInvoiceId(first?.numericId ?? "");
+    setAmount(first?.balance ?? 0);
+    setFormDate(todayInSriLanka());
+    setPaymentMethod("CASH");
+    setReference("");
+    setNotes("");
+    setConfirm(false);
+    setMode("form");
+    window.scrollTo(0, 0);
+  };
+
+  const openDetails = (payment: PaymentApi) => {
+    setSelectedId(payment.numericId);
     setMenu(null);
     setMode("details");
     window.scrollTo(0, 0);
   };
+
+  const chooseInvoice = (id: string) => {
+    setInvoiceId(id);
+    const match = outstanding.find((x) => x.numericId === id);
+    setAmount(match?.balance ?? 0);
+  };
+
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (amount <= 0 || amount > remaining) {
+    if (!chosenInvoice) {
+      notify("Select an outstanding invoice to record a payment");
+      return;
+    }
+    if (!Number.isFinite(amount) || amount <= 0) {
+      notify("Amount must be greater than zero");
+      return;
+    }
+    if (amount > remaining + 0.001) {
       notify(`Amount must be between LKR 1 and ${lkr(remaining)}`);
+      return;
+    }
+    if (!formDate) {
+      notify("Payment date is required");
       return;
     }
     setConfirm(true);
   };
-  const save = () => {
-    const p: Payment = {
-      id: "PAY-0843",
-      date: "24/05/2026",
-      customer: invoice.customer,
-      phone: "077 234 8891",
-      invoice: invoice.id,
-      method: paymentMethod,
-      amount,
-      reference: "RCPT-0843",
-      status: "Completed",
-    };
-    setPayments((x) => [p, ...x]);
-    setSelectedId(p.id);
-    setConfirm(false);
-    setMode("details");
-    notify(`${lkr(amount)} payment recorded successfully`);
+
+  const save = async () => {
+    if (!chosenInvoice || saving) return;
+    setSaving(true);
+    try {
+      const res = await apiRequest<{ data: PaymentApi }>("/payments", {
+        method: "POST",
+        body: {
+          invoiceId: chosenInvoice.numericId,
+          amount,
+          method: paymentMethod,
+          date: formDate,
+          reference: reference.trim(),
+          notes: notes.trim(),
+        },
+      });
+      await Promise.all([
+        loadPayments(res.data.numericId),
+        loadOutstandingInvoices(),
+        loadSummary(),
+      ]);
+      setSelectedId(res.data.numericId);
+      setConfirm(false);
+      setMode("details");
+      notify(`${lkr(amount)} payment recorded successfully`);
+    } catch (error) {
+      notify((error as Error).message);
+    } finally {
+      setSaving(false);
+    }
   };
 
   if (mode === "form")
@@ -193,7 +285,7 @@ export default function Payments({
             <h2>Record Customer Payment</h2>
             <p>Allocate a full or partial payment against an outstanding invoice.</p>
           </div>
-          <span className="draft-indicator">PAY-0843 · Automatic ID</span>
+          <span className="draft-indicator">Payment code auto-generated</span>
         </div>
         <form className="job-form payment-form" onSubmit={submit}>
           <section className="form-card">
@@ -206,121 +298,147 @@ export default function Payments({
                 <p>Select the customer and outstanding invoice.</p>
               </div>
             </div>
-            <div className="form-grid">
-              <Field label="Customer" required>
-                <Select
-                  value={invoice.customer}
-                  change={(e) => {
-                    const match = invoices.find((x) => x.customer === e.target.value)!;
-                    setInvoiceId(match.id);
-                    setAmount(match.total - match.paid);
-                  }}
-                >
-                  {[...new Set(invoices.map((x) => x.customer))].map((x) => (
-                    <option key={x}>{x}</option>
-                  ))}
-                </Select>
-              </Field>
-              <Field label="Invoice" required>
-                <Select
-                  value={invoiceId}
-                  change={(e) => {
-                    setInvoiceId(e.target.value);
-                    const i = invoices.find((x) => x.id === e.target.value)!;
-                    setAmount(i.total - i.paid);
-                  }}
-                >
-                  {invoices.map((x) => (
-                    <option value={x.id} key={x.id}>
-                      {x.id} — {x.customer}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-            </div>
-            <div className="invoice-balance-strip">
-              <div>
-                <span>Invoice Total</span>
-                <b>{lkr(invoice.total)}</b>
-              </div>
-              <div>
-                <span>Amount Paid</span>
-                <b className="paid-copy">{lkr(invoice.paid)}</b>
-              </div>
-              <div>
-                <span>Remaining Balance</span>
-                <strong>{lkr(remaining)}</strong>
-              </div>
-            </div>
-          </section>
-          <section className="form-card">
-            <div className="form-card-title">
-              <span>
-                <Banknote size={19} />
-              </span>
-              <div>
-                <h3>Payment Information</h3>
-                <p>Enter the amount, method and transaction details.</p>
-              </div>
-            </div>
-            <div className="form-grid form-grid-3">
-              <Field label="Payment Date" required>
-                <DateInput required defaultValue="2026-05-24" />
-              </Field>
-              <Field label="Amount Paid (LKR)" required>
-                <input
-                  required
-                  type="number"
-                  min="1"
-                  max={remaining}
-                  value={amount}
-                  onChange={(e) => setAmount(Number(e.target.value))}
-                />
-              </Field>
-              {/*<Field label="Payment Method" required>
-                <Select
-                  value={paymentMethod}
-                  change={(e) => setPaymentMethod(e.target.value as Payment["method"])}
-                >
-                  <option>Cash</option>
-                  <option>Card</option>
-                  <option>Bank Transfer</option>
-                  <option>Other</option>
-                </Select>
-              </Field>*/}
-              <Field label="Transaction Reference">
-                <input placeholder="Receipt, card or bank reference" />
-              </Field>
-              <Field label="Notes" wide>
-                <textarea placeholder="Optional payment notes..." />
-              </Field>
-            </div>
-            {amount > 0 && amount < remaining && (
+            {!loading && !outstanding.length ? (
               <div className="partial-payment-note">
-                <CircleDollarSign size={14} /> Partial payment: {lkr(remaining - amount)} will
-                remain outstanding.
+                <CheckCircle2 size={14} /> No outstanding invoices — every invoice is fully paid.
               </div>
-            )}
-            {amount === remaining && (
-              <div className="inline-success">
-                <CheckCircle2 size={14} /> This payment will fully settle the invoice.
-              </div>
+            ) : (
+              <>
+                <div className="form-grid">
+                  <Field label="Customer" required>
+                    <Select
+                      value={chosenInvoice?.customerId ?? ""}
+                      disabled={!outstanding.length}
+                      change={(e) => {
+                        const match = outstanding.find((x) => x.customerId === e.target.value);
+                        if (match) chooseInvoice(match.numericId);
+                      }}
+                    >
+                      {!customers.length && <option value="">No outstanding invoices</option>}
+                      {customers.map((x) => (
+                        <option value={x.id} key={x.id}>
+                          {x.name}
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
+                  <Field label="Invoice" required>
+                    <Select
+                      value={chosenInvoice?.numericId ?? ""}
+                      disabled={!outstanding.length}
+                      change={(e) => chooseInvoice(e.target.value)}
+                    >
+                      {!outstanding.length && <option value="">No outstanding invoices</option>}
+                      {outstanding.map((x) => (
+                        <option value={x.numericId} key={x.numericId}>
+                          {x.id} — {x.customer} ({lkr(x.balance)} due)
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
+                </div>
+                {chosenInvoice && (
+                  <div className="invoice-balance-strip">
+                    <div>
+                      <span>Invoice Total</span>
+                      <b>{lkr(chosenInvoice.total)}</b>
+                    </div>
+                    <div>
+                      <span>Amount Paid</span>
+                      <b className="paid-copy">{lkr(chosenInvoice.paid)}</b>
+                    </div>
+                    <div>
+                      <span>Remaining Balance</span>
+                      <strong>{lkr(chosenInvoice.balance)}</strong>
+                    </div>
+                  </div>
+                )}
+              </>
             )}
           </section>
+          {chosenInvoice && (
+            <section className="form-card">
+              <div className="form-card-title">
+                <span>
+                  <Banknote size={19} />
+                </span>
+                <div>
+                  <h3>Payment Information</h3>
+                  <p>Enter the amount, method and transaction details.</p>
+                </div>
+              </div>
+              <div className="form-grid form-grid-3">
+                <Field label="Payment Date" required>
+                  <DateInput required value={formDate} onChange={setFormDate} />
+                </Field>
+                <Field label="Amount Paid (LKR)" required>
+                  <input
+                    required
+                    type="number"
+                    min="0.01"
+                    step="0.01"
+                    max={remaining}
+                    value={amount}
+                    onChange={(e) => setAmount(Number(e.target.value))}
+                  />
+                </Field>
+                <Field label="Payment Method" required>
+                  <Select
+                    value={paymentMethod}
+                    change={(e) => setPaymentMethod(e.target.value as PaymentMethodCode)}
+                  >
+                    {PAYMENT_METHODS.map((x) => (
+                      <option value={x.value} key={x.value}>
+                        {x.label}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+                <Field label="Transaction Reference">
+                  <input
+                    value={reference}
+                    onChange={(e) => setReference(e.target.value)}
+                    placeholder="Receipt, card or bank reference"
+                  />
+                </Field>
+                <Field label="Notes" wide>
+                  <textarea
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    placeholder="Optional payment notes..."
+                  />
+                </Field>
+              </div>
+              {amount > 0 && amount < remaining && (
+                <div className="partial-payment-note">
+                  <CircleDollarSign size={14} /> Partial payment: {lkr(remaining - amount)} will
+                  remain outstanding.
+                </div>
+              )}
+              {amount > 0 && amount >= remaining && (
+                <div className="inline-success">
+                  <CheckCircle2 size={14} /> This payment will fully settle the invoice.
+                </div>
+              )}
+            </section>
+          )}
           <div className="form-actions">
             <button type="button" onClick={() => setMode("list")}>
               Cancel
             </button>
-            {/*<button className="primary-action" type="submit">
-              <Banknote size={15} /> Record Payment
-            </button>*/}
+            {chosenInvoice && (
+              <button className="primary-action" type="submit" disabled={saving}>
+                <Banknote size={15} /> Record Payment
+              </button>
+            )}
           </div>
         </form>
-        {confirm && (
+        {confirm && chosenInvoice && (
           <PaymentConfirm
-            invoice={invoice}
+            invoice={chosenInvoice}
             amount={amount}
-            method={paymentMethod}
+            method={PAYMENT_METHODS.find((x) => x.value === paymentMethod)?.label ?? "Cash"}
+            saving={saving}
             close={() => setConfirm(false)}
             save={save}
           />
@@ -328,7 +446,10 @@ export default function Payments({
       </main>
     );
 
-  if (mode === "details")
+  if (mode === "details" && selected) {
+    const history = selected.invoice
+      ? payments.filter((p) => p.invoices.some((i) => i.id === selected.invoice))
+      : [selected];
     return (
       <main className="dashboard repair-page finance-page">
         <div className="repair-subheader detail-header no-print">
@@ -338,7 +459,7 @@ export default function Payments({
           <div>
             <span>Payments / {selected.id}</span>
             <h2>
-              {selected.id} <PaymentStatus status={selected.status} />
+              {selected.id} <PaymentStatus status={selected.status} label={selected.statusLabel} />
             </h2>
             <p>
               Received {selected.date} · {selected.customer}
@@ -357,7 +478,11 @@ export default function Payments({
           <header>
             <div>
               <span className={systemLogo ? "receipt-logo has-logo" : "receipt-logo"}>
-                {systemLogo ? <img src={systemLogo} alt="Garage logo" className="receipt-logo-img" /> : <ReceiptText size={23} />}
+                {systemLogo ? (
+                  <img src={systemLogo} alt="Garage logo" className="receipt-logo-img" />
+                ) : (
+                  <ReceiptText size={23} />
+                )}
               </span>
               <div>
                 <h3>{businessName}</h3>
@@ -384,23 +509,28 @@ export default function Payments({
             <div>
               <span>Payment Date</span>
               <b>{selected.date}</b>
-              <small>Recorded by {businessName}</small>
+              <small>Recorded by {selected.receivedBy || businessName}</small>
             </div>
             <div>
               <span>Invoice Number</span>
-              <b>{selected.invoice}</b>
-              <small>Customer invoice</small>
+              <b>{selected.invoice || "Unallocated"}</b>
+              <small>
+                {selected.invoiceType || "Customer invoice"}
+                {selected.invoiceStatusLabel ? ` · ${selected.invoiceStatusLabel}` : ""}
+              </small>
             </div>
-            {/*<div>
+            <div>
               <span>Payment Method</span>
-              <b>{selected.method}</b>
-              <small>{selected.reference}</small>
-            </div>*/}
+              <b>{selected.methodLabel}</b>
+              <small>
+                {selected.paymentTypeLabel} · {selected.reference || "No reference"}
+              </small>
+            </div>
           </section>
           <div className="receipt-summary">
             <div>
               <span>Invoice Total</span>
-              <b>{lkr(selected.invoice === "INV-2099" ? 40000 : selected.amount)}</b>
+              <b>{lkr(selected.invoiceTotal)}</b>
             </div>
             <div>
               <span>Payment Amount</span>
@@ -408,7 +538,7 @@ export default function Payments({
             </div>
             <div>
               <span>Remaining Balance</span>
-              <strong>{lkr(selected.invoice === "INV-2099" ? 15000 : 0)}</strong>
+              <strong>{lkr(selected.invoiceBalance)}</strong>
             </div>
           </div>
           <footer>
@@ -427,7 +557,7 @@ export default function Payments({
           <div className="repair-table-heading">
             <div>
               <h3>Invoice Payment History</h3>
-              <p>All payments recorded against {selected.invoice}</p>
+              <p>All payments recorded against {selected.invoice || selected.id}</p>
             </div>
           </div>
           <table className="customer-history-table">
@@ -442,29 +572,31 @@ export default function Payments({
               </tr>
             </thead>
             <tbody>
-              <tr>
-                <td>
-                  <button className="inventory-code">{selected.id}</button>
-                </td>
-                <td>{selected.date}</td>
-                <td>{selected.method}</td>
-                <td>{selected.reference}</td>
-                <td>
-                  <b className="paid-copy">{lkr(selected.amount)}</b>
-                </td>
-                <td>
-                  <PaymentStatus status={selected.status} />
-                </td>
-              </tr>
+              {history.map((payment) => (
+                <tr key={payment.numericId}>
+                  <td>
+                    <button className="inventory-code" onClick={() => openDetails(payment)}>
+                      {payment.id}
+                    </button>
+                  </td>
+                  <td>{payment.date}</td>
+                  <td>{payment.methodLabel}</td>
+                  <td>{payment.reference || "—"}</td>
+                  <td>
+                    <b className="paid-copy">{lkr(payment.amount)}</b>
+                  </td>
+                  <td>
+                    <PaymentStatus status={payment.status} label={payment.statusLabel} />
+                  </td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </section>
       </main>
     );
+  }
 
-  const received = payments
-    .filter((x) => x.status === "Completed")
-    .reduce((s, x) => s + x.amount, 0);
   return (
     <main className="dashboard repair-page finance-page">
       <div className="repair-header">
@@ -472,16 +604,40 @@ export default function Payments({
           <h2>Payments Management</h2>
           <p>Record customer collections and review invoice payment history.</p>
         </div>
-        {/*<button className="new-job-button" onClick={() => setMode("form")}>
+        <button className="new-job-button" onClick={openForm}>
           <Banknote size={16} /> Record Payment
-        </button>*/}
+        </button>
       </div>
       <section className="repair-summary">
         {[
-          ["Total Payments Received", lkr(received), "This month", CircleDollarSign, "blue"],
-          ["Outstanding Amount", lkr(132500), "Across unpaid invoices", CreditCard, "orange"],
-          ["Partial Payments", 3, "Invoices with balances", WalletCards, "violet"],
-          ["Today's Collections", lkr(94900), "3 payments today", Banknote, "green"],
+          [
+            "Total Payments Received",
+            lkr(summary?.totalReceived ?? 0),
+            `${summary?.monthPaymentCount ?? 0} payments this month · ${summary?.directSaleCount ?? 0} direct sale`,
+            CircleDollarSign,
+            "blue",
+          ],
+          [
+            "Outstanding Amount",
+            lkr(summary?.outstandingAmount ?? 0),
+            `${summary?.outstandingInvoiceCount ?? 0} invoices with balances`,
+            CreditCard,
+            "orange",
+          ],
+          [
+            "Partial Payments",
+            summary?.partialPaymentCount ?? 0,
+            `${summary?.partialInvoiceCount ?? 0} invoices still carrying a balance`,
+            WalletCards,
+            "violet",
+          ],
+          [
+            "Today's Collections",
+            lkr(summary?.todayCollections ?? 0),
+            `${summary?.todayCount ?? 0} payments today`,
+            Banknote,
+            "green",
+          ],
         ].map(([a, b, c, I, t]) => {
           const Icon = I as typeof Banknote;
           return (
@@ -512,7 +668,7 @@ export default function Payments({
             label="Date"
             value={date}
             set={setDate}
-            options={["This Month", "Today", "This Week", "Last Month"]}
+            options={["All Dates", "This Month", "Today", "This Week", "Last Month"]}
           />
           <FilterSelect
             label="Customer"
@@ -520,12 +676,12 @@ export default function Payments({
             set={setCustomer}
             options={["All Customers", ...new Set(payments.map((x) => x.customer))]}
           />
-          {/*<FilterSelect
+          <FilterSelect
             label="Payment Method"
             value={method}
             set={setMethod}
-            options={["All Methods", "Cash", "Card", "Bank Transfer", "Other"]}
-          />*/}
+            options={["All Methods", ...PAYMENT_METHODS.map((x) => x.label)]}
+          />
           <FilterSelect
             label="Status"
             value={status}
@@ -536,7 +692,7 @@ export default function Payments({
             className="filter-button"
             onClick={() => {
               setSearch("");
-              setDate("This Month");
+              setDate("All Dates");
               setCustomer("All Customers");
               setMethod("All Methods");
               setStatus("All Statuses");
@@ -545,10 +701,48 @@ export default function Payments({
             <Filter size={15} />
           </button>
         </div>
+        <div className="payment-method-strip">
+          <div className="payment-method-strip-head">
+            <span>
+              <WalletCards size={14} /> All Payment Methods
+            </span>
+            <small>All-time collections across every payment source</small>
+          </div>
+          <div className="payment-method-chips">
+            {(
+              summary?.methods ??
+              PAYMENT_METHODS.map((x) => ({
+                method: x.value,
+                label: x.label,
+                amount: 0,
+                count: 0,
+              }))
+            ).map((item) => (
+              <button
+                key={item.method}
+                type="button"
+                className={method === item.label ? "payment-method-chip active" : "payment-method-chip"}
+                onClick={() => setMethod(method === item.label ? "All Methods" : item.label)}
+              >
+                <PaymentMethodIcon method={item.method} />
+                <span>
+                  <b>{item.label}</b>
+                  <small>{item.count} payments</small>
+                </span>
+                <strong>{lkr(item.amount)}</strong>
+              </button>
+            ))}
+          </div>
+        </div>
         <div className="repair-table-heading">
           <div>
             <h3>Payment Register</h3>
-            <p>Showing {filtered.length} customer payments</p>
+            <p>
+              Showing {filtered.length} of {payments.length} payments
+              {customer !== "All Customers" || method !== "All Methods"
+                ? " after filters"
+                : ""}
+            </p>
           </div>
         </div>
         <div className="table-scroll">
@@ -559,7 +753,7 @@ export default function Payments({
                 <th>Date</th>
                 <th>Customer</th>
                 <th>Invoice ID</th>
-                {/*<th>Payment Method</th>*/}
+                <th>Payment Method</th>
                 <th>Amount</th>
                 <th>Reference</th>
                 <th>Status</th>
@@ -568,7 +762,7 @@ export default function Payments({
             </thead>
             <tbody>
               {filtered.map((p) => (
-                <tr key={p.id}>
+                <tr key={p.numericId}>
                   <td>
                     <button className="inventory-code" onClick={() => openDetails(p)}>
                       {p.id}
@@ -580,33 +774,30 @@ export default function Payments({
                     <small>{p.phone}</small>
                   </td>
                   <td>
-                    <button className="inventory-code">{p.invoice}</button>
+                    <button className="inventory-code">{p.invoice || "—"}</button>
+                    {p.invoiceType && <small className="payment-source">{p.invoiceType}</small>}
                   </td>
-                  {/*<td>
-                    <span className="method-badge">
-                      {p.method === "Bank Transfer" ? (
-                        <Landmark size={13} />
-                      ) : (
-                        <CreditCard size={13} />
-                      )}{" "}
-                      {p.method}
-                    </span>
-                  </td>*/}
+                  <td>
+                    <PaymentMethodBadge method={p.method} label={p.methodLabel} />
+                  </td>
                   <td>
                     <b className="paid-copy">{lkr(p.amount)}</b>
+                    <small className={`payment-type ${p.paymentType.toLowerCase()}`}>
+                      {p.paymentTypeLabel}
+                    </small>
                   </td>
-                  <td>{p.reference}</td>
+                  <td>{p.reference || "—"}</td>
                   <td>
-                    <PaymentStatus status={p.status} />
+                    <PaymentStatus status={p.status} label={p.statusLabel} />
                   </td>
                   <td className="action-cell">
                     <button
                       className="row-menu"
-                      onClick={() => setMenu(menu === p.id ? null : p.id)}
+                      onClick={() => setMenu(menu === p.numericId ? null : p.numericId)}
                     >
                       <MoreHorizontal size={17} />
                     </button>
-                    {menu === p.id && (
+                    {menu === p.numericId && (
                       <div className="job-actions-menu">
                         <button onClick={() => openDetails(p)}>
                           <Eye size={14} /> View Payment
@@ -626,8 +817,14 @@ export default function Payments({
                 <tr>
                   <td colSpan={9} className="no-jobs">
                     <ReceiptText size={24} />
-                    <b>No payments found</b>
-                    <span>Try changing or resetting the filters.</span>
+                    <b>
+                      {loading
+                        ? "Loading payments…"
+                        : loadError
+                          ? "Unable to load payments"
+                          : "No payments found"}
+                    </b>
+                    <span>{loadError || "Try changing or resetting the filters."}</span>
                   </td>
                 </tr>
               )}
@@ -641,14 +838,44 @@ export default function Payments({
           <div>
             <button disabled>‹</button>
             <button className="active">1</button>
-            <button>2</button>
-            <button>›</button>
+            <button disabled>›</button>
           </div>
         </div>
       </section>
     </main>
   );
 }
+
+function PaymentMethodIcon({ method }: { method: PaymentMethodCode }) {
+  switch (method) {
+    case "CASH":
+      return <Banknote size={13} />;
+    case "CARD":
+      return <CreditCard size={13} />;
+    case "BANK_TRANSFER":
+      return <Landmark size={13} />;
+    case "CHEQUE":
+      return <FileText size={13} />;
+    default:
+      return <WalletCards size={13} />;
+  }
+}
+
+function PaymentMethodBadge({
+  method,
+  label,
+}: {
+  method: PaymentMethodCode;
+  label: string;
+}) {
+  return (
+    <span className="method-badge">
+      <PaymentMethodIcon method={method} />
+      {label}
+    </span>
+  );
+}
+
 function Field({
   label,
   required,
@@ -669,24 +896,28 @@ function Field({
     </label>
   );
 }
+
 function Select({
   value,
   change,
+  disabled,
   children,
 }: {
   value: string;
   change: React.ChangeEventHandler<HTMLSelectElement>;
+  disabled?: boolean;
   children: React.ReactNode;
 }) {
   return (
     <span className="job-select-wrap">
-      <select value={value} onChange={change}>
+      <select value={value} onChange={change} disabled={disabled}>
         {children}
       </select>
       <ChevronDown size={14} />
     </span>
   );
 }
+
 function FilterSelect({
   label,
   value,
@@ -710,24 +941,29 @@ function FilterSelect({
     </label>
   );
 }
-function PaymentStatus({ status }: { status: Payment["status"] }) {
+
+function PaymentStatus({ status, label }: { status: string; label?: string }) {
+  const tone = status === "COMPLETED" ? "active" : status === "PENDING" ? "pending" : "rejected";
   return (
-    <span className={`entity-status ${status === "Completed" ? "active" : status.toLowerCase()}`}>
+    <span className={`entity-status ${tone}`}>
       <i />
-      {status}
+      {label ?? status}
     </span>
   );
 }
+
 function PaymentConfirm({
   invoice,
   amount,
   method,
+  saving,
   close,
   save,
 }: {
-  invoice: Invoice;
+  invoice: OutstandingInvoiceApi;
   amount: number;
   method: string;
+  saving: boolean;
   close: () => void;
   save: () => void;
 }) {
@@ -746,11 +982,15 @@ function PaymentConfirm({
         </p>
         <div className="confirm-total">
           <span>Balance after payment</span>
-          <strong>{lkr(invoice.total - invoice.paid - amount)}</strong>
+          <strong>{lkr(invoice.balance - amount)}</strong>
         </div>
         <div className="modal-actions">
-          <button onClick={close}>Review</button>
-          <button onClick={save}>Confirm Payment</button>
+          <button onClick={close} disabled={saving}>
+            Review
+          </button>
+          <button onClick={save} disabled={saving}>
+            {saving ? "Saving…" : "Confirm Payment"}
+          </button>
         </div>
       </div>
     </div>

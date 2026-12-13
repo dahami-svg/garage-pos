@@ -48,7 +48,7 @@ function paymentMethodLabel(value: string | null | undefined): string {
   }
 }
 
-function paymentMethodCode(value: unknown): PaymentMethod {
+export function paymentMethodCode(value: unknown): PaymentMethod {
   const raw = String(value ?? "CASH")
     .trim()
     .toUpperCase()
@@ -217,7 +217,7 @@ async function nextInvoiceCode(tx: Tx): Promise<string> {
   }
 }
 
-async function nextPaymentCode(tx: Tx): Promise<string> {
+export async function nextPaymentCode(tx: Tx): Promise<string> {
   const max = await tx.payments.aggregate({ _max: { id: true } });
   let n = Number(max?._max?.id ?? 0) + 1;
   for (;;) {
@@ -470,6 +470,7 @@ export async function createInvoiceForSale(
   tx: Tx,
   sale: {
     id: bigint;
+    sale_code?: string | null;
     customer_id: bigint | null;
     sale_date: Date;
     subtotal: number;
@@ -502,6 +503,7 @@ export async function createInvoiceForSale(
       : paid > 0
         ? "PARTIAL"
         : "UNPAID";
+  const method = paymentMethodCode(sale.payment_method ?? "CASH");
   const invoice = await tx.invoices.create({
     data: {
       invoice_code: invoiceCode,
@@ -512,7 +514,7 @@ export async function createInvoiceForSale(
       vehicle_number: null,
       invoice_date: sale.sale_date,
       due_date: null,
-      payment_method: sale.payment_method ?? null,
+      payment_method: method,
       subtotal: round2(sale.subtotal),
       discount: round2(sale.discount),
       additional_charges: 0,
@@ -536,6 +538,35 @@ export async function createInvoiceForSale(
         quantity: item.quantity,
         unit_price: item.unitPrice,
         subtotal: item.subtotal,
+      },
+    });
+  }
+
+  // Counter/direct sales that are paid on the spot must appear in the Payments
+  // register just like invoice payments. Record the receipt and its allocation
+  // in the same transaction that creates the invoice.
+  if (paid > 0) {
+    const paymentCode = await nextPaymentCode(tx);
+    const reference = sale.sale_code?.trim() || invoiceCode;
+    const payment = await tx.payments.create({
+      data: {
+        payment_code: paymentCode,
+        customer_id: sale.customer_id,
+        payment_date: sale.sale_date,
+        amount: paid,
+        payment_method: method as any,
+        payment_status: "COMPLETED",
+        reference_number: reference,
+        notes: `Direct sale payment for ${reference}`,
+        received_by: userId ?? null,
+      },
+    });
+
+    await tx.payment_allocations.create({
+      data: {
+        payment_id: payment.id,
+        invoice_id: invoice.id,
+        allocated_amount: paid,
       },
     });
   }

@@ -259,3 +259,88 @@ export type SaleApi = {
   notes: string;
   items: SaleItemApi[];
 };
+
+export type PaymentMethodCode = "CASH" | "CARD" | "BANK_TRANSFER" | "CHEQUE" | "OTHER";
+
+/** Invoice summary attached to a payment, or offered in the payment form. */
+export type OutstandingInvoiceApi = {
+  numericId: string;
+  id: string;
+  code: string;
+  customerId: string;
+  customer: string;
+  phone: string;
+  vehicle: string;
+  date: string;
+  dateInput: string;
+  dueDate: string;
+  total: number;
+  paid: number;
+  balance: number;
+  status: string;
+  statusLabel: string;
+  type: string;
+  typeLabel: string;
+};
+
+export type PaymentInvoiceApi = OutstandingInvoiceApi & {
+  allocatedAmount: number;
+};
+
+export type PaymentApi = {
+  numericId: string;
+  id: string;
+  date: string;
+  dateInput: string;
+  dateTime: string;
+  createdAt: string;
+  customerId: string;
+  customer: string;
+  phone: string;
+  method: PaymentMethodCode;
+  methodLabel: string;
+  amount: number;
+  reference: string;
+  status: string;
+  statusLabel: string;
+  notes: string;
+  receivedBy: string;
+  paymentType: "FULL" | "PARTIAL";
+  paymentTypeLabel: string;
+  invoiceId: string;
+  invoice: string;
+  invoiceType: string;
+  invoiceTotal: number;
+  invoicePaid: number;
+  invoiceBalance: number;
+  invoiceStatus: string;
+  invoiceStatusLabel: string;
+  invoices: PaymentInvoiceApi[];
+  /** True when the row is derived from a paid invoice/sale without a payment row. */
+  isSynthetic?: boolean;
+  source?: "INVOICE" | "SALE";
+};
+
+export type PaymentMethodSummaryApi = {
+  method: PaymentMethodCode;
+  label: string;
+  amount: number;
+  count: number;
+};
+
+export type PaymentsSummaryApi = {
+  totalReceived: number;
+  allTimeReceived: number;
+  monthPaymentCount: number;
+  outstandingAmount: number;
+  outstandingInvoiceCount: number;
+  partialInvoiceCount: number;
+  unpaidInvoiceCount: number;
+  todayCollections: number;
+  todayCount: number;
+  totalPayments: number;
+  directSaleAmount: number;
+  directSaleCount: number;
+  partialPaymentCount: number;
+  methods: PaymentMethodSummaryApi[];
+};
