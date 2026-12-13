@@ -479,5 +479,5 @@ function WrenchIcon({
       <path d="M15.5 8.5l-3-3 1.414-1.414 3 3z" />
     </svg>
   );
-  {/*haloo */}
+  {/*haloo haloo */ }
 }
