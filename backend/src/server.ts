@@ -2,6 +2,7 @@
 import authRoutes from "./routes/auth.routes";
 import attendanceRoutes from "./routes/attendance.routes";
 import customerRoutes from "./routes/customer.routes";
+import dashboardRoutes from "./routes/dashboard.routes";
 import employeeRoutes from "./routes/employee.routes";
 import inventoryRoutes from "./routes/inventory.routes";
 import paymentRoutes from "./routes/payment.routes";
@@ -48,6 +49,7 @@ app.use(cookieParser());
 app.use("/api/auth", authRoutes);
 app.use("/api/attendances", attendanceRoutes);
 app.use("/api/customers", customerRoutes);
+app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/employees", employeeRoutes);
 app.use("/api/inventory", inventoryRoutes);
 app.use("/api/payments", paymentRoutes);

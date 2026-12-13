@@ -95,174 +95,125 @@ const navItems: { label: string; icon: Icon; permission: string }[] = [
   { label: "Settings", icon: Settings, permission: NAV_PERMISSIONS.Settings },
 ];
 
-const summaryCards = [
-  {
-    label: "Today's Revenue",
-    value: "LKR 85,000",
-    note: "12.5% from yesterday",
-    trend: "up",
-    icon: CircleDollarSign,
-    color: "blue",
-  },
-  {
-    label: "Pending Payments",
-    value: "LKR 125,000",
-    note: "8 invoices pending",
-    icon: CreditCard,
-    color: "orange",
-  },
-  {
-    label: "Active Jobs",
-    value: "18",
-    note: "5 due today",
-    icon: Wrench,
-    color: "violet",
-  },
-  {
-    label: "Vehicles Received Today",
-    value: "12",
-    note: "3 more than yesterday",
-    trend: "up",
-    icon: Car,
-    color: "cyan",
-  },
-  {
-    label: "Low Stock Items",
-    value: "8",
-    note: "Requires attention",
-    icon: AlertTriangle,
-    color: "red",
-  },
-  {
-    label: "Completed Jobs",
-    value: "7",
-    note: "2 awaiting delivery",
-    icon: ClipboardCheck,
-    color: "green",
-  },
-];
+/* ----------------------------- dashboard types ---------------------------- */
 
-const statusItems = [
-  { label: "Received", count: 5, color: "#3b82f6" },
-  { label: "Inspection", count: 3, color: "#8b5cf6" },
-  { label: "Waiting for Approval", count: 4, color: "#f59e0b" },
-  { label: "In Progress", count: 8, color: "#2563eb" },
-  { label: "Waiting for Parts", count: 3, color: "#ef4444" },
-  { label: "Completed", count: 7, color: "#10b981" },
-  { label: "Delivered", count: 12, color: "#64748b" },
-  { label: "Cancelled", count: 1, color: "#94a3b8" },
-];
+const API_URL = "http://localhost:5000/api";
 
-const jobs = [
-  {
-    id: "JOB-1048",
-    customer: "Nimal Perera",
-    phone: "077 234 8891",
-    vehicle: "CAA-4587",
-    type: "Toyota Prius",
-    mechanic: "Kasun Silva",
-    initials: "KS",
-    status: "In Progress",
-    cost: "LKR 42,500",
-  },
-  {
-    id: "JOB-1047",
-    customer: "Sachini Fernando",
-    phone: "071 680 2240",
-    vehicle: "WP CAB-9214",
-    type: "Honda Vezel",
-    mechanic: "Ruwan Jayasuriya",
-    initials: "RJ",
-    status: "Inspection",
-    cost: "LKR 18,000",
-  },
-  {
-    id: "JOB-1046",
-    customer: "M. A. Traders",
-    phone: "011 284 9022",
-    vehicle: "WP NC-6732",
-    type: "Isuzu Elf",
-    mechanic: "Dinesh Kumara",
-    initials: "DK",
-    status: "Waiting for Parts",
-    cost: "LKR 86,750",
-  },
-  {
-    id: "JOB-1045",
-    customer: "Tharindu Wijesinghe",
-    phone: "076 445 1098",
-    vehicle: "BGL-8031",
-    type: "Suzuki Wagon R",
-    mechanic: "Kasun Silva",
-    initials: "KS",
-    status: "Waiting for Approval",
-    cost: "LKR 27,200",
-  },
-  {
-    id: "JOB-1044",
-    customer: "Fathima Rizna",
-    phone: "075 330 8677",
-    vehicle: "KX-1945",
-    type: "Nissan X-Trail",
-    mechanic: "Ajith Fernando",
-    initials: "AF",
-    status: "Completed",
-    cost: "LKR 54,900",
-  },
-];
+type DashboardPeriod = "Daily" | "Weekly" | "Monthly";
 
-const lowStock = [
-  { part: "Toyota Oil Filter", code: "TOF-041", condition: "New", quantity: 2, max: 15 },
-  { part: "Brake Pad Set – Aqua", code: "BPA-102", condition: "New", quantity: 3, max: 12 },
-  { part: "Vezel AC Compressor", code: "VAC-230", condition: "Reconditioned", quantity: 1, max: 5 },
-  { part: "Wagon R Lower Arm", code: "WLA-089", condition: "Reconditioned", quantity: 2, max: 8 },
-];
+type DashboardChart = { labels: string[]; values: number[]; total: number };
 
-const transactions = [
-  {
-    invoice: "INV-2098",
-    customer: "Fathima Rizna",
-    date: "24/05/2026",
-    amount: "LKR 54,900",
-    status: "Paid",
-  },
-  {
-    invoice: "INV-2097",
-    customer: "Lanka Fresh Foods",
-    date: "24/05/2026",
-    amount: "LKR 32,500",
-    status: "Partial",
-  },
-  {
-    invoice: "INV-2096",
-    customer: "Chamika Dias",
-    date: "23/05/2026",
-    amount: "LKR 21,800",
-    status: "Paid",
-  },
-  {
-    invoice: "INV-2095",
-    customer: "S. M. Holdings",
-    date: "23/05/2026",
-    amount: "LKR 68,000",
-    status: "Pending",
-  },
-];
-
-const chartData = {
-  Daily: {
-    labels: ["18 May", "19 May", "20 May", "21 May", "22 May", "23 May", "24 May"],
-    values: [42, 61, 48, 73, 62, 96, 85],
-  },
-  Weekly: {
-    labels: ["Week 1", "Week 2", "Week 3", "Week 4", "Week 5", "Week 6", "Week 7"],
-    values: [290, 380, 345, 470, 410, 525, 560],
-  },
-  Monthly: {
-    labels: ["Nov", "Dec", "Jan", "Feb", "Mar", "Apr", "May"],
-    values: [1100, 1250, 1190, 1380, 1510, 1420, 1680],
-  },
+type DashboardSummary = {
+  todayRevenue: number;
+  yesterdayRevenue: number;
+  revenueChangePct: number | null;
+  pendingPayments: number;
+  pendingInvoices: number;
+  activeJobs: number;
+  activeDueToday: number;
+  completedJobs: number;
+  completedAwaitingDelivery: number;
+  vehiclesToday: number;
+  vehiclesYesterday: number;
+  lowStockItems: number;
+  outOfStockItems: number;
+  todayInvoices: number;
 };
+
+type DashboardStatusItem = { label: string; count: number; color: string };
+
+type DashboardJob = {
+  id: string;
+  numericId: string;
+  customer: string;
+  phone: string;
+  vehicle: string;
+  type: string;
+  mechanic: string;
+  initials: string;
+  status: string;
+  statusCode: string;
+  cost: number;
+  createdAt: string;
+};
+
+type DashboardLowStockItem = {
+  id: string;
+  part: string;
+  code: string;
+  condition: string;
+  quantity: number;
+  minimum: number;
+};
+
+type DashboardTransaction = {
+  id: string;
+  numericId: string;
+  invoice: string;
+  customer: string;
+  date: string;
+  amount: number;
+  paid: number;
+  status: string;
+};
+
+type DashboardPayload = {
+  generatedAt: string;
+  summary: DashboardSummary;
+  revenue: Record<DashboardPeriod, DashboardChart>;
+  jobStatus: { total: number; active: number; items: DashboardStatusItem[] };
+  recentJobs: DashboardJob[];
+  lowStock: DashboardLowStockItem[];
+  transactions: DashboardTransaction[];
+};
+
+type SummaryCard = {
+  label: string;
+  value: string;
+  note: string;
+  trend?: "up" | "down";
+  icon: Icon;
+  color: string;
+};
+
+const EMPTY_CHART: DashboardChart = { labels: [], values: [], total: 0 };
+
+const EMPTY_DASHBOARD: DashboardPayload = {
+  generatedAt: "",
+  summary: {
+    todayRevenue: 0,
+    yesterdayRevenue: 0,
+    revenueChangePct: null,
+    pendingPayments: 0,
+    pendingInvoices: 0,
+    activeJobs: 0,
+    activeDueToday: 0,
+    completedJobs: 0,
+    completedAwaitingDelivery: 0,
+    vehiclesToday: 0,
+    vehiclesYesterday: 0,
+    lowStockItems: 0,
+    outOfStockItems: 0,
+    todayInvoices: 0,
+  },
+  revenue: { Daily: EMPTY_CHART, Weekly: EMPTY_CHART, Monthly: EMPTY_CHART },
+  jobStatus: { total: 0, active: 0, items: [] },
+  recentJobs: [],
+  lowStock: [],
+  transactions: [],
+};
+
+const lkr = (value: number) => `LKR ${Math.round(value).toLocaleString("en-LK")}`;
+const count = (value: number) => Math.round(value).toLocaleString("en-LK");
+
+const todayLabel = () =>
+  new Date().toLocaleDateString("en-GB", {
+    weekday: "long",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
+
 
 const quickActions: { label: string; icon: Icon; primary?: boolean }[] = [
   { label: "New Repair Job", icon: Wrench, primary: true },
@@ -291,15 +242,41 @@ function StatusBadge({ status }: { status: string }) {
   );
 }
 
-function RevenueChart({ period }: { period: keyof typeof chartData }) {
-  const { labels, values } = chartData[period];
-  const max = Math.max(...values) * 1.15;
-  const scale = period === "Monthly" ? 500 : period === "Weekly" ? 150 : 25;
+function RevenueChart({
+  period,
+  labels,
+  values,
+}: {
+  period: DashboardPeriod;
+  labels: string[];
+  values: number[];
+}) {
+  // Chart geometry uses LKR thousands so the axis stays readable.
+  const thousands = values.map((value) => value / 1000);
+  const peak = Math.max(...thousands, 1);
+  const max = peak * 1.15;
   const barWidth = 48;
-  const totalWidth = 720;
   const chartWidth = 648;
   const startX = 52;
-  const gap = (chartWidth - (values.length * barWidth)) / (values.length - 1);
+  const gap =
+    values.length > 1 ? (chartWidth - values.length * barWidth) / (values.length - 1) : barWidth;
+
+  const axisLabel = (thousandValue: number) => {
+    if (thousandValue <= 0) return "0";
+    if (thousandValue >= 1000) {
+      const millions = thousandValue / 1000;
+      return `${millions >= 10 ? Math.round(millions) : millions.toFixed(1)}M`;
+    }
+    return `${Math.round(thousandValue)}K`;
+  };
+
+  if (!values.length) {
+    return (
+      <div className="chart-wrap chart-empty">
+        <p>No revenue recorded for this period yet.</p>
+      </div>
+    );
+  }
 
   return (
     <div className="chart-wrap">
@@ -316,18 +293,18 @@ function RevenueChart({ period }: { period: keyof typeof chartData }) {
         </defs>
         {[0, 1, 2, 3, 4].map((i) => {
           const y = 40 + i * 43.75;
-          const value = Math.round((max - (i * max) / 4) / scale) * scale;
+          const value = (max * (4 - i)) / 4;
           return (
             <g key={i}>
               <line x1="42" x2="690" y1={y} y2={y} stroke="#e7ebf2" strokeDasharray="4 5" />
               <text x="32" y={y + 4} textAnchor="end" className="axis-label">
-                {value === 0 ? "0" : `${value}K`}
+                {axisLabel(value)}
               </text>
             </g>
           );
         })}
         {values.map((value, i) => {
-          const barHeight = (value / max) * 175;
+          const barHeight = value > 0 ? Math.max(3, (thousands[i] / max) * 175) : 0;
           const x = startX + i * (barWidth + gap);
           const y = 215 - barHeight;
           return (
@@ -341,7 +318,7 @@ function RevenueChart({ period }: { period: keyof typeof chartData }) {
                 fill="url(#barGradient)"
                 className="transition-all duration-200 hover:fill-[url(#barGradientHover)]"
               >
-                <title>{`${labels[i]}: ${value}K LKR`}</title>
+                <title>{`${labels[i]}: ${lkr(value)}`}</title>
               </rect>
               <text x={x + barWidth / 2} y="244" textAnchor="middle" className="axis-label">
                 {labels[i]}
@@ -375,7 +352,7 @@ function App({
 }) {
   const [activePage, setActivePage] = useState("Dashboard");
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [period, setPeriod] = useState<keyof typeof chartData>("Daily");
+  const [period, setPeriod] = useState<DashboardPeriod>("Daily");
   const [search, setSearch] = useState("");
   const [globalSearch, setGlobalSearch] = useState("");
   const [dateRange, setDateRange] = useState("Today");
@@ -386,6 +363,12 @@ function App({
   const [systemLogo, setSystemLogo] = useState("");
   const [systemBusinessName, setSystemBusinessName] = useState("CHAMAL AUTO PARTS");
   const [repairJobsStartCreate, setRepairJobsStartCreate] = useState(false);
+
+  // Live dashboard data loaded from the backend.
+  const [dashboard, setDashboard] = useState<DashboardPayload | null>(null);
+  const [dashboardLoading, setDashboardLoading] = useState(true);
+  const [dashboardError, setDashboardError] = useState("");
+  const [lastLoadedAt, setLastLoadedAt] = useState<string>("");
 
   useEffect(() => {
     async function loadSystemSettings() {
@@ -467,14 +450,14 @@ function App({
   const canSeeRevenue = canAny("sales.view", "reports.view");
   const canSeeJobs = can("repairs.view");
   const canSeeInventory = can("inventory.view");
-  const canSeePayments = can("payments.view");
+  const canSeePayments = canAny("payments.view", "sales.view");
 
   const summaryCardAllowed = (label: string) => {
     switch (label) {
       case "Today's Revenue":
         return canSeeRevenue;
       case "Pending Payments":
-        return canAny("payments.view", "sales.view");
+        return canSeePayments;
       case "Active Jobs":
       case "Completed Jobs":
         return canSeeJobs;
@@ -487,12 +470,137 @@ function App({
     }
   };
 
+  /* ----------------------------- live dashboard ---------------------------- */
+
+  const summary = dashboard?.summary ?? EMPTY_DASHBOARD.summary;
+  const revenue = dashboard?.revenue ?? EMPTY_DASHBOARD.revenue;
+  const statusItems = dashboard?.jobStatus.items ?? [];
+  const jobs = dashboard?.recentJobs ?? [];
+  const lowStockRows = dashboard?.lowStock ?? [];
+  const transactions = dashboard?.transactions ?? [];
+
+  async function loadDashboard(showToast = false) {
+    try {
+      const res = await fetch(`${API_URL}/dashboard`, { credentials: "include" });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.success) {
+        throw new Error(data?.message || "Unable to load dashboard data.");
+      }
+      setDashboard(data.data as DashboardPayload);
+      setDashboardError("");
+      setLastLoadedAt(
+        new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }),
+      );
+      if (showToast) notify("Dashboard data refreshed");
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unable to load dashboard data.";
+      setDashboardError(message);
+      if (showToast) notify(message);
+    } finally {
+      setDashboardLoading(false);
+      setRefreshing(false);
+    }
+  }
+
+  // Fetch on mount and every time the user navigates back to the dashboard, so
+  // work done on the other modules is always reflected here.
+  useEffect(() => {
+    void loadDashboard();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentPage]);
+
+  // Keep the figures fresh while the dashboard stays open.
+  useEffect(() => {
+    if (currentPage !== "Dashboard") return;
+    const timer = window.setInterval(() => {
+      void loadDashboard();
+    }, 60_000);
+    return () => window.clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentPage]);
+
+  // Also refresh when the window regains focus (e.g. after another tab).
+  useEffect(() => {
+    const onFocus = () => {
+      void loadDashboard();
+    };
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const summaryCards: SummaryCard[] = useMemo(
+    () => [
+      {
+        label: "Today's Revenue",
+        value: lkr(summary.todayRevenue),
+        note:
+          summary.revenueChangePct === null
+            ? `${summary.todayInvoices} invoice${summary.todayInvoices === 1 ? "" : "s"} today`
+            : `${Math.abs(summary.revenueChangePct)}% ${summary.revenueChangePct >= 0 ? "above" : "below"} yesterday`,
+        trend: summary.revenueChangePct !== null && summary.revenueChangePct >= 0 ? "up" : undefined,
+        icon: CircleDollarSign,
+        color: "blue",
+      },
+      {
+        label: "Pending Payments",
+        value: lkr(summary.pendingPayments),
+        note: `${summary.pendingInvoices} invoice${summary.pendingInvoices === 1 ? "" : "s"} pending`,
+        icon: CreditCard,
+        color: "orange",
+      },
+      {
+        label: "Active Jobs",
+        value: count(summary.activeJobs),
+        note: `${summary.activeDueToday} due today`,
+        icon: Wrench,
+        color: "violet",
+      },
+      {
+        label: "Vehicles Received Today",
+        value: count(summary.vehiclesToday),
+        note:
+          summary.vehiclesYesterday === 0
+            ? "No vehicles received yesterday"
+            : summary.vehiclesToday === summary.vehiclesYesterday
+              ? "Same as yesterday"
+              : `${Math.abs(summary.vehiclesToday - summary.vehiclesYesterday)} ${
+                  summary.vehiclesToday > summary.vehiclesYesterday ? "more" : "fewer"
+                } than yesterday`,
+        trend: summary.vehiclesToday > summary.vehiclesYesterday ? "up" : undefined,
+        icon: Car,
+        color: "cyan",
+      },
+      {
+        label: "Low Stock Items",
+        value: count(summary.lowStockItems + summary.outOfStockItems),
+        note: summary.lowStockItems + summary.outOfStockItems > 0 ? "Requires attention" : "All stocked",
+        icon: AlertTriangle,
+        color: "red",
+      },
+      {
+        label: "Completed Jobs",
+        value: count(summary.completedJobs),
+        note: `${summary.completedAwaitingDelivery} awaiting delivery`,
+        icon: ClipboardCheck,
+        color: "green",
+      },
+    ],
+    [summary],
+  );
+
+  const activeRevenue = revenue[period] ?? EMPTY_CHART;
+
   const filteredJobs = useMemo(() => {
-    const term = search.toLowerCase();
+    const term = search.trim().toLowerCase();
+    if (!term) return jobs;
     return jobs.filter((job) =>
-      Object.values(job).some((value) => value.toLowerCase().includes(term)),
+      [job.id, job.customer, job.phone, job.vehicle, job.type, job.mechanic, job.status]
+        .join(" ")
+        .toLowerCase()
+        .includes(term),
     );
-  }, [search]);
+  }, [jobs, search]);
 
   const notify = (message: string) => {
     setToast(message);
@@ -501,10 +609,7 @@ function App({
 
   const refresh = () => {
     setRefreshing(true);
-    window.setTimeout(() => {
-      setRefreshing(false);
-      notify("Dashboard data refreshed");
-    }, 700);
+    void loadDashboard(true);
   };
 
   const goTo = (label: string) => {
@@ -555,7 +660,7 @@ function App({
             >
               <NavIcon size={18} />
               <span>{label}</span>
-              {label === "Repair Jobs" && <em>18</em>}
+              {label === "Repair Jobs" && summary.activeJobs > 0 && <em>{summary.activeJobs}</em>}
               {currentPage === label && <ChevronRight className="nav-arrow" size={15} />}
             </button>
           ))}
@@ -706,7 +811,15 @@ function App({
               </div>
               <div className="welcome-actions">
                 <span className="date-display">
-                  <CalendarDays size={17} /> Friday, 24/05/2026
+                  <CalendarDays size={17} /> {todayLabel()}
+                </span>
+                <span className="sync-state">
+                  <RefreshCw size={13} className={dashboardLoading ? "spin" : ""} />
+                  {dashboardLoading
+                    ? "Syncing live data…"
+                    : lastLoadedAt
+                      ? `Live · updated ${lastLoadedAt}`
+                      : "Live data"}
                 </span>
                 {/* <label className="select-control">
                   <select
@@ -727,6 +840,14 @@ function App({
                 </button>
               </div>
             </section>
+
+            {dashboardError && (
+              <div className="dashboard-alert" role="status">
+                <AlertTriangle size={16} />
+                <span>{dashboardError} Showing the last loaded figures.</span>
+                <button onClick={() => void loadDashboard(true)}>Retry</button>
+              </div>
+            )}
 
             <section className="summary-grid">
               {summaryCards
@@ -753,10 +874,10 @@ function App({
                     <div className="panel-header">
                       <div>
                         <h3>Revenue Overview</h3>
-                        <p>Revenue generated from repair jobs</p>
+                        <p>Invoiced revenue from repairs and direct sales</p>
                       </div>
                       <div className="segmented">
-                        {(Object.keys(chartData) as (keyof typeof chartData)[]).map((item) => (
+                        {(["Daily", "Weekly", "Monthly"] as DashboardPeriod[]).map((item) => (
                           <button
                             className={period === item ? "active" : ""}
                             key={item}
@@ -770,19 +891,19 @@ function App({
                     <div className="chart-summary">
                       <div>
                         <span>Total Revenue</span>
-                        <strong>
-                          {period === "Daily"
-                            ? "LKR 467,000"
-                            : period === "Weekly"
-                              ? "LKR 2,980,000"
-                              : "LKR 9,530,000"}
-                        </strong>
+                        <strong>{lkr(activeRevenue.total)}</strong>
                       </div>
-                      <span>
-                        <ArrowUpRight size={14} /> 8.4%
-                      </span>
+                      {summary.revenueChangePct !== null && (
+                        <span>
+                          <ArrowUpRight size={14} /> {Math.abs(summary.revenueChangePct)}%
+                        </span>
+                      )}
                     </div>
-                    <RevenueChart period={period} />
+                    <RevenueChart
+                      period={period}
+                      labels={activeRevenue.labels}
+                      values={activeRevenue.values}
+                    />
                   </article>
                 )}
 
@@ -800,12 +921,15 @@ function App({
                     <div className="status-total">
                       <div className="donut">
                         <span>
-                          <strong>43</strong>
+                          <strong>{count(dashboard?.jobStatus.total ?? 0)}</strong>
                           <small>Total Jobs</small>
                         </span>
                       </div>
                       <div>
-                        <b>18 active jobs</b>
+                        <b>
+                          {count(summary.activeJobs)} active job
+                          {summary.activeJobs === 1 ? "" : "s"}
+                        </b>
                         <p>Currently being handled</p>
                       </div>
                     </div>
@@ -817,6 +941,7 @@ function App({
                           <strong>{item.count}</strong>
                         </div>
                       ))}
+                      {!statusItems.length && <p className="panel-empty">No repair jobs yet.</p>}
                     </div>
                   </article>
                 )}
@@ -890,7 +1015,7 @@ function App({
                             <StatusBadge status={job.status} />
                           </td>
                           <td>
-                            <b>{job.cost}</b>
+                            <b>{lkr(job.cost)}</b>
                           </td>
                           <td>
                             <button
@@ -906,7 +1031,9 @@ function App({
                       {!filteredJobs.length && (
                         <tr>
                           <td colSpan={8} className="empty-table">
-                            No repair jobs match “{search}”
+                            {search
+                              ? `No repair jobs match “${search}”`
+                              : "No repair jobs recorded yet. Create your first job to see it here."}
                           </td>
                         </tr>
                       )}
@@ -914,7 +1041,10 @@ function App({
                   </table>
                 </div>
                 <div className="table-footer">
-                  <span>Showing {filteredJobs.length} of 18 repair jobs</span>
+                  <span>
+                    Showing {filteredJobs.length} of {count(dashboard?.jobStatus.total ?? 0)} repair
+                    jobs
+                  </span>
                   <button onClick={() => goTo("Repair Jobs")}>
                     View all repair jobs <ChevronRight size={14} />
                   </button>
@@ -936,29 +1066,38 @@ function App({
                       </button>
                     </div>
                     <div className="compact-list">
-                      {lowStock.map((item) => (
-                        <div className="stock-row" key={item.code}>
-                          <span className="part-icon">
-                            <Boxes size={17} />
-                          </span>
-                          <div className="part-copy">
-                            <b>{item.part}</b>
-                            <small>
-                              {item.code} · <em>{item.condition}</em>
-                            </small>
-                          </div>
-                          <div className="quantity">
-                            <b>{item.quantity}</b>
-                            <small>available</small>
-                          </div>
-                          <div className="stock-bar">
-                            <span>
-                              <i style={{ width: `${(item.quantity / item.max) * 100}%` }} />
+                      {lowStockRows.map((item) => {
+                        const capacity = Math.max(item.minimum, 1);
+                        const percent = Math.min(100, Math.max(6, (item.quantity / capacity) * 100));
+                        return (
+                          <div className="stock-row" key={item.id}>
+                            <span className="part-icon">
+                              <Boxes size={17} />
                             </span>
-                            <small>Critical</small>
+                            <div className="part-copy">
+                              <b>{item.part}</b>
+                              <small>
+                                {item.code} · <em>{item.condition}</em>
+                              </small>
+                            </div>
+                            <div className="quantity">
+                              <b>{item.quantity}</b>
+                              <small>available</small>
+                            </div>
+                            <div className="stock-bar">
+                              <span>
+                                <i style={{ width: `${percent}%` }} />
+                              </span>
+                              <small>
+                                {item.quantity <= 0 ? "Out of stock" : `Min ${item.minimum}`}
+                              </small>
+                            </div>
                           </div>
-                        </div>
-                      ))}
+                        );
+                      })}
+                      {!lowStockRows.length && (
+                        <p className="panel-empty">Every active part is above its minimum stock.</p>
+                      )}
                     </div>
                   </article>
                 )}
@@ -976,7 +1115,7 @@ function App({
                     </div>
                     <div className="compact-list">
                       {transactions.map((item) => (
-                        <div className="transaction-row" key={item.invoice}>
+                        <div className="transaction-row" key={item.numericId}>
                           <span className={`transaction-icon ${item.status === "Paid" ? "paid" : ""}`}>
                             {item.status === "Paid" ? (
                               <ArrowDownLeft size={18} />
@@ -991,11 +1130,14 @@ function App({
                             </small>
                           </div>
                           <div className="transaction-amount">
-                            <b>{item.amount}</b>
+                            <b>{lkr(item.amount)}</b>
                             <StatusBadge status={item.status} />
                           </div>
                         </div>
                       ))}
+                      {!transactions.length && (
+                        <p className="panel-empty">No invoices raised yet.</p>
+                      )}
                     </div>
                   </article>
                 )}
