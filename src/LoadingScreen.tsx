@@ -1,9 +1,44 @@
 import { useState, useEffect } from "react";
 import { Wrench, Car, Zap, ShieldCheck } from "lucide-react";
 
+const API_URL = "http://localhost:5000/api";
+
 export default function LoadingScreen({ onComplete }: { onComplete: () => void }) {
   const [progress, setProgress] = useState(0);
   const [stage, setStage] = useState("Booting garage system…");
+
+  // Same branding the dashboard sidebar shows (uploaded logo + business name),
+  // so the splash and the workspace look identical.
+  const [branding, setBranding] = useState({
+    business: "CHAMAL AUTO PARTS",
+    logo: "",
+  });
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadBranding() {
+      try {
+        const res = await fetch(`${API_URL}/settings/branding`, { credentials: "include" });
+        const data = await res.json().catch(() => null);
+        if (cancelled || !res.ok || !data?.success || !data?.data) return;
+        setBranding({
+          business:
+            typeof data.data.business === "string" && data.data.business.trim()
+              ? data.data.business
+              : "CHAMAL AUTO PARTS",
+          logo: typeof data.data.logo === "string" ? data.data.logo : "",
+        });
+      } catch (err) {
+        console.error("Failed to load loading-screen branding:", err);
+      }
+    }
+
+    void loadBranding();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     const stages = [
@@ -43,12 +78,16 @@ export default function LoadingScreen({ onComplete }: { onComplete: () => void }
     <div className="loading-screen">
       <div className="loading-body">
         <div className="loading-brand">
-          <div className="loading-mark">
-            <Wrench size={26} strokeWidth={2.6} />
+          <div className={`loading-mark${branding.logo ? " loading-mark-logo" : ""}`}>
+            {branding.logo ? (
+              <img src={branding.logo} alt="Logo" className="loading-logo-img" />
+            ) : (
+              <Wrench size={26} strokeWidth={2.6} />
+            )}
           </div>
           <div>
-            <strong>CHAMAL AUTO PARTS</strong>
-            <span>Garage POS System</span>
+            <strong>{branding.business}</strong>
+            {/*<span>Garage POS System</span>*/}
           </div>
         </div>
 

@@ -1623,6 +1623,21 @@ footer b {
   transform: rotate(-4deg);
 }
 
+/* The splash shows the same branding logo as the dashboard sidebar. */
+.loading-mark-logo {
+  background: transparent;
+  box-shadow: none;
+  transform: none;
+  border-radius: 0;
+}
+
+.loading-logo-img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: contain;
+}
+
 .loading-brand strong {
   display: block;
   color: #ffffff;
