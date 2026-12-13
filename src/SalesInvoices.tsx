@@ -145,6 +145,36 @@ type DirectLine = {
 
 const formatLkr = (value: number) => `LKR ${Math.round(value).toLocaleString("en-LK")}`;
 
+/** Discount percentages offered in the invoice discount dropdown. */
+const DISCOUNT_PRESETS = [5, 7, 10, 20];
+
+/** Rounds to 2 decimals so the UI matches the backend's money rounding. */
+function roundMoney(value: number): number {
+  return Math.round((value + Number.EPSILON) * 100) / 100;
+}
+
+/** Converts a percentage of the subtotal into an absolute LKR discount. */
+function percentOfSubtotal(subtotal: number, percent: number): number {
+  if (!percent || subtotal <= 0) return 0;
+  return roundMoney((subtotal * percent) / 100);
+}
+
+function invoiceSubtotal(invoice: Invoice): number {
+  return invoice.items.reduce((sum, line) => sum + line.subtotal, 0);
+}
+
+/**
+ * Maps a stored LKR discount back onto a preset percentage. Discounts that do
+ * not match a preset are kept as a custom amount so no value is lost on save.
+ */
+function resolveDiscount(amount: number, subtotal: number): { percent: number; custom: number } {
+  if (!amount || amount <= 0) return { percent: 0, custom: 0 };
+  const preset = DISCOUNT_PRESETS.find(
+    (percent) => Math.abs(percentOfSubtotal(subtotal, percent) - amount) < 0.01,
+  );
+  return preset ? { percent: preset, custom: 0 } : { percent: 0, custom: amount };
+}
+
 const todayInput = () => {
   const now = new Date();
   const offset = now.getTimezoneOffset();
@@ -259,7 +289,8 @@ export default function SalesInvoices({
 
   // Invoice editor (adjustments) for a repair invoice.
   const [editing, setEditing] = useState<Invoice | null>(null);
-  const [editorDiscount, setEditorDiscount] = useState(0);
+  const [editorDiscountPercent, setEditorDiscountPercent] = useState(0);
+  const [editorCustomDiscount, setEditorCustomDiscount] = useState(0);
   const [editorAdditional, setEditorAdditional] = useState(0);
   const [editorNotes, setEditorNotes] = useState("");
 
@@ -287,7 +318,7 @@ export default function SalesInvoices({
   const [walkInPhone, setWalkInPhone] = useState("");
   const [selectedPartKey, setSelectedPartKey] = useState("");
   const [directLines, setDirectLines] = useState<DirectLine[]>([]);
-  const [directDiscount, setDirectDiscount] = useState(0);
+  const [directDiscountPercent, setDirectDiscountPercent] = useState(0);
   const [directNotes, setDirectNotes] = useState("");
   const [directSubmitting, setDirectSubmitting] = useState(false);
 
@@ -323,7 +354,18 @@ export default function SalesInvoices({
   }, [repairJobs, repairSearch]);
 
   const directSubtotal = directLines.reduce((sum, line) => sum + line.quantity * line.unitPrice, 0);
+  const directDiscount = percentOfSubtotal(directSubtotal, directDiscountPercent);
   const directTotal = Math.max(0, directSubtotal - directDiscount);
+
+  // Discount applied to the repair invoice currently open in the editor.
+  const editorDiscount = editing
+    ? Math.min(
+        invoiceSubtotal(editing),
+        editorDiscountPercent > 0
+          ? percentOfSubtotal(invoiceSubtotal(editing), editorDiscountPercent)
+          : editorCustomDiscount,
+      )
+    : 0;
 
   async function fetchInvoices(): Promise<Invoice[] | null> {
     const res = await fetch(`${API_URL}/sales/invoices`, { credentials: "include" });
@@ -525,7 +567,9 @@ export default function SalesInvoices({
       const invoice = data.data as Invoice;
       replaceInvoice(invoice);
       setEditing(invoice);
-      setEditorDiscount(invoice.discount);
+      const loadedDiscount = resolveDiscount(invoice.discount, invoiceSubtotal(invoice));
+      setEditorDiscountPercent(loadedDiscount.percent);
+      setEditorCustomDiscount(loadedDiscount.custom);
       setEditorAdditional(invoice.additionalCharges);
       setEditorNotes(invoice.notes);
       setMode("invoice");
@@ -688,7 +732,7 @@ export default function SalesInvoices({
         }
       }
       setDirectLines([]);
-      setDirectDiscount(0);
+      setDirectDiscountPercent(0);
       setDirectNotes("");
     } catch {
       notify("Unable to reach the server.");
@@ -939,7 +983,7 @@ export default function SalesInvoices({
   /* --------------------------- Repair invoice editor ------------------------ */
 
   if (mode === "invoice" && editing) {
-    const subtotal = editing.items.reduce((sum, line) => sum + line.subtotal, 0);
+    const subtotal = invoiceSubtotal(editing);
     const total = Math.max(0, subtotal - editorDiscount + editorAdditional);
     return (
       <main className="dashboard repair-page sales-page">
@@ -1052,17 +1096,40 @@ export default function SalesInvoices({
                 </span>
                 <div>
                   <h3>Invoice Adjustments</h3>
-                  <p>Discount and additional charges are applied to the synced subtotal.</p>
+                  <p>Pick a discount percentage — it is applied to the synced subtotal.</p>
                 </div>
               </div>
               <div className="form-grid form-grid-3">
-                <Field label="Discount (LKR)">
-                  <input
-                    min="0"
-                    type="number"
-                    value={editorDiscount}
-                    onChange={(event) => setEditorDiscount(Math.max(0, Number(event.target.value)))}
-                  />
+                <Field label="Discount">
+                  <Select
+                    value={
+                      editorDiscountPercent > 0
+                        ? String(editorDiscountPercent)
+                        : editorCustomDiscount > 0
+                          ? "custom"
+                          : "0"
+                    }
+                    onChange={(event) => {
+                      const value = event.target.value;
+                      if (value === "custom") return;
+                      setEditorDiscountPercent(Number(value) || 0);
+                      setEditorCustomDiscount(0);
+                    }}
+                  >
+                    <option value="0">No discount</option>
+                    {DISCOUNT_PRESETS.map((percent) => (
+                      <option key={percent} value={String(percent)}>
+                        {percent}%
+                      </option>
+                    ))}
+                    {editorCustomDiscount > 0 && (
+                      <option value="custom">Custom — {formatLkr(editorCustomDiscount)}</option>
+                    )}
+                  </Select>
+                  <small className="discount-hint">
+                    Applies to the {formatLkr(invoiceSubtotal(editing))} subtotal ={" "}
+                    <b>{formatLkr(editorDiscount)}</b>
+                  </small>
                 </Field>
                 <Field label="Additional Charges (LKR)">
                   <input
@@ -1097,8 +1164,8 @@ export default function SalesInvoices({
                   <b>{formatLkr(subtotal)}</b>
                 </div>
                 <div>
-                  <span>Discount</span>
-                  <b className="discount-copy">− {formatLkr(Math.min(editorDiscount, subtotal))}</b>
+                  <span>Discount{editorDiscountPercent > 0 ? ` (${editorDiscountPercent}%)` : ""}</span>
+                  <b className="discount-copy">− {formatLkr(editorDiscount)}</b>
                 </div>
                 <div>
                   <span>Additional Charges</span>
@@ -1356,13 +1423,22 @@ export default function SalesInvoices({
                   </div>
                 </div>
                 <div className="form-grid">
-                  <Field label="Discount (LKR)">
-                    <input
-                      min="0"
-                      type="number"
-                      value={directDiscount}
-                      onChange={(event) => setDirectDiscount(Math.max(0, Number(event.target.value)))}
-                    />
+                  <Field label="Discount">
+                    <Select
+                      value={String(directDiscountPercent)}
+                      onChange={(event) => setDirectDiscountPercent(Number(event.target.value) || 0)}
+                    >
+                      <option value="0">No discount</option>
+                      {DISCOUNT_PRESETS.map((percent) => (
+                        <option key={percent} value={String(percent)}>
+                          {percent}%
+                        </option>
+                      ))}
+                    </Select>
+                    <small className="discount-hint">
+                      Applies to the {formatLkr(directSubtotal)} subtotal ={" "}
+                      <b>{formatLkr(directDiscount)}</b>
+                    </small>
                   </Field>
                   <Field label="Notes / Terms" wide>
                     <textarea
@@ -1386,10 +1462,8 @@ export default function SalesInvoices({
                     <b>{formatLkr(directSubtotal)}</b>
                   </div>
                   <div>
-                    <span>Discount</span>
-                    <b className="discount-copy">
-                      − {formatLkr(Math.min(directDiscount, directSubtotal))}
-                    </b>
+                    <span>Discount{directDiscountPercent > 0 ? ` (${directDiscountPercent}%)` : ""}</span>
+                    <b className="discount-copy">− {formatLkr(directDiscount)}</b>
                   </div>
                   <div className="grand-total">
                     <span>Grand Total</span>
