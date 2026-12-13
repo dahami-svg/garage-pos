@@ -27,6 +27,8 @@ import {
   Wrench,
   X,
 } from "lucide-react";
+import { formatDisplayDate } from "./dateFormat";
+import { DateInput } from "./DateInput";
 
 const API_URL = "http://localhost:5000/api";
 
@@ -753,12 +755,7 @@ export default function SalesInvoices({
                 />
               </Field>
               <Field label="Payment Date" required>
-                <input
-                  type="date"
-                  value={paymentDate}
-                  onChange={(event) => setPaymentDate(event.target.value)}
-                  required
-                />
+                <DateInput value={paymentDate} onChange={setPaymentDate} required />
               </Field>
               <Field label="Payment Method" required>
                 <Select value={paymentMethod} onChange={(event) => setPaymentMethod(event.target.value)}>
@@ -1511,7 +1508,7 @@ export default function SalesInvoices({
                 <span>Invoice Date</span>
                 <b>{selected.date}</b>
                 <span>Due Date</span>
-                <b>{selected.dueDate || "—"}</b>
+                <b>{formatDisplayDate(selected.dueDate) || "—"}</b>
               </div>
             </section>
             <section className="invoice-bill-grid">

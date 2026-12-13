@@ -119,7 +119,7 @@ const vehicles = [
     color: "Pearl White",
     mileage: "128,450 km",
     jobs: 9,
-    lastVisit: "24 May 2026",
+    lastVisit: "24/05/2026",
   },
   {
     reg: "WP KR-7741",
@@ -129,7 +129,7 @@ const vehicles = [
     color: "Silver",
     mileage: "74,280 km",
     jobs: 5,
-    lastVisit: "12 Apr 2026",
+    lastVisit: "12/04/2026",
   },
 ];
 
@@ -137,7 +137,7 @@ const repairHistory = [
   {
     id: "JOB-1048",
     vehicle: "CAA-4587",
-    date: "24 May 2026",
+    date: "24/05/2026",
     service: "Engine diagnostic & tune-up",
     status: "In Progress",
     cost: 42500,
@@ -145,7 +145,7 @@ const repairHistory = [
   {
     id: "JOB-1016",
     vehicle: "CAA-4587",
-    date: "08 Apr 2026",
+    date: "08/04/2026",
     service: "Full service & oil change",
     status: "Completed",
     cost: 28500,
@@ -153,7 +153,7 @@ const repairHistory = [
   {
     id: "JOB-0982",
     vehicle: "WP KR-7741",
-    date: "21 Feb 2026",
+    date: "21/02/2026",
     service: "Brake pad replacement",
     status: "Completed",
     cost: 24800,
@@ -161,7 +161,7 @@ const repairHistory = [
   {
     id: "JOB-0914",
     vehicle: "CAA-4587",
-    date: "17 Nov 2023",
+    date: "17/11/2023",
     service: "Hybrid battery inspection",
     status: "Completed",
     cost: 18000,
@@ -169,29 +169,29 @@ const repairHistory = [
 ];
 
 const invoiceHistory = [
-  { number: "INV-2099", date: "24 May 2026", total: 40000, paid: 25000 },
-  { number: "INV-2012", date: "08 Apr 2026", total: 28500, paid: 28500 },
-  { number: "INV-1974", date: "21 Feb 2026", total: 24800, paid: 24800 },
-  { number: "INV-1848", date: "17 Nov 2023", total: 18000, paid: 18000 },
+  { number: "INV-2099", date: "24/05/2026", total: 40000, paid: 25000 },
+  { number: "INV-2012", date: "08/04/2026", total: 28500, paid: 28500 },
+  { number: "INV-1974", date: "21/02/2026", total: 24800, paid: 24800 },
+  { number: "INV-1848", date: "17/11/2023", total: 18000, paid: 18000 },
 ];
 
 const paymentHistory = [
   {
-    date: "24 May 2026",
+    date: "24/05/2026",
     invoice: "INV-2099",
     amount: 25000,
     method: "Cash",
     reference: "PAY-0837",
   },
   {
-    date: "08 Apr 2026",
+    date: "08/04/2026",
     invoice: "INV-2012",
     amount: 28500,
     method: "Card",
     reference: "PAY-0794",
   },
   {
-    date: "21 Feb 2026",
+    date: "21/02/2026",
     invoice: "INV-1974",
     amount: 24800,
     method: "Bank Transfer",
@@ -1155,7 +1155,7 @@ function Overview({ customer, notify }: { customer: Customer; notify: (message: 
             <div>
               <b>Vehicle details updated</b>
               <p>Mileage updated for Toyota Prius</p>
-              <small>24 May 2026</small>
+              <small>24/05/2026</small>
             </div>
           </div>
           <div>
@@ -1165,7 +1165,7 @@ function Overview({ customer, notify }: { customer: Customer; notify: (message: 
             <div>
               <b>Invoice INV-2012 paid</b>
               <p>Full settlement of LKR 28,500</p>
-              <small>08 Apr 2026</small>
+              <small>08/04/2026</small>
             </div>
           </div>
         </div>

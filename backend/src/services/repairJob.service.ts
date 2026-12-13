@@ -110,7 +110,7 @@ function toDisplayDate(value: Date | string | null): string {
   if (!value) return "";
   return new Date(value).toLocaleDateString("en-GB", {
     day: "2-digit",
-    month: "short",
+    month: "2-digit",
     year: "numeric",
     timeZone: "Asia/Colombo",
   });

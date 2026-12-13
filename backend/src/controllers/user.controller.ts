@@ -1,6 +1,7 @@
 import type { RequestHandler } from "express";
 import { hash } from "bcryptjs";
 import { prisma } from "../config/prisma";
+import { displayDate, displayDateTime } from "../utils/http";
 
 class UserValidationError extends Error {
   status: number;
@@ -119,14 +120,8 @@ export const getUsers: RequestHandler = async (req, res) => {
         role: primaryRole,
         roles: u.user_roles.map((ur) => ur.roles.role_name),
         status: u.is_active ? "Active" : "Inactive",
-        lastLogin: u.last_login_at
-          ? new Date(u.last_login_at).toLocaleString()
-          : "Never",
-        joined: new Date(u.created_at).toLocaleDateString("en-GB", {
-          day: "2-digit",
-          month: "short",
-          year: "numeric",
-        }),
+        lastLogin: displayDateTime(u.last_login_at) || "Never",
+        joined: displayDate(u.created_at),
         color: "#2563eb",
       };
     });
@@ -183,14 +178,8 @@ export const getUserById: RequestHandler = async (req, res) => {
         role: primaryRole,
         roles: u.user_roles.map((ur) => ur.roles.role_name),
         status: u.is_active ? "Active" : "Inactive",
-        lastLogin: u.last_login_at
-          ? new Date(u.last_login_at).toLocaleString()
-          : "Never",
-        joined: new Date(u.created_at).toLocaleDateString("en-GB", {
-          day: "2-digit",
-          month: "short",
-          year: "numeric",
-        }),
+        lastLogin: displayDateTime(u.last_login_at) || "Never",
+        joined: displayDate(u.created_at),
         color: "#2563eb",
       },
     });

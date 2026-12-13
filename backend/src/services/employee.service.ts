@@ -47,8 +47,9 @@ function mapEmployee(row: any): EmployeeRecord {
     userId: row.user_id ? row.user_id.toString() : null,
     createdDate: new Date(row.created_at).toLocaleDateString("en-GB", {
       day: "2-digit",
-      month: "short",
+      month: "2-digit",
       year: "numeric",
+      timeZone: "Asia/Colombo",
     }),
   };
 }

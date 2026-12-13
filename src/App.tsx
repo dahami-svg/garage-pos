@@ -222,28 +222,28 @@ const transactions = [
   {
     invoice: "INV-2098",
     customer: "Fathima Rizna",
-    date: "24 May 2026",
+    date: "24/05/2026",
     amount: "LKR 54,900",
     status: "Paid",
   },
   {
     invoice: "INV-2097",
     customer: "Lanka Fresh Foods",
-    date: "24 May 2026",
+    date: "24/05/2026",
     amount: "LKR 32,500",
     status: "Partial",
   },
   {
     invoice: "INV-2096",
     customer: "Chamika Dias",
-    date: "23 May 2026",
+    date: "23/05/2026",
     amount: "LKR 21,800",
     status: "Paid",
   },
   {
     invoice: "INV-2095",
     customer: "S. M. Holdings",
-    date: "23 May 2026",
+    date: "23/05/2026",
     amount: "LKR 68,000",
     status: "Pending",
   },
@@ -706,7 +706,7 @@ function App({
               </div>
               <div className="welcome-actions">
                 <span className="date-display">
-                  <CalendarDays size={17} /> Friday, 24 May 2026
+                  <CalendarDays size={17} /> Friday, 24/05/2026
                 </span>
                 {/* <label className="select-control">
                   <select

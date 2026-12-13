@@ -21,6 +21,7 @@ import {
   X,
 } from "lucide-react";
 import { SearchableSelect } from "./SearchableSelect";
+import { formatDisplayDate } from "./dateFormat";
 
 type Mode = "list" | "form" | "details";
 type EmployeeFilter = "All Designations" | EmployeeDesignation;
@@ -90,11 +91,7 @@ export default function EmployeeManagement({
       notify("Phone number is required");
       return;
     }
-    const now = new Date().toLocaleString("en-LK", {
-      day: "2-digit",
-      month: "2-digit",
-      year: "numeric",
-    });
+    const now = formatDisplayDate(new Date());
     if (editing && selected) {
       setItems((list) =>
         list.map((x) =>

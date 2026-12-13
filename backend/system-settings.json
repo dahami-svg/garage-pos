@@ -12,7 +12,7 @@
   "footer": "Thank you for choosing Chamal Auto Parts. We appreciate your business.",
   "currency": "LKR — Sri Lankan Rupee",
   "language": "English",
-  "dateFormat": "DD MMM YYYY",
+  "dateFormat": "DD/MM/YYYY",
   "timezone": "Asia/Colombo (GMT+5:30)",
   "lowStock": "5",
   "preventNegative": true,

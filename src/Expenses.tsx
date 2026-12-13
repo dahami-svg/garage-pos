@@ -23,6 +23,7 @@ import {
   WalletCards,
   X,
 } from "lucide-react";
+import { DateInput } from "./DateInput";
 
 type Category =
   | "Rent"
@@ -50,7 +51,7 @@ type Mode = "list" | "form" | "details";
 const initial: Expense[] = [
   {
     id: "EXP-0382",
-    date: "24 May 2026",
+    date: "24/05/2026",
     description: "Workshop electricity bill — May",
     category: "Electricity",
     amount: 48500,
@@ -63,7 +64,7 @@ const initial: Expense[] = [
   },
   {
     id: "EXP-0381",
-    date: "23 May 2026",
+    date: "23/05/2026",
     description: "Mechanic tool set and torque wrench",
     category: "Tools",
     amount: 76200,
@@ -76,7 +77,7 @@ const initial: Expense[] = [
   },
   {
     id: "EXP-0380",
-    date: "20 May 2026",
+    date: "20/05/2026",
     description: "Staff salaries — May advance",
     category: "Salaries",
     amount: 285000,
@@ -89,7 +90,7 @@ const initial: Expense[] = [
   },
   {
     id: "EXP-0379",
-    date: "18 May 2026",
+    date: "18/05/2026",
     description: "Recovery truck diesel",
     category: "Transport",
     amount: 18500,
@@ -102,7 +103,7 @@ const initial: Expense[] = [
   },
   {
     id: "EXP-0378",
-    date: "15 May 2026",
+    date: "15/05/2026",
     description: "Hydraulic lift maintenance",
     category: "Maintenance",
     amount: 65000,
@@ -115,7 +116,7 @@ const initial: Expense[] = [
   },
   {
     id: "EXP-0377",
-    date: "01 May 2026",
+    date: "01/05/2026",
     description: "Workshop monthly rent",
     category: "Rent",
     amount: 180000,
@@ -148,7 +149,7 @@ export default function Expenses({ notify }: { notify: (m: string) => void }) {
           [x.id, x.description, x.paidTo].some((v) =>
             v.toLowerCase().includes(search.toLowerCase()),
           ) &&
-          (date !== "Today" || x.date === "24 May 2026") &&
+          (date !== "Today" || x.date === "24/05/2026") &&
           (category === "All Categories" || x.category === category) &&
           (method === "All Methods" || x.method === method),
       ),
@@ -211,7 +212,7 @@ export default function Expenses({ notify }: { notify: (m: string) => void }) {
                 <input disabled value={editing ? selected.id : "EXP-0383"} />
               </Field>
               <Field label="Expense Date" required>
-                <input required type="date" defaultValue="2026-05-24" />
+                <DateInput required defaultValue="2026-05-24" />
               </Field>
               <Field label="Category" required>
                 <Select defaultValue={editing ? selected.category : "Other"}>

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { employees, type Employee } from "./db";
+import { formatDisplayDate } from "./dateFormat";
 import { Download, FileSpreadsheet, Printer } from "lucide-react";
 
 const API_URL = "http://localhost:5000/api";
@@ -244,7 +245,7 @@ export default function AdminMonthlyAttendanceReport({
     dailyRows.forEach((r) => {
       csvRows.push(
         [
-          r.date,
+          r.date ? formatDisplayDate(r.date) : "-",
           r.employeeId,
           `"${r.employeeName}"`,
           `"${r.designation}"`,
@@ -405,7 +406,7 @@ export default function AdminMonthlyAttendanceReport({
                 dailyRows.map((row, idx) => (
                   <tr key={`${row.date}-${row.employeeId}-${idx}`}>
                     <td>
-                      <b>{row.date}</b>
+                      <b>{formatDisplayDate(row.date)}</b>
                     </td>
                     <td>
                       <b>{row.employeeName}</b>

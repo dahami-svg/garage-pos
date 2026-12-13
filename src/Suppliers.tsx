@@ -30,6 +30,8 @@ import {
   User,
   X,
 } from "lucide-react";
+import { formatDisplayDate } from "./dateFormat";
+import { DateInput } from "./DateInput";
 
 type Supplier = SupplierRecordApi;
 type Mode = "list" | "form" | "details";
@@ -331,7 +333,7 @@ export default function Suppliers({ notify }: { notify: (m: string) => void }) {
                 {selected.status}
               </span>
             </h2>
-            <p>{selected.code} · {selected.lastPurchase ? `Last purchase ${selected.lastPurchase}` : "No purchases yet"}</p>
+            <p>{selected.code} · {selected.lastPurchase ? `Last purchase ${formatDisplayDate(selected.lastPurchase)}` : "No purchases yet"}</p>
           </div>
           <div className="detail-actions">
             <button onClick={() => setPayment(true)}>
@@ -483,7 +485,7 @@ export default function Suppliers({ notify }: { notify: (m: string) => void }) {
                   x.category,
                   x.condition,
                   lkr(x.purchasePrice),
-                  x.lastPurchased,
+                  x.lastPurchased ? formatDisplayDate(x.lastPurchased) : "—",
                 ])}
                 emptyLabel={detailLoading ? "Loading supplied parts…" : "No parts received from this supplier yet."}
                 notify={notify}
@@ -919,7 +921,7 @@ function SupplierModal({
                 />
               </Field>
               <Field label="Payment Date" required>
-                <input type="date" defaultValue="2026-05-24" />
+                <DateInput defaultValue="2026-05-24" />
               </Field>
               <Field label="Method" required>
                 <Select defaultValue="Bank Transfer">

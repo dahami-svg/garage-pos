@@ -2,6 +2,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { employees, appUsers, type Employee } from "./db";
 import { SearchableSelect } from "./SearchableSelect";
+import { formatDisplayDate } from "./dateFormat";
+import { DateInput } from "./DateInput";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -453,7 +455,7 @@ export default function EmployeeAttendance() {
 
         <div className="repair-table-heading">
           <div>
-            <h3>Today&rsquo;s Attendance ({today})</h3>
+            <h3>Today&rsquo;s Attendance ({formatDisplayDate(today)})</h3>
             <p>
               {filteredTodayRows.length} of {activeEmployees.length} active employees
             </p>
@@ -523,7 +525,7 @@ export default function EmployeeAttendance() {
                     </td>
                     <td>{r.employeeName}</td>
                     <td>{r.designation}</td>
-                    <td>{r.date}</td>
+                    <td>{formatDisplayDate(r.date)}</td>
                     <td>{r.timeIn || "—"}</td>
                     <td>
                       {isEditing ? (
@@ -641,12 +643,7 @@ export default function EmployeeAttendance() {
                   )}
                 </Field>
                 <Field label="Attendance Date" required>
-                  <input
-                    type="date"
-                    value={date}
-                    onChange={(e) => setDate(e.target.value)}
-                    required
-                  />
+                  <DateInput value={date} onChange={setDate} required />
                 </Field>
                 <Field label="Time In" required>
                   <input

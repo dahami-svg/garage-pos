@@ -29,6 +29,7 @@ import {
 } from "lucide-react";
 import { apiRequest, conditionLabel, toConditionCode, type MovementApi, type PartApi, type SupplierApi } from "./api";
 import { SearchableSelect } from "./SearchableSelect";
+import { formatDisplayDateTime } from "./dateFormat";
 
 type Condition = "New" | "Reconditioned";
 type InventoryPart = {
@@ -105,13 +106,7 @@ function mapApiPart(row: PartApi): InventoryPart {
 function mapMovement(row: MovementApi): HistoryItem {
   const change = Number(row.quantityChange ?? 0);
   return {
-    date: new Date(row.createdAt).toLocaleString("en-LK", {
-      day: "2-digit",
-      month: "short",
-      year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    }),
+    date: formatDisplayDateTime(row.createdAt),
     type: MOVEMENT_TYPE_LABELS[row.movementType] ?? row.movementType,
     reference: row.code,
     condition: conditionLabel(row.condition),
@@ -280,7 +275,7 @@ const initialParts: InventoryPart[] = [
 const initialHistory: Record<string, HistoryItem[]> = {
   "TYR-MC-090": [
     {
-      date: "24 May 2026, 10:18 AM",
+      date: "24/05/2026, 10:18 AM",
       type: "Direct Sale",
       reference: "INV-2099",
       condition: "New",
@@ -290,7 +285,7 @@ const initialHistory: Record<string, HistoryItem[]> = {
       by: "Dinuka W.",
     },
     {
-      date: "22 May 2026, 2:40 PM",
+      date: "22/05/2026, 2:40 PM",
       type: "Purchase",
       reference: "PO-0541",
       condition: "New",
@@ -300,7 +295,7 @@ const initialHistory: Record<string, HistoryItem[]> = {
       by: "Shalini P.",
     },
     {
-      date: "21 May 2026, 4:05 PM",
+      date: "21/05/2026, 4:05 PM",
       type: "Repair Usage",
       reference: "JOB-1039",
       condition: "Reconditioned",
@@ -310,7 +305,7 @@ const initialHistory: Record<string, HistoryItem[]> = {
       by: "Kasun S.",
     },
     {
-      date: "18 May 2026, 9:30 AM",
+      date: "18/05/2026, 9:30 AM",
       type: "Customer Return",
       reference: "INV-2078",
       condition: "New",
@@ -320,7 +315,7 @@ const initialHistory: Record<string, HistoryItem[]> = {
       by: "Dinuka W.",
     },
     {
-      date: "15 May 2026, 11:22 AM",
+      date: "15/05/2026, 11:22 AM",
       type: "Supplier Return",
       reference: "SR-0018",
       condition: "New",
@@ -330,7 +325,7 @@ const initialHistory: Record<string, HistoryItem[]> = {
       by: "Shalini P.",
     },
     {
-      date: "12 May 2026, 5:10 PM",
+      date: "12/05/2026, 5:10 PM",
       type: "Adjustment",
       reference: "ADJ-0094",
       condition: "Reconditioned",
@@ -890,7 +885,7 @@ export default function Inventory({ notify }: { notify: (message: string) => voi
                 <StockBadge total={total} minimum={selected.minimum} active={selected.active} />
               )}
             </h2>
-            <p>{selected.code} · Last updated 24 May 2026 at 3:42 PM</p>
+            <p>{selected.code} · Last updated 24/05/2026 at 3:42 PM</p>
           </div>
           <div className="detail-actions">
             {mode === "history" ? (

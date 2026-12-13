@@ -178,7 +178,7 @@ export const appUsers: AppUser[] = [
     role: "Administrator",
     status: "Active",
     lastLogin: "Today, 8:12 AM",
-    joined: "10 Jan 2020",
+    joined: "10/01/2020",
     color: "#2563eb",
   },
   {
@@ -191,7 +191,7 @@ export const appUsers: AppUser[] = [
     role: "Manager",
     status: "Active",
     lastLogin: "Today, 7:55 AM",
-    joined: "18 Mar 2020",
+    joined: "18/03/2020",
     color: "#7c3aed",
   },
   {
@@ -204,7 +204,7 @@ export const appUsers: AppUser[] = [
     role: "Cashier",
     status: "Active",
     lastLogin: "Today, 9:03 AM",
-    joined: "02 Jun 2022",
+    joined: "02/06/2022",
     color: "#db2777",
   },
   {
@@ -217,7 +217,7 @@ export const appUsers: AppUser[] = [
     role: "Mechanic",
     status: "Active",
     lastLogin: "Yesterday, 5:42 PM",
-    joined: "14 Aug 2020",
+    joined: "14/08/2020",
     color: "#059669",
   },
   {
@@ -229,8 +229,8 @@ export const appUsers: AppUser[] = [
     username: "ruwan.mechanic",
     role: "Mechanic",
     status: "Active",
-    lastLogin: "24 May, 4:18 PM",
-    joined: "21 Feb 2021",
+    lastLogin: "24/05/2026, 16:18",
+    joined: "21/02/2021",
     color: "#0891b2",
   },
   {
@@ -243,7 +243,7 @@ export const appUsers: AppUser[] = [
     role: "Storekeeper",
     status: "Active",
     lastLogin: "Today, 8:30 AM",
-    joined: "11 Nov 2021",
+    joined: "11/11/2021",
     color: "#ea580c",
   },
   {
@@ -255,8 +255,8 @@ export const appUsers: AppUser[] = [
     username: "ajith.mechanic",
     role: "Mechanic",
     status: "Inactive",
-    lastLogin: "12 Apr 2026",
-    joined: "06 May 2020",
+    lastLogin: "12/04/2026",
+    joined: "06/05/2020",
     color: "#64748b",
   },
 ];
@@ -268,7 +268,7 @@ export const employees: Employee[] = [
     designation: "Administrator",
     status: "Active",
     userId: "USR-001",
-    createdDate: "10 Jan 2020",
+    createdDate: "10/01/2020",
   },
   {
     id: "EMP-0002",
@@ -277,7 +277,7 @@ export const employees: Employee[] = [
     designation: "Manager",
     status: "Active",
     userId: "USR-002",
-    createdDate: "18 Mar 2020",
+    createdDate: "18/03/2020",
   },
   {
     id: "EMP-0003",
@@ -286,7 +286,7 @@ export const employees: Employee[] = [
     designation: "Cashier",
     status: "Active",
     userId: "USR-003",
-    createdDate: "02 Jun 2022",
+    createdDate: "02/06/2022",
   },
   {
     id: "EMP-0004",
@@ -295,7 +295,7 @@ export const employees: Employee[] = [
     designation: "Mechanic",
     status: "Active",
     userId: "USR-004",
-    createdDate: "14 Aug 2020",
+    createdDate: "14/08/2020",
   },
   {
     id: "EMP-0005",
@@ -304,7 +304,7 @@ export const employees: Employee[] = [
     designation: "Mechanic",
     status: "Active",
     userId: null,
-    createdDate: "05 Mar 2023",
+    createdDate: "05/03/2023",
   },
   {
     id: "EMP-0006",
@@ -313,7 +313,7 @@ export const employees: Employee[] = [
     designation: "Storekeeper",
     status: "Active",
     userId: "USR-006",
-    createdDate: "11 Nov 2021",
+    createdDate: "11/11/2021",
   },
   {
     id: "EMP-0007",
@@ -322,7 +322,7 @@ export const employees: Employee[] = [
     designation: "Mechanic",
     status: "Inactive",
     userId: "USR-007",
-    createdDate: "06 May 2020",
+    createdDate: "06/05/2020",
   },
   {
     id: "EMP-0008",
@@ -331,7 +331,7 @@ export const employees: Employee[] = [
     designation: "Other",
     status: "Active",
     userId: null,
-    createdDate: "20 Jan 2024",
+    createdDate: "20/01/2024",
   },
 ];
 export function nextEmployeeId(): string {

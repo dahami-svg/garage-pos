@@ -28,6 +28,8 @@ import {
   type PurchasePartApi,
   type SupplierApi,
 } from "./api";
+import { formatDisplayDate } from "./dateFormat";
+import { DateInput } from "./DateInput";
 
 type Status = "Paid" | "Partially Paid" | "Unpaid" | "Draft" | "Received" | "Cancelled";
 type Purchase = {
@@ -98,14 +100,7 @@ function todayInSriLanka() {
 
 function formatDate(value: string) {
   if (!value) return "—";
-  const [year, month, day] = value.slice(0, 10).split("-").map(Number);
-  if (!year || !month || !day) return value;
-  return new Date(Date.UTC(year, month - 1, day)).toLocaleDateString("en-GB", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  });
+  return formatDisplayDate(value);
 }
 
 function conditionCode(condition: Line["condition"]) {
@@ -820,19 +815,10 @@ export default function Purchases({ notify }: { notify: (m: string) => void }) {
                   />
                 </Field>
                 <Field label="Purchase Date" required>
-                  <input
-                    required
-                    type="date"
-                    value={formDate}
-                    onChange={(event) => setFormDate(event.target.value)}
-                  />
+                  <DateInput required value={formDate} onChange={setFormDate} />
                 </Field>
                 <Field label="Due Date">
-                  <input
-                    type="date"
-                    value={formDueDate}
-                    onChange={(event) => setFormDueDate(event.target.value)}
-                  />
+                  <DateInput value={formDueDate} onChange={setFormDueDate} />
                 </Field>
               </div>
             </section>

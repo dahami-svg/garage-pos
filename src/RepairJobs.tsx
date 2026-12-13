@@ -35,6 +35,8 @@ import {
   X,
 } from "lucide-react";
 import { SearchableSelect } from "./SearchableSelect";
+import { formatDisplayDate, formatDisplayDateTime } from "./dateFormat";
+import { DateInput } from "./DateInput";
 
 const API_URL = "http://localhost:5000/api";
 
@@ -353,13 +355,7 @@ const lkr = (n: number) => `LKR ${Math.round(n).toLocaleString("en-LK")}`;
 
 function formatHistoryDate(iso: string) {
   if (!iso) return "—";
-  return new Date(iso).toLocaleString("en-GB", {
-    day: "2-digit",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "Asia/Colombo",
-  });
+  return formatDisplayDateTime(iso);
 }
 
 function JobBadge({ status }: { status: string }) {
@@ -1580,10 +1576,19 @@ export default function RepairJobs({
                   <input value={editing ? detail?.id || editingId || "" : "Auto-generated"} disabled />
                 </Field>
                 <Field label="Received Date" required>
-                  <input required type="datetime-local" value={form.receivedDate} onChange={(event) => updateForm({ receivedDate: event.target.value })} disabled={editing} />
+                  <DateInput
+                    required
+                    withTime
+                    value={form.receivedDate}
+                    onChange={(value) => updateForm({ receivedDate: value })}
+                    disabled={editing}
+                  />
                 </Field>
                 <Field label="Expected Completion">
-                  <input type="date" value={form.expectedCompletion} onChange={(event) => updateForm({ expectedCompletion: event.target.value })} />
+                  <DateInput
+                    value={form.expectedCompletion}
+                    onChange={(value) => updateForm({ expectedCompletion: value })}
+                  />
                 </Field>
                 <Field label="Priority" required>
                   <Select value={form.priority} onChange={(value) => updateForm({ priority: value as Priority })}>
@@ -2521,7 +2526,7 @@ export default function RepairJobs({
                 </div>
                 <div>
                   <span>Expected Completion</span>
-                  <b>{detail.expectedCompletion || "—"}</b>
+                  <b>{formatDisplayDate(detail.expectedCompletion) || "—"}</b>
                 </div>
                 <div>
                   <span>Current Status</span>
