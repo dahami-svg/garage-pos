@@ -108,11 +108,11 @@ export default function LoadingScreen({ onComplete }: { onComplete: () => void }
           <div className="loading-features">
             <div className="loading-feature">
               <Zap size={16} strokeWidth={2} />
-              <span>Fast job processing</span>
+              {/*<span>Fast job processing</span>
             </div>
             <div className="loading-feature">
               <ShieldCheck size={16} strokeWidth={2} />
-              <span>Secure access control</span>
+              <span>Secure access control</span>*/}
             </div>
           </div>
         </div>
