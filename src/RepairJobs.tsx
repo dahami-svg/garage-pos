@@ -459,7 +459,7 @@ export default function RepairJobs({
   const [existingParts, setExistingParts] = useState<RepairJobPart[]>([]);
   const [partEditor, setPartEditor] = useState<PartEditor | null>(null);
   const [savingPart, setSavingPart] = useState(false);
-  const [serviceCharge, setServiceCharge] = useState({ description: "Service Charge", amount: "" });
+  const [serviceCharge, setServiceCharge] = useState({ description: "Repair Charge", amount: "" });
   const [savingService, setSavingService] = useState(false);
   const [editSection, setEditSection] = useState<DetailEditSection | null>(null);
   const [savingEdit, setSavingEdit] = useState(false);
@@ -1325,10 +1325,10 @@ export default function RepairJobs({
     if (!detail) return;
     const amount = Number(serviceCharge.amount);
     if (!Number.isFinite(amount) || amount <= 0) {
-      notify("Enter a valid service charge amount greater than 0.");
+      notify("Enter a valid Repair charge amount greater than 0.");
       return;
     }
-    const description = serviceCharge.description.trim() || "Service Charge";
+    const description = serviceCharge.description.trim() || "Repair Charge";
     setSavingService(true);
     try {
       const res = await fetch(`${API_URL}/repair-jobs/${detail.numericId}/labour`, {
@@ -1339,11 +1339,11 @@ export default function RepairJobs({
       });
       const data = await res.json().catch(() => null);
       if (!res.ok || !data?.success) {
-        notify(data?.message || "Unable to add the service charge.");
+        notify(data?.message || "Unable to add the Repair charge.");
         return;
       }
       setDetail(data.data);
-      setServiceCharge({ description: "Service Charge", amount: "" });
+      setServiceCharge({ description: "Repair Charge", amount: "" });
       notify(`${description} added to the job.`);
       await loadJobs();
     } catch {
@@ -2459,10 +2459,10 @@ export default function RepairJobs({
                 <div className="parts-editor service-charge-editor">
                   <div className="parts-editor-head">
                     <span>
-                      <CircleDollarSign size={15} /> Service Charge
+                      <CircleDollarSign size={15} /> Repair Charge
                     </span>
                     <small>
-                      Add a labour or service charge. It is included in the cost summary.
+                      Add a labour or Repair charge. It is included in the cost summary.
                     </small>
                   </div>
                   <div className="service-charge-form">
@@ -2476,7 +2476,7 @@ export default function RepairJobs({
                             description: event.target.value,
                           }))
                         }
-                        placeholder="e.g. Service Charge / Wheel Alignment"
+                        placeholder="e.g. Repair Charge / Wheel Alignment"
                       />
                     </label>
                     <label>
@@ -2498,7 +2498,7 @@ export default function RepairJobs({
                       onClick={() => void addServiceCharge()}
                       disabled={savingService}
                     >
-                      <Plus size={14} /> {savingService ? "Adding…" : "Add Service Charge"}
+                      <Plus size={14} /> {savingService ? "Adding…" : "Add Repair Charge"}
                     </button>
                   </div>
                 </div>
