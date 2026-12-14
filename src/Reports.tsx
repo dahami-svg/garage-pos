@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   CalendarDays,
   ChevronDown,
+  ClipboardCheck,
   CreditCard,
   Download,
   FileSpreadsheet,
@@ -33,6 +34,7 @@ const KIND_ICON: Record<ReportKind, LucideIcon> = {
   "payments": CreditCard,
   "expenses": WalletCards,
   "sales-repairs": Layers3,
+  "attendance": ClipboardCheck,
 };
 
 const KIND_TONE: Record<ReportKind, string> = {
@@ -42,6 +44,7 @@ const KIND_TONE: Record<ReportKind, string> = {
   "payments": "cyan",
   "expenses": "red",
   "sales-repairs": "orange",
+  "attendance": "blue",
 };
 
 const lkr = (n: number) => `LKR ${Number(n).toLocaleString("en-LK")}`;
@@ -220,7 +223,12 @@ export default function Reports({ notify }: { notify: (m: string) => void }) {
           </article>
         </section>
 
-        {(detail?.sections?.length ? detail.sections : [{ title: detail?.title ?? "Details", headers: detail?.table.headers ?? [], rows: detail?.table.rows ?? [] }]).map((section, idx) => (
+        {(detail?.sections?.length ? detail.sections : [{ title: detail?.title ?? "Details", headers: detail?.table.headers ?? [], rows: detail?.table.rows ?? [] }]).map((section, idx) => {
+          const isAttendance = detail?.kind === "attendance";
+          const amountHeader = section.headers[4] ?? "";
+          const amountIsMoney = !isAttendance && /amount|revenue|expense|profit|sales|total|value/i.test(String(amountHeader));
+          const showTotal = amountIsMoney;
+          return (
           <section className="panel report-detail" key={`${section.title}-${idx}`}>
             <div className="repair-table-heading">
               <div>
@@ -242,7 +250,7 @@ export default function Reports({ notify }: { notify: (m: string) => void }) {
                             {j === 1 ? (
                               <button className="inventory-code">{cell}</button>
                             ) : typeof cell === "number" ? (
-                              <b>{lkr(cell)}</b>
+                              <b>{amountIsMoney && j === 4 ? lkr(cell) : Number(cell).toLocaleString("en-LK")}</b>
                             ) : j === row.length - 1 ? (
                               <span className={`entity-status ${String(cell).toLowerCase().replace(/ /g, "-")}`}><i />{cell}</span>
                             ) : (
@@ -264,10 +272,10 @@ export default function Reports({ notify }: { notify: (m: string) => void }) {
             </div>
             <div className="report-table-footer">
               <span>{section.rows.length} records shown</span>
-              <b>Total: {lkr(section.rows.reduce((s, row) => s + (typeof row[4] === "number" ? (row[4] as number) : 0), 0))}</b>
+              {showTotal ? <b>Total: {lkr(section.rows.reduce((s, row) => s + (typeof row[4] === "number" ? (row[4] as number) : 0), 0))}</b> : <span />}
             </div>
           </section>
-        ))}
+        ); })}
       </main>
     );
   }
@@ -353,8 +361,11 @@ function DetailChart({ trend }: { trend: ReportDetailPayloadApi["trend"] }) {
   const p1 = toPoints(trend.primary);
   const p2 = toPoints(trend.secondary);
   const fmtTip = (label: string, value: number) => {
-    // Job counts are plain numbers; money-based series use LKR.
-    if (label.toLowerCase().includes("job")) return `${value.toLocaleString("en-LK")}`;
+    // Counts/hours are plain numbers; money-based series use LKR.
+    const lower = label.toLowerCase();
+    if (lower.includes("job count") || lower === "jobs" || lower.includes("present") || lower.includes("hour") || lower.includes("record") || lower.includes("count")) {
+      return `${Number(value).toLocaleString("en-LK")}`;
+    }
     return lkr(value);
   };
   return (

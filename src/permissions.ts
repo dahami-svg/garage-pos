@@ -38,7 +38,6 @@ export const NAV_PERMISSIONS: Record<string, string> = {
   Users: "users.view",
   "Employee Management": "employees.view",
   "Employee Attendance": "attendance.view",
-  "Monthly Attendance Report": "employees.view",
   Settings: "settings.view",
 };
 

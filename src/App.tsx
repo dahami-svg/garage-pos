@@ -55,7 +55,7 @@ import UserManagement from "./UserManagement";
 import EmployeeManagement from "./EmployeeManagement";
 import EmployeeAttendance from "./EmployeeAttendance";
 import SettingsPage from "./SettingsPage";
-import AdminMonthlyAttendanceReport from "./AdminMonthlyAttendanceReport";
+
 import { NAV_PERMISSIONS, hasPermission } from "./permissions";
 
 type Icon = typeof LayoutDashboard;
@@ -86,11 +86,6 @@ const navItems: { label: string; icon: Icon; permission: string }[] = [
     label: "Employee Attendance",
     icon: Clock3,
     permission: NAV_PERMISSIONS["Employee Attendance"],
-  },
-  {
-    label: "Monthly Attendance Report",
-    icon: ClipboardCheck,
-    permission: NAV_PERMISSIONS["Monthly Attendance Report"],
   },
   { label: "Settings", icon: Settings, permission: NAV_PERMISSIONS.Settings },
 ];
@@ -1210,8 +1205,6 @@ function App({
           <EmployeeManagement notify={notify} />
         ) : currentPage === "Employee Attendance" ? (
           <EmployeeAttendance />
-        ) : currentPage === "Monthly Attendance Report" ? (
-          <AdminMonthlyAttendanceReport notify={notify} />
         ) : currentPage === "Settings" ? (
           <SettingsPage notify={notify} />
         ) : (

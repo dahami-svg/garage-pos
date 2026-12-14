@@ -100,6 +100,7 @@ function canSeeReportKind(user: AuthUser, kind: string): boolean {
     case "payments": return has("payments.view") || has("sales.view") || has("reports.view");
     case "expenses": return has("expenses.view") || has("reports.view");
     case "sales-repairs": return has("sales.view") || has("repairs.view") || has("reports.view");
+    case "attendance": return has("attendance.view") || has("employees.view") || has("reports.view");
     default: return false;
   }
 }
