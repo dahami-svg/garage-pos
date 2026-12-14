@@ -150,3 +150,4 @@ export const PAYMENTS_PERMISSION = "payments.view";
 export const PURCHASES_PERMISSION = "purchases.view";
 export const SUPPLIERS_PERMISSION = "suppliers.view";
 export const SALES_PERMISSION = "sales.view";
+export const EXPENSES_PERMISSION = "expenses.view";

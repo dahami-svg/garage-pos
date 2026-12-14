@@ -130,6 +130,7 @@ function mapPurchase(row: any) {
     numericId: row.id.toString(),
     id: row.purchase_code,
     code: row.purchase_code,
+    purchaseType: row.purchase_type === "DIRECT_BUY" ? "DIRECT_BUY" : "SUPPLIER",
     supplierId: row.supplier_id.toString(),
     supplier: row.suppliers?.supplier_name ?? "",
     supplierPhone: row.suppliers?.phone ?? "",
@@ -236,8 +237,54 @@ export async function getPurchaseById(id: bigint) {
   return row ? mapPurchase(row) : null;
 }
 
+function normalizePurchaseType(value: unknown): "SUPPLIER" | "DIRECT_BUY" {
+  return String(value ?? "").trim().toUpperCase() === "DIRECT_BUY" ? "DIRECT_BUY" : "SUPPLIER";
+}
+
+async function ensureDirectBuySupplier(tx: any) {
+  const existing = await tx.suppliers.findFirst({
+    where: { supplier_name: "Direct Buy (Walk-in Shop)" },
+    select: { id: true },
+  });
+  if (existing) return existing.id as bigint;
+  const code = await nextCode(tx, "suppliers", "supplier_code", "SUP");
+  const created = await tx.suppliers.create({
+    data: {
+      supplier_code: code,
+      supplier_name: "Direct Buy (Walk-in Shop)",
+      contact_person: null,
+      phone: "-",
+      email: null,
+      address: null,
+      is_active: true,
+      notes: "System supplier used for direct shop purchases.",
+    },
+    select: { id: true },
+  });
+  return created.id as bigint;
+}
+
+async function resolveSupplierId(tx: any, input: any, purchaseType: "SUPPLIER" | "DIRECT_BUY", fallback?: bigint | null) {
+  const raw = String(input.supplierId ?? "").trim();
+  if (raw) {
+    let supplierId: bigint;
+    try {
+      supplierId = BigInt(raw);
+    } catch {
+      throw new Error("Selected supplier is invalid.");
+    }
+    const supplier = await tx.suppliers.findUnique({ where: { id: supplierId } });
+    if (!supplier) throw new Error("Supplier not found.");
+    return supplierId;
+  }
+  if (purchaseType === "DIRECT_BUY") {
+    if (fallback) return fallback;
+    return ensureDirectBuySupplier(tx);
+  }
+  throw new Error("Supplier not found.");
+}
+
 export async function createPurchase(input: any, userId?: bigint) {
-  const supplierId = BigInt(String(input.supplierId ?? ""));
   const items = normalizeItems(input.items ?? []);
   const discount = toMoney(input.discount ?? 0, "Discount");
   const additional = toMoney(input.additionalCharges ?? 0, "Additional charges");
@@ -245,10 +292,10 @@ export async function createPurchase(input: any, userId?: bigint) {
   const t = totals(items, discount, additional, paid);
   const receiveNow = Boolean(input.receiveNow);
   const status = receiveNow ? "RECEIVED" : String(input.status ?? "DRAFT").toUpperCase() === "CANCELLED" ? "CANCELLED" : "DRAFT";
+  const purchaseType = normalizePurchaseType(input.purchaseType);
 
   return prisma.$transaction(async (tx) => {
-    const supplier = await tx.suppliers.findUnique({ where: { id: supplierId } });
-    if (!supplier) throw new Error("Supplier not found.");
+    const supplierId = await resolveSupplierId(tx, input, purchaseType);
     for (const it of items) {
       const part = await tx.parts.findUnique({ where: { id: it.partId } });
       if (!part) throw new Error("One or more selected parts were not found.");
@@ -260,6 +307,7 @@ export async function createPurchase(input: any, userId?: bigint) {
     const purchase = await tx.purchases.create({
       data: {
         purchase_code: code,
+        purchase_type: purchaseType,
         supplier_id: supplierId,
         invoice_number: invoiceNumber,
         purchase_date: purchaseDate,
@@ -386,7 +434,6 @@ export async function updatePurchase(id: bigint, input: any, userId?: bigint) {
   const additional = toMoney(input.additionalCharges ?? 0, "Additional charges");
   const paid = toMoney(input.paidAmount ?? 0, "Paid amount");
   const t = totals(items, discount, additional, paid);
-  const supplierId = BigInt(String(input.supplierId ?? ""));
   const desiredStatus = String(input.status ?? "").toUpperCase();
 
   return prisma.$transaction(async (tx) => {
@@ -394,14 +441,13 @@ export async function updatePurchase(id: bigint, input: any, userId?: bigint) {
     if (!existing) throw new Error("Purchase not found.");
     if (existing.purchase_status === "CANCELLED") throw new Error("Cancelled purchases cannot be edited.");
 
-    const supplier = await tx.suppliers.findUnique({ where: { id: supplierId } });
-    if (!supplier) throw new Error("Supplier not found.");
-
     const wasReceived = existing.purchase_status === "RECEIVED" || await hasReceivedMovements(tx, id);
     const rackByKey = new Map<string, string | null>();
     for (const it of items) {
       rackByKey.set(`${it.partId.toString()}|${it.condition}`, it.rackNumber ?? null);
     }
+    const purchaseType = normalizePurchaseType(input.purchaseType ?? (existing as any).purchase_type);
+    const supplierId = await resolveSupplierId(tx, input, purchaseType, existing.supplier_id);
 
     if (wasReceived) {
       // reconcile by delta per part+condition
@@ -443,6 +489,7 @@ export async function updatePurchase(id: bigint, input: any, userId?: bigint) {
     await tx.purchases.update({
       where: { id },
       data: {
+        purchase_type: purchaseType,
         supplier_id: supplierId,
         purchase_date: parseDateOnly(input.date) ?? existing.purchase_date,
         due_date: parseDateOnly(input.dueDate),

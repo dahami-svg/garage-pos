@@ -210,6 +210,7 @@ export type PurchaseApi = {
   numericId: string;
   id: string;
   code: string;
+  purchaseType?: "SUPPLIER" | "DIRECT_BUY";
   supplierId: string;
   supplier: string;
   supplierPhone: string;

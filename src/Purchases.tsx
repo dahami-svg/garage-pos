@@ -32,9 +32,11 @@ import { formatDisplayDate } from "./dateFormat";
 import { DateInput } from "./DateInput";
 
 type Status = "Paid" | "Partially Paid" | "Unpaid" | "Draft" | "Received" | "Cancelled";
+type PurchaseType = "SUPPLIER" | "DIRECT_BUY";
 type Purchase = {
   numericId: string;
   id: string;
+  purchaseType: PurchaseType;
   supplierId: string;
   supplier: string;
   phone: string;
@@ -142,6 +144,7 @@ function mapPurchase(row: PurchaseApi): Purchase {
   return {
     numericId: row.numericId,
     id: row.id,
+    purchaseType: row.purchaseType === "DIRECT_BUY" ? "DIRECT_BUY" : "SUPPLIER",
     supplierId: row.supplierId,
     supplier: row.supplier,
     phone: row.supplierPhone,
@@ -211,6 +214,7 @@ export default function Purchases({ notify }: { notify: (m: string) => void }) {
   const [menu, setMenu] = useState<string | null>(null);
 
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [formPurchaseType, setFormPurchaseType] = useState<PurchaseType>("SUPPLIER");
   const [formSupplierId, setFormSupplierId] = useState("");
   const [supplierSource, setSupplierSource] = useState<SupplierSource>("existing");
   const [newSupplier, setNewSupplier] = useState<NewSupplierDraft>(blankSupplier());
@@ -357,7 +361,7 @@ export default function Purchases({ notify }: { notify: (m: string) => void }) {
     window.scrollTo(0, 0);
   }
 
-  function openForm(purchase?: Purchase) {
+  function openForm(purchase?: Purchase, purchaseType: PurchaseType = "SUPPLIER") {
     setMenu(null);
     setPartSearch("");
     setPartPickerOpen(false);
@@ -370,6 +374,7 @@ export default function Purchases({ notify }: { notify: (m: string) => void }) {
     if (purchase) {
       setEditingId(purchase.numericId);
       setSelectedId(purchase.numericId);
+      setFormPurchaseType(purchase.purchaseType);
       setFormSupplierId(purchase.supplierId);
       setSupplierSource("existing");
       setFormReference(purchase.reference);
@@ -382,6 +387,7 @@ export default function Purchases({ notify }: { notify: (m: string) => void }) {
       setNotes(purchase.notes);
     } else {
       setEditingId(null);
+      setFormPurchaseType(purchaseType);
       setFormSupplierId(suppliers[0]?.id ?? "");
       setSupplierSource(suppliers.length ? "existing" : "new");
       setFormReference("");
@@ -506,17 +512,19 @@ export default function Purchases({ notify }: { notify: (m: string) => void }) {
 
   async function savePurchase(receiveNow: boolean) {
     if (submitting) return;
-    if (supplierSource === "existing" && !formSupplierId) {
-      notify("Please select a supplier");
-      return;
-    }
-    if (supplierSource === "new" && !newSupplier.name.trim()) {
-      notify("Enter the new supplier's name");
-      return;
-    }
-    if (supplierSource === "new" && !newSupplier.phone.trim()) {
-      notify("Enter the new supplier's phone number");
-      return;
+    if (formPurchaseType !== "DIRECT_BUY") {
+      if (supplierSource === "existing" && !formSupplierId) {
+        notify("Please select a supplier");
+        return;
+      }
+      if (supplierSource === "new" && !newSupplier.name.trim()) {
+        notify("Enter the new supplier's name");
+        return;
+      }
+      if (supplierSource === "new" && !newSupplier.phone.trim()) {
+        notify("Enter the new supplier's phone number");
+        return;
+      }
     }
     if (!formDate) {
       notify("Purchase date is required");
@@ -538,7 +546,7 @@ export default function Purchases({ notify }: { notify: (m: string) => void }) {
     setSubmitting(true);
     try {
       let supplierId = formSupplierId;
-      if (supplierSource === "new") {
+      if (formPurchaseType !== "DIRECT_BUY" && supplierSource === "new") {
         setSavingSupplier(true);
         try {
           supplierId = await createSupplierFromDraft();
@@ -548,7 +556,8 @@ export default function Purchases({ notify }: { notify: (m: string) => void }) {
       }
 
       const payload = {
-        supplierId,
+        purchaseType: formPurchaseType,
+        ...(formPurchaseType === "DIRECT_BUY" ? {} : { supplierId }),
         date: formDate,
         dueDate: formDueDate || undefined,
         discount,
@@ -583,7 +592,7 @@ export default function Purchases({ notify }: { notify: (m: string) => void }) {
             : `${saved.id} saved as pending receive`,
       );
     } catch (error) {
-      notify((error as Error).message);
+      notify((error as Error).message || "Unable to save purchase.");
     } finally {
       setSubmitting(false);
     }
@@ -645,11 +654,24 @@ export default function Purchases({ notify }: { notify: (m: string) => void }) {
             <ArrowLeft size={17} />
           </button>
           <div>
-            <span>Purchases / {editingId ? selected?.id ?? "Purchase" : "New Purchase"}</span>
-            <h2>{editingId ? "Edit Purchase" : "Create Purchase"}</h2>
-            <p>Record supplier items, costs, payment and receiving details.</p>
+            <span>
+              Purchases / {editingId ? selected?.id ?? "Purchase" : formPurchaseType === "DIRECT_BUY" ? "New Direct Buy" : "New Purchase"}
+            </span>
+            <h2>
+              {editingId
+                ? "Edit Purchase"
+                : formPurchaseType === "DIRECT_BUY"
+                  ? "Create Direct Buy"
+                  : "Create Purchase"}
+            </h2>
+            <p>
+              {formPurchaseType === "DIRECT_BUY"
+                ? "Record parts bought directly from a shop, including cost, payment and receiving details."
+                : "Record supplier items, costs, payment and receiving details."}
+            </p>
           </div>
           <span className="draft-indicator">
+            {formPurchaseType === "DIRECT_BUY" ? "Direct Buy" : "Supplier Purchase"} ·{" "}
             {editingId ? selected?.id ?? "Purchase" : formReference || "Auto-generated"} ·{" "}
             {editingId ? selected?.status ?? "Draft" : "Draft"}
           </span>
@@ -669,132 +691,163 @@ export default function Purchases({ notify }: { notify: (m: string) => void }) {
                   <Truck size={19} />
                 </span>
                 <div>
-                  <h3>Supplier & Reference</h3>
-                  <p>Purchase source and invoice dates.</p>
+                  <h3>{formPurchaseType === "DIRECT_BUY" ? "Direct Buy Reference" : "Supplier & Reference"}</h3>
+                  <p>
+                    {formPurchaseType === "DIRECT_BUY"
+                      ? "Record parts bought directly from a shop. No supplier selection needed."
+                      : "Purchase source and invoice dates."}
+                  </p>
                 </div>
               </div>
               <div className="form-grid form-grid-3">
                 <div className="job-field">
-                  <span>
-                    Supplier Type <em>*</em>
-                  </span>
+                  <span>Purchase Type</span>
                   <div className="segmented-toggle">
                     <button
                       type="button"
-                      className={supplierSource === "existing" ? "active" : ""}
-                      onClick={() => setSupplierSource("existing")}
+                      className={formPurchaseType === "SUPPLIER" ? "active" : ""}
+                      onClick={() => setFormPurchaseType("SUPPLIER")}
+                      disabled={!!editingId}
+                      title={editingId ? "Purchase type cannot be changed when editing" : undefined}
                     >
-                      Existing Supplier
+                      Supplier Purchase
                     </button>
                     <button
                       type="button"
-                      className={supplierSource === "new" ? "active" : ""}
-                      onClick={() => setSupplierSource("new")}
+                      className={formPurchaseType === "DIRECT_BUY" ? "active" : ""}
+                      onClick={() => setFormPurchaseType("DIRECT_BUY")}
+                      disabled={!!editingId}
+                      title={editingId ? "Purchase type cannot be changed when editing" : undefined}
                     >
-                      New Supplier
+                      Direct Buy
                     </button>
                   </div>
                 </div>
-                {supplierSource === "existing" ? (
-                  <Field label="Supplier" required>
-                    <span className="job-select-wrap">
-                      <select
-                        value={formSupplierId}
-                        onChange={(event) => setFormSupplierId(event.target.value)}
-                      >
-                        <option value="">
-                          {suppliers.length ? "Select supplier" : "No suppliers yet — use New Supplier"}
-                        </option>
-                        {suppliers.map((supplier) => (
-                          <option key={supplier.id} value={supplier.id}>
-                            {supplier.name}
-                          </option>
-                        ))}
-                      </select>
-                      <ChevronDown size={14} />
-                    </span>
-                  </Field>
-                ) : (
-                  <Field label="Supplier Name" required>
-                    <input
-                      value={newSupplier.name}
-                      onChange={(event) =>
-                        setNewSupplier((current) => ({ ...current, name: event.target.value }))
-                      }
-                      placeholder="Registered supplier or company name"
-                    />
-                  </Field>
-                )}
-                {supplierSource === "new" && (
+                {formPurchaseType !== "DIRECT_BUY" && (
                   <>
-                    <Field label="Contact Person">
-                      <input
-                        value={newSupplier.contactPerson}
-                        onChange={(event) =>
-                          setNewSupplier((current) => ({
-                            ...current,
-                            contactPerson: event.target.value,
-                          }))
-                        }
-                        placeholder="Primary contact"
-                      />
-                    </Field>
-                    <Field label="Phone Number" required>
-                      <input
-                        value={newSupplier.phone}
-                        onChange={(event) =>
-                          setNewSupplier((current) => ({ ...current, phone: event.target.value }))
-                        }
-                        placeholder="011 234 5678"
-                      />
-                    </Field>
-                    <Field label="Email">
-                      <input
-                        type="email"
-                        value={newSupplier.email}
-                        onChange={(event) =>
-                          setNewSupplier((current) => ({ ...current, email: event.target.value }))
-                        }
-                        placeholder="supplier@example.com"
-                      />
-                    </Field>
-                    <Field label="Address" wide>
-                      <input
-                        value={newSupplier.address}
-                        onChange={(event) =>
-                          setNewSupplier((current) => ({ ...current, address: event.target.value }))
-                        }
-                        placeholder="Street, city and district"
-                      />
-                    </Field>
-                    <div className="supplier-new-actions">
-                      <button
-                        type="button"
-                        disabled={savingSupplier}
-                        onClick={() => void saveNewSupplier()}
-                      >
-                        <Plus size={14} />
-                        {savingSupplier ? "Adding supplier…" : "Add Supplier Now"}
-                      </button>
-                      <small>
-                        This saves the supplier to the database immediately. If you skip it, the
-                        supplier is still created when you save the purchase.
-                      </small>
+                    <div className="job-field">
+                      <span>
+                        Supplier Type <em>*</em>
+                      </span>
+                      <div className="segmented-toggle">
+                        <button
+                          type="button"
+                          className={supplierSource === "existing" ? "active" : ""}
+                          onClick={() => setSupplierSource("existing")}
+                        >
+                          Existing Supplier
+                        </button>
+                        <button
+                          type="button"
+                          className={supplierSource === "new" ? "active" : ""}
+                          onClick={() => setSupplierSource("new")}
+                        >
+                          New Supplier
+                        </button>
+                      </div>
                     </div>
+                    {supplierSource === "existing" ? (
+                      <Field label="Supplier" required>
+                        <span className="job-select-wrap">
+                          <select
+                            value={formSupplierId}
+                            onChange={(event) => setFormSupplierId(event.target.value)}
+                          >
+                            <option value="">
+                              {suppliers.length ? "Select supplier" : "No suppliers yet — use New Supplier"}
+                            </option>
+                            {suppliers.map((supplier) => (
+                              <option key={supplier.id} value={supplier.id}>
+                                {supplier.name}
+                              </option>
+                            ))}
+                          </select>
+                          <ChevronDown size={14} />
+                        </span>
+                      </Field>
+                    ) : (
+                      <Field label="Supplier Name" required>
+                        <input
+                          value={newSupplier.name}
+                          onChange={(event) =>
+                            setNewSupplier((current) => ({ ...current, name: event.target.value }))
+                          }
+                          placeholder="Registered supplier or company name"
+                        />
+                      </Field>
+                    )}
+                    {supplierSource === "new" && (
+                      <>
+                        <Field label="Contact Person">
+                          <input
+                            value={newSupplier.contactPerson}
+                            onChange={(event) =>
+                              setNewSupplier((current) => ({
+                                ...current,
+                                contactPerson: event.target.value,
+                              }))
+                            }
+                            placeholder="Primary contact"
+                          />
+                        </Field>
+                        <Field label="Phone Number" required>
+                          <input
+                            value={newSupplier.phone}
+                            onChange={(event) =>
+                              setNewSupplier((current) => ({ ...current, phone: event.target.value }))
+                            }
+                            placeholder="011 234 5678"
+                          />
+                        </Field>
+                        <Field label="Email">
+                          <input
+                            type="email"
+                            value={newSupplier.email}
+                            onChange={(event) =>
+                              setNewSupplier((current) => ({ ...current, email: event.target.value }))
+                            }
+                            placeholder="supplier@example.com"
+                          />
+                        </Field>
+                        <Field label="Address" wide>
+                          <input
+                            value={newSupplier.address}
+                            onChange={(event) =>
+                              setNewSupplier((current) => ({ ...current, address: event.target.value }))
+                            }
+                            placeholder="Street, city and district"
+                          />
+                        </Field>
+                        <div className="supplier-new-actions">
+                          <button
+                            type="button"
+                            disabled={savingSupplier}
+                            onClick={() => void saveNewSupplier()}
+                          >
+                            <Plus size={14} />
+                            {savingSupplier ? "Adding supplier…" : "Add Supplier Now"}
+                          </button>
+                          <small>
+                            This saves the supplier to the database immediately. If you skip it, the
+                            supplier is still created when you save the purchase.
+                          </small>
+                        </div>
+                      </>
+                    )}
+                    {supplierSource === "existing" && supplierLoadError && (
+                      <div className="supplier-load-error">
+                        <span>Supplier list could not load: {supplierLoadError}</span>
+                        <button type="button" onClick={() => void loadSuppliers()}>
+                          Retry
+                        </button>
+                      </div>
+                    )}
+                    {supplierSource === "existing" && !supplierLoadError && suppliers.length === 0 && (
+                      <div className="supplier-load-error">
+                        <span>No suppliers in the database yet. Switch to “New Supplier” to add one.</span>
+                      </div>
+                    )}
                   </>
-                )}
-                {supplierSource === "existing" && supplierLoadError && (
-                  <div className="supplier-load-error">
-                    <span>Supplier list could not load: {supplierLoadError}</span>
-                    <button type="button" onClick={() => void loadSuppliers()}>
-                      Retry
-                    </button>
-                  </div>
-                )}
-                {supplierSource === "existing" && !supplierLoadError && suppliers.length === 0 && (
-                  <div className="supplier-load-error">
-                    <span>No suppliers in the database yet. Switch to “New Supplier” to add one.</span>
-                  </div>
                 )}
                 <Field label="Purchase Reference">
                   <input
@@ -1292,7 +1345,14 @@ export default function Purchases({ notify }: { notify: (m: string) => void }) {
           <div>
             <span>Purchases / {selected.id}</span>
             <h2>
-              {selected.id} <PurchaseStatus status={selected.status} />
+              {selected.id}{" "}
+              {selected.purchaseType === "DIRECT_BUY" && (
+                <span className="payment-status draft" style={{ marginRight: 6 }}>
+                  <i />
+                  Direct Buy
+                </span>
+              )}
+              <PurchaseStatus status={selected.status} />
             </h2>
             <p>
               {selected.supplier} · Reference {selected.reference} · Invoice{" "}
@@ -1376,14 +1436,18 @@ export default function Purchases({ notify }: { notify: (m: string) => void }) {
           <aside>
             <article className="detail-card">
               <div className="detail-card-title">
-                <h3>Supplier</h3>
+                <h3>{selected.purchaseType === "DIRECT_BUY" ? "Source" : "Supplier"}</h3>
               </div>
               <div className="purchase-supplier">
                 <span>
                   <Truck size={22} />
                 </span>
-                <b>{selected.supplier}</b>
-                <small>{selected.phone || "No phone recorded"}</small>
+                <b>{selected.purchaseType === "DIRECT_BUY" ? "Direct Buy (Shop)" : selected.supplier}</b>
+                <small>
+                  {selected.purchaseType === "DIRECT_BUY"
+                    ? "Bought directly from a shop (no supplier record required)"
+                    : selected.phone || "No phone recorded"}
+                </small>
                 <p>
                   {selected.reference} · {selected.invoiceNumber || "No invoice number"}
                 </p>
@@ -1450,11 +1514,16 @@ export default function Purchases({ notify }: { notify: (m: string) => void }) {
       <div className="repair-header">
         <div>
           <h2>Purchase Management</h2>
-          <p>Manage supplier purchases, receiving and outstanding balances.</p>
+          <p>Manage supplier purchases, direct shop buys, receiving and outstanding balances.</p>
         </div>
-        <button className="new-job-button" onClick={() => openForm()}>
-          <Plus size={16} /> Create Purchase
-        </button>
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+          <button className="new-job-button" style={{ background: "#0f766e" }} onClick={() => openForm(undefined, "DIRECT_BUY")}>
+            <Plus size={16} /> Direct Buy
+          </button>
+          <button className="new-job-button" onClick={() => openForm(undefined, "SUPPLIER")}>
+            <Plus size={16} /> Create Purchase
+          </button>
+        </div>
       </div>
       <section className="repair-summary">
         {[
@@ -1555,6 +1624,11 @@ export default function Purchases({ notify }: { notify: (m: string) => void }) {
                     <button className="inventory-code" onClick={() => openDetails(purchase)}>
                       {purchase.id}
                     </button>
+                    {purchase.purchaseType === "DIRECT_BUY" && (
+                      <small style={{ display: "block", marginTop: 4, color: "#0f766e", fontWeight: 600 }}>
+                        Direct Buy
+                      </small>
+                    )}
                   </td>
                   <td>
                     <b>{purchase.supplier}</b>

@@ -300,6 +300,7 @@ model purchase_payments {
 model purchases {
   id                 BigInt                    @id @default(autoincrement())
   purchase_code      String                    @unique(map: "purchase_code") @db.VarChar(30)
+  purchase_type      String                    @default("SUPPLIER") @db.VarChar(30)
   supplier_id        BigInt
   invoice_number     String?                   @db.VarChar(100)
   purchase_date      DateTime                  @db.Date
