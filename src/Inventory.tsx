@@ -1590,9 +1590,9 @@ export default function Inventory({ notify }: { notify: (message: string) => voi
                           <button onClick={() => notify(`Editing ${part.code}`)}>
                             <Edit3 size={14} /> Edit Part
                           </button>
-                          <button onClick={() => openStockDialog("add", part)}>
+                          {/*<button onClick={() => openStockDialog("add", part)}>
                             <PackagePlus size={14} /> Add Stock
-                          </button>
+                          </button>*/}
                           <button onClick={() => openStockDialog("purchase", part)}>
                             <ShoppingCart size={14} /> Record Purchase
                           </button>
