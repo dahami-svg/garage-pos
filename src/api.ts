@@ -344,3 +344,115 @@ export type PaymentsSummaryApi = {
   partialPaymentCount: number;
   methods: PaymentMethodSummaryApi[];
 };
+
+/* --------------------------------- reports -------------------------------- */
+
+export type ReportRangeKey = "Today" | "This Week" | "This Month" | "This Year" | "Custom";
+
+export type ReportRangeApi = {
+  key: ReportRangeKey;
+  label: string;
+  from: string;
+  to: string;
+  fromInput: string;
+  toInput: string;
+  bucket: string;
+};
+
+export type ReportSummaryApi = {
+  revenue: number;
+  expenses: number;
+  netProfit: number;
+  marginPct: number;
+  repairs: number;
+  partsSold: number;
+  outstanding: number;
+  paymentsReceived: number;
+  purchasesValue: number;
+  invoiceCount: number;
+  revenueChangePct: number | null;
+  expensesChangePct: number | null;
+};
+
+export type ReportTrendApi = {
+  labels: string[];
+  revenue: number[];
+  expenses: number[];
+};
+
+export type ReportStatusItemApi = { label: string; count: number; color: string };
+
+export type ReportTopPartApi = { name: string; code: string; quantity: number; percent: number };
+
+export type ReportRevenueSliceApi = {
+  name: string;
+  amount: number;
+  percent: number;
+  color: string;
+};
+
+export type ReportTableApi = { headers: string[]; rows: (string | number)[][] };
+
+export type ReportTableKey =
+  | "sales"
+  | "repairs"
+  | "inventory"
+  | "purchases"
+  | "payments"
+  | "expenses";
+
+export type ReportVisibilityApi = {
+  revenue: boolean;
+  sales: boolean;
+  repairs: boolean;
+  inventory: boolean;
+  purchases: boolean;
+  payments: boolean;
+  expenses: boolean;
+};
+
+/** Full payload of `GET /reports` for one reporting period. */
+export type ReportPayloadApi = {
+  generatedAt: string;
+  range: ReportRangeApi;
+  summary: ReportSummaryApi;
+  trend: ReportTrendApi;
+  jobStatus: { total: number; items: ReportStatusItemApi[] };
+  topParts: ReportTopPartApi[];
+  serviceRevenue: ReportRevenueSliceApi[];
+  tables: Record<ReportTableKey, ReportTableApi>;
+  visibility: ReportVisibilityApi;
+};
+
+export type ReportPeriod = "Daily" | "Weekly" | "Monthly";
+export type ReportKind = "profit" | "direct-sales" | "repair-jobs" | "payments" | "expenses" | "sales-repairs";
+
+export type ReportHubCardApi = {
+  kind: ReportKind;
+  title: string;
+  description: string;
+  primary: { label: string; value: number; kind: "money" | "number" | "percent" };
+  secondary: { label: string; value: number; kind: "money" | "number" | "percent" };
+};
+
+export type ReportHubPayloadApi = {
+  period: ReportPeriod;
+  range: ReportRangeApi;
+  cards: ReportHubCardApi[];
+};
+
+export type ReportDetailCardApi = { label: string; value: number; kind: "money" | "number" | "percent"; note: string };
+
+export type ReportSectionApi = { title: string; headers: string[]; rows: (string | number)[][] };
+
+export type ReportDetailPayloadApi = {
+  kind: ReportKind;
+  title: string;
+  description: string;
+  period: ReportPeriod;
+  range: ReportRangeApi;
+  cards: ReportDetailCardApi[];
+  trend: { labels: string[]; primary: number[]; secondary: number[]; primaryLabel: string; secondaryLabel: string };
+  table: { headers: string[]; rows: (string | number)[][] };
+  sections?: ReportSectionApi[];
+};
