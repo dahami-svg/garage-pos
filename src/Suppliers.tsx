@@ -339,9 +339,9 @@ export default function Suppliers({ notify }: { notify: (m: string) => void }) {
             <button onClick={() => setPayment(true)}>
               <Banknote size={15} /> Record Payment
             </button>
-            <button onClick={() => notify(`Create a purchase for ${selected.company} from the Purchases page`)}>
+            {/*<button onClick={() => notify(`Create a purchase for ${selected.company} from the Purchases page`)}>
               <ShoppingCart size={15} /> Create Purchase
-            </button>
+            </button>*/}
             <button className="primary-action" onClick={() => openForm(selected)}>
               <Edit3 size={15} /> Edit Supplier
             </button>
@@ -720,9 +720,9 @@ export default function Suppliers({ notify }: { notify: (m: string) => void }) {
                         <button onClick={() => openForm(s)}>
                           <Edit3 size={14} /> Edit Supplier
                         </button>
-                        <button onClick={() => notify("Purchase workflow opened")}>
+                        {/*<button onClick={() => notify("Purchase workflow opened")}>
                           <PackagePlus size={14} /> Create Purchase
-                        </button>
+                        </button>*/}
                       </div>
                     )}
                   </td>
