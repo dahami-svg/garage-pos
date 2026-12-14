@@ -410,7 +410,7 @@ export default function LoginPage({
                       disabled={loading}
                     />
 
-                    <span>Remember me</span>
+
                   </label>
                 </div>
               )}
