@@ -354,7 +354,6 @@ function App({
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [period, setPeriod] = useState<DashboardPeriod>("Daily");
   const [search, setSearch] = useState("");
-  const [globalSearch, setGlobalSearch] = useState("");
   const [dateRange, setDateRange] = useState("Today");
   const [menu, setMenu] = useState<"notifications" | "profile" | null>(null);
   const [modal, setModal] = useState<string | null>(null);
@@ -695,20 +694,6 @@ function App({
             </div>
           </div>
           <div className="topbar-actions">
-            <label className="global-search">
-              <Search size={18} />
-              <input
-                value={globalSearch}
-                onChange={(e) => setGlobalSearch(e.target.value)}
-                placeholder="Search customers, vehicles, jobs..."
-              />
-              {globalSearch && (
-                <button onClick={() => setGlobalSearch("")} aria-label="Clear search">
-                  <X size={15} />
-                </button>
-              )}
-            </label>
-
             {/*<div className="menu-anchor">
               <button
                 className="icon-button notification-button"
