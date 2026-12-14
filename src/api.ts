@@ -426,7 +426,7 @@ export type ReportPayloadApi = {
 };
 
 export type ReportPeriod = "Daily" | "Weekly" | "Monthly";
-export type ReportKind = "profit" | "direct-sales" | "repair-jobs" | "payments" | "expenses" | "sales-repairs";
+export type ReportKind = "profit" | "direct-sales" | "repair-jobs" | "payments" | "expenses" | "sales-repairs" | "attendance";
 
 export type ReportHubCardApi = {
   kind: ReportKind;

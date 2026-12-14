@@ -20,7 +20,8 @@ export type ReportKind =
   | "repair-jobs"
   | "payments"
   | "expenses"
-  | "sales-repairs";
+  | "sales-repairs"
+  | "attendance";
 
 export const REPORT_KINDS: ReportKind[] = [
   "profit",
@@ -29,6 +30,7 @@ export const REPORT_KINDS: ReportKind[] = [
   "payments",
   "expenses",
   "sales-repairs",
+  "attendance",
 ];
 
 export function normaliseKind(value: unknown): ReportKind | null {
@@ -76,6 +78,7 @@ const META: Record<ReportKind, { title: string; description: string }> = {
   "payments": { title: "Payment Report", description: "Customer payments collected in the selected period." },
   "expenses": { title: "Expenses Report", description: "Business expenses recorded in the selected period." },
   "sales-repairs": { title: "Direct Sales + Repair Job Sales Report", description: "Combined sales report: direct sales plus repair job sales for the selected period." },
+  "attendance": { title: "Monthly Attendance Report", description: "Employee attendance records, working hours and status for the selected period." },
 };
 
 export async function getReportDetail(kind: ReportKind, periodInput: unknown): Promise<ReportDetailPayload> {
@@ -248,6 +251,63 @@ export async function getReportDetail(kind: ReportKind, periodInput: unknown): P
     };
   }
 
+  if (kind === "attendance") {
+    const [rows, prevRows] = await Promise.all([
+      prisma.attendances.findMany({
+        where: { attendance_date: { gte: window.from, lt: window.to } },
+        select: {
+          attendance_code: true,
+          employee_name: true,
+          attendance_date: true,
+          time_in: true,
+          time_out: true,
+          remarks: true,
+        },
+        orderBy: [{ attendance_date: "desc" }, { time_in: "desc" }],
+      }),
+      prisma.attendances.findMany({
+        where: { attendance_date: { gte: previous.from, lt: previous.to } },
+        select: { time_in: true, time_out: true },
+      }),
+    ]);
+
+    const toHours = (tin: Date | null, tout: Date | null) => {
+      if (!tin || !tout) return 0;
+      const diff = (new Date(tout).getTime() - new Date(tin).getTime()) / 36e5;
+      return diff > 0 ? round2(diff) : 0;
+    };
+    const statusOf = (tin: Date | null, tout: Date | null) => (tin && tout ? "Present" : tin ? "Incomplete" : "Absent");
+
+    const present = rows.filter((r) => r.time_in && r.time_out).length;
+    const incomplete = rows.filter((r) => r.time_in && !r.time_out).length;
+    const totalHours = round2(sum(rows.map((r) => toHours(r.time_in, r.time_out))));
+    const prevPresent = prevRows.filter((r) => r.time_in && r.time_out).length;
+
+    const labels = buckets.map((b) => b.label);
+    const presentTrend = buckets.map((b) => rows.filter((r) => inWindow(r.attendance_date, b.start, b.end) && r.time_in && r.time_out).length);
+    const hoursTrend = buckets.map((b) => round2(sum(rows.filter((r) => inWindow(r.attendance_date, b.start, b.end)).map((r) => toHours(r.time_in, r.time_out)))));
+
+    return {
+      kind, ...META[kind], period, range,
+      cards: [
+        { label: "Present Records", value: present, kind: "number", note: pctNote(changePct(present, prevPresent)) },
+        { label: "Incomplete Records", value: incomplete, kind: "number", note: "Time in without time out" },
+        { label: "Total Working Hours", value: totalHours, kind: "number", note: "Hours (present records)" },
+        { label: "Attendance Records", value: rows.length, kind: "number", note: "Total records in period" },
+      ],
+      trend: { labels, primary: presentTrend, secondary: hoursTrend, primaryLabel: "Present", secondaryLabel: "Hours" },
+      table: {
+        headers: ["Date", "Attendance ID", "Employee", "Time In / Out", "Hours", "Status"],
+        rows: rows.map((r) => {
+          const tin = r.time_in ? new Date(r.time_in).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Colombo" }) : "-";
+          const tout = r.time_out ? new Date(r.time_out).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Colombo" }) : "-";
+          const hrs = toHours(r.time_in, r.time_out);
+          return [displayDate(r.attendance_date), r.attendance_code, r.employee_name, `${tin} - ${tout}`, hrs, statusOf(r.time_in, r.time_out)] as (string|number)[];
+        }),
+      },
+    };
+  }
+
   // expenses
   const [rows, prev] = await Promise.all([
     prisma.expenses.findMany({ where: { expense_date: { gte: window.from, lt: window.to } }, select: { expense_code: true, expense_date: true, description: true, amount: true, paid_to: true, expense_status: true }, orderBy: { expense_date: "desc" } }),
@@ -303,7 +363,7 @@ export type ReportHubCard = {
 export async function getReportHub(periodInput: unknown): Promise<{ period: ReportPeriod; range: ReportRange; cards: ReportHubCard[] }> {
   const period = normalisePeriod(periodInput);
   const { range } = describePeriod(period);
-  const kinds: ReportKind[] = ["profit", "direct-sales", "repair-jobs", "sales-repairs", "payments", "expenses"];
+  const kinds: ReportKind[] = ["profit", "direct-sales", "repair-jobs", "sales-repairs", "payments", "expenses", "attendance"];
   const details = await Promise.all(kinds.map((k) => getReportDetail(k, period)));
   const cards: ReportHubCard[] = details.map((d) => ({
     kind: d.kind,

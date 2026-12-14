@@ -1,9 +1,10 @@
 
 import { useEffect, useMemo, useState } from "react";
-import { employees, appUsers, type Employee } from "./db";
+import { type Employee } from "./db";
 import { SearchableSelect } from "./SearchableSelect";
 import { formatDisplayDate } from "./dateFormat";
 import { DateInput } from "./DateInput";
+import { apiRequest } from "./api";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -29,6 +30,18 @@ import {
 } from "lucide-react";
 
 const API_URL = "http://localhost:5000/api";
+
+function mapAttendanceEmployee(row: any): Employee {
+  return {
+    id: String(row.numericId ?? row.id ?? ""),
+    fullName: String(row.fullName ?? row.full_name ?? ""),
+    phone: String(row.phone ?? ""),
+    designation: String(row.designation ?? "Other") as Employee["designation"],
+    status: row.status === "Inactive" || row.is_active === false ? "Inactive" : "Active",
+    userId: row.userId ? String(row.userId) : row.user_id ? String(row.user_id) : null,
+    createdDate: String(row.createdDate ?? row.created_at ?? ""),
+  };
+}
 
 type AttendanceRecord = {
   id: string;
@@ -202,8 +215,24 @@ export default function EmployeeAttendance() {
   useEffect(() => {
     setDate(todayDate());
     if (!timeIn) setTimeIn(nowTime());
-    loadRecords();
+    void loadRecords();
+    void loadEmployees();
   }, []);
+
+  async function loadEmployees() {
+    try {
+      const res = await apiRequest<{ data: any[] }>("/employees");
+      const rows = (res.data ?? []).map(mapAttendanceEmployee);
+      setEmployeesList(rows);
+      setSelectedEmployeeId((current) => {
+        if (current && rows.some((e) => String(e.id) === current && e.status === "Active")) return current;
+        const firstActive = rows.find((e) => e.status === "Active");
+        return firstActive ? String(firstActive.id) : "";
+      });
+    } catch {
+      // Keep the list empty; attendance records can still load.
+    }
+  }
 
   function todayDate(): string {
     const d = new Date();
@@ -343,8 +372,8 @@ export default function EmployeeAttendance() {
     }
   }
 
-  function hasSystemAccount(employeeId: string): boolean {
-    return appUsers.some((u) => u.id === employeeId && u.status === "Active");
+  function hasSystemAccount(employee: Employee | undefined): boolean {
+    return !!employee?.userId;
   }
 
   function statusChip(status: TodayStatus) {
@@ -675,10 +704,9 @@ export default function EmployeeAttendance() {
                 <Field label="System Account">
                   <span>
                     {selectedEmployee ? (
-                      hasSystemAccount(selectedEmployee.id) ? (
+                      hasSystemAccount(selectedEmployee) ? (
                         <span>
-                          <Shield size={12} /> Linked:{" "}
-                          {appUsers.find((u) => u.id === selectedEmployee.id)?.name}
+                          <Shield size={12} /> Linked to system account
                         </span>
                       ) : (
                         <span>
