@@ -445,9 +445,6 @@ export default function LoginPage({
               </button>
             </p>*/}
 
-            <p className="login-footer">
-              &copy; 2026 Chamal Auto Parts · Colombo, Sri Lanka
-            </p>
           </div>
         </div>
       </main>
