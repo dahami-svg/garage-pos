@@ -10557,3 +10557,110 @@ footer b {
   border-color: #fde68a;
   background: #fffbeb;
 }
+
+.report-hub-grid {
+  margin-top: 14px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 14px;
+}
+
+.report-hub-card {
+  padding: 18px;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: var(--color-bg-surface);
+  box-shadow: 0 1px 2px var(--color-shadow);
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+.report-hub-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px var(--color-shadow-strong);
+  border-color: #cbd5e1;
+}
+
+.report-hub-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.report-hub-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+}
+
+.report-hub-icon.blue { background: #eff6ff; color: #2563eb; }
+.report-hub-icon.green { background: #ecfdf5; color: #059669; }
+.report-hub-icon.red { background: #fef2f2; color: #dc2626; }
+.report-hub-icon.violet { background: #f5f3ff; color: #7c3aed; }
+.report-hub-icon.cyan { background: #ecfeff; color: #0891b2; }
+.report-hub-icon.orange { background: #fff7ed; color: #ea580c; }
+
+.report-hub-period {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--color-bg-subtle);
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.report-hub-card h3 {
+  margin: 0;
+  color: var(--color-text-heading);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.report-hub-desc {
+  margin: 6px 0 16px;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+  min-height: 36px;
+}
+
+.report-hub-metrics {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  padding: 14px 0;
+  border-top: 1px solid var(--color-border-light);
+  border-bottom: 1px solid var(--color-border-light);
+}
+
+.report-hub-metrics small {
+  display: block;
+  color: var(--color-text-muted);
+  font-size: 11px;
+  margin-bottom: 4px;
+}
+
+.report-hub-metrics strong {
+  color: var(--color-text-heading);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.report-hub-open {
+  display: inline-block;
+  margin-top: 14px;
+  color: var(--color-brand);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.report-back {
+  margin-bottom: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
