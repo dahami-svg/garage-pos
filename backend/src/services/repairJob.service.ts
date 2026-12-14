@@ -1,4 +1,4 @@
-﻿import { prisma } from "../config/prisma";
+import { prisma } from "../config/prisma";
 import { applyStockDelta, toCondition, toPositiveInt, type Condition } from "./stock.service";
 import { syncRepairJobInvoice } from "./repairInvoice.service";
 
@@ -850,8 +850,20 @@ export async function createRepairJob(input: CreateRepairJobInput): Promise<Repa
     });
 
     if (lines.length > 0) {
-      // Requested parts never touch stock. Inventory only changes when the
-      // part is explicitly issued through the existing issue workflow.
+      // Parts added during job creation are issued immediately and deduct stock.
+      for (const line of lines) {
+        await applyStockDelta({
+          tx,
+          partId: line.partId,
+          condition: line.condition,
+          delta: -line.quantity,
+          movementType: "REPAIR_ISSUE",
+          referenceType: "REPAIR_JOB",
+          referenceId: job.id,
+          reason: `Repair part added ${jobCode}`,
+          userId: input.createdBy ?? null,
+        });
+      }
       await tx.repair_job_parts.createMany({
         data: lines.map((line) => ({
           repair_job_id: job.id,
@@ -860,11 +872,10 @@ export async function createRepairJob(input: CreateRepairJobInput): Promise<Repa
           quantity: line.quantity,
           unit_price: line.unitPrice,
           subtotal: line.subtotal,
-          stock_status: "REQUESTED" as const,
+          stock_status: "ISSUED" as const,
         })),
       });
     }
-
     await tx.repair_job_status_history.create({
       data: {
         repair_job_id: job.id,
@@ -1124,12 +1135,6 @@ export async function addRepairJobPart(repairJobId: bigint, input: any, userId?:
     if (!part) throw new Error("Part not found.");
     if (!part.is_active) throw new Error("Inactive parts cannot be requested.");
 
-    // Requests never touch stock. Availability is validated again when the
-    // cashier/storekeeper actually issues the part.
-    const stock = (part.part_stock ?? []).find((s: any) => s.condition_type === condition);
-    const available = Number(stock?.quantity ?? 0);
-    void available;
-
     const requestedPrice =
       canSetSellingPrice(actorRoles) &&
       input.unitPrice !== undefined &&
@@ -1138,10 +1143,22 @@ export async function addRepairJobPart(repairJobId: bigint, input: any, userId?:
         ? Number(input.unitPrice)
         : Number(part.selling_price ?? 0);
     if (!Number.isFinite(requestedPrice) || requestedPrice < 0) throw new Error("Unit price must be valid.");
-    const unitPrice = requestedPrice;
+
+    // Deduct stock immediately when a spare part is added to a repair job.
+    await applyStockDelta({
+      tx,
+      partId,
+      condition,
+      delta: -quantity,
+      movementType: "REPAIR_ISSUE",
+      referenceType: "REPAIR_JOB",
+      referenceId: repairJobId,
+      reason: `Repair part added ${job.job_code} / ${part.part_code}`,
+      userId: userId ?? null,
+    });
 
     const existing = await tx.repair_job_parts.findFirst({
-      where: { repair_job_id: repairJobId, part_id: partId, condition_type: condition, stock_status: "REQUESTED" },
+      where: { repair_job_id: repairJobId, part_id: partId, condition_type: condition, stock_status: "ISSUED" },
     });
 
     if (existing) {
@@ -1160,23 +1177,22 @@ export async function addRepairJobPart(repairJobId: bigint, input: any, userId?:
           quantity,
           unit_price: requestedPrice,
           subtotal: round2(quantity * requestedPrice),
-          stock_status: "REQUESTED",
+          stock_status: "ISSUED",
         },
       });
     }
 
     await recalcRepairEstimatedCost(tx, repairJobId);
-    // Add history note for audit trail
+    await syncInvoiceIfPresent(tx, repairJobId, userId, false);
     await tx.repair_job_status_history.create({
       data: {
         repair_job_id: repairJobId,
         old_status: job.job_status,
         new_status: job.job_status,
-        notes: `Part requested: ${part.part_name} (${part.part_code}) x${quantity} [${condition}]${note ? ` - ${note}` : ""}${quantity > available ? ` (awaiting stock: ${available} available)` : ""}`,
+        notes: `Part added & issued: ${part.part_name} (${part.part_code}) x${quantity} [${condition}]${note ? ` - ${note}` : ""}`,
         changed_by: userId ?? null,
       },
     });
-
     const row = await tx.repair_jobs.findUnique({ where: { id: repairJobId }, include: repairJobInclude });
     if (!row) throw new Error("Repair job could not be loaded.");
     return mapDetail(row);
@@ -1197,7 +1213,9 @@ export async function updateRepairJobPart(
     }
     await assertMechanicAssignment(tx, line.repair_jobs, userId, actorRoles);
     assertJobEditable(line.repair_jobs, actorRoles, false);
-    if (line.stock_status !== "REQUESTED") throw new Error("Only REQUESTED parts can be edited. Issued/returned lines must be handled via issue/return.");
+    if (line.stock_status === "RETURNED") {
+      throw new Error("Returned part lines cannot be edited.");
+    }
 
     const quantity = input.quantity !== undefined ? toPositiveInt(input.quantity, "Quantity") : Number(line.quantity);
     const unitPrice = canSetSellingPrice(actorRoles) && input.unitPrice !== undefined && input.unitPrice !== ""
@@ -1205,7 +1223,54 @@ export async function updateRepairJobPart(
       : Number(line.unit_price);
     if (!Number.isFinite(unitPrice) || unitPrice < 0) throw new Error("Unit price must be valid.");
     const condition = input.condition ? toCondition(input.condition) : line.condition_type;
+    const oldQty = Number(line.quantity);
+    const oldCondition = line.condition_type as Condition;
 
+    // For issued parts, keep inventory in sync with edits.
+    if (line.stock_status === "ISSUED") {
+      const invoiceLocked = await assertInvoiceAmendable(tx, line.repair_job_id, actorRoles);
+      if (condition !== oldCondition) {
+        // Return old stock, then deduct new stock (validates availability).
+        await applyStockDelta({
+          tx, partId: line.part_id, condition: oldCondition, delta: oldQty,
+          movementType: "REPAIR_RETURN", referenceType: "REPAIR_JOB_PART_EDIT", referenceId: repairJobPartId,
+          reason: `Repair part edit return ${line.repair_jobs.job_code} / ${line.parts.part_code}`, userId: userId ?? null,
+        });
+        await applyStockDelta({
+          tx, partId: line.part_id, condition, delta: -quantity,
+          movementType: "REPAIR_ISSUE", referenceType: "REPAIR_JOB_PART_EDIT", referenceId: repairJobPartId,
+          reason: `Repair part edit issue ${line.repair_jobs.job_code} / ${line.parts.part_code}`, userId: userId ?? null,
+        });
+      } else if (quantity !== oldQty) {
+        const delta = oldQty - quantity; // positive => return stock, negative => deduct more
+        await applyStockDelta({
+          tx, partId: line.part_id, condition: oldCondition, delta,
+          movementType: delta > 0 ? "REPAIR_RETURN" : "REPAIR_ISSUE",
+          referenceType: "REPAIR_JOB_PART_EDIT", referenceId: repairJobPartId,
+          reason: `Repair part quantity edit ${line.repair_jobs.job_code} / ${line.parts.part_code}`, userId: userId ?? null,
+        });
+      }
+      await tx.repair_job_parts.update({
+        where: { id: repairJobPartId },
+        data: { quantity, unit_price: unitPrice, subtotal: round2(quantity * unitPrice), condition_type: condition },
+      });
+      await recalcRepairEstimatedCost(tx, line.repair_job_id);
+      await syncRepairJobInvoice(tx, line.repair_job_id, userId ?? null, { allowLocked: invoiceLocked });
+      await tx.repair_job_status_history.create({
+        data: {
+          repair_job_id: line.repair_job_id,
+          old_status: line.repair_jobs.job_status,
+          new_status: line.repair_jobs.job_status,
+          notes: `Issued part updated: ${line.parts.part_name} (${line.parts.part_code}) x${quantity} [${condition}]`,
+          changed_by: userId ?? null,
+        },
+      });
+      const row = await tx.repair_jobs.findUnique({ where: { id: line.repair_job_id }, include: repairJobInclude });
+      if (!row) throw new Error("Repair job could not be loaded.");
+      return mapDetail(row);
+    }
+
+    // REQUESTED (legacy) lines: no stock movement.
     await tx.repair_job_parts.update({
       where: { id: repairJobPartId },
       data: { quantity, unit_price: unitPrice, subtotal: round2(quantity * unitPrice), condition_type: condition },
@@ -1225,7 +1290,6 @@ export async function updateRepairJobPart(
     return mapDetail(row);
   });
 }
-
 export async function removeRepairJobPart(
   repairJobPartId: bigint,
   userId?: bigint,
@@ -1239,7 +1303,36 @@ export async function removeRepairJobPart(
     }
     await assertMechanicAssignment(tx, line.repair_jobs, userId, actorRoles);
     assertJobEditable(line.repair_jobs, actorRoles, false);
-    if (line.stock_status !== "REQUESTED") throw new Error("Only REQUESTED parts can be removed. Issued parts must be returned.");
+
+    // If the part was issued (stock already deducted), return it to stock before removing.
+    if (line.stock_status === "ISSUED") {
+      const invoiceLocked = await assertInvoiceAmendable(tx, line.repair_job_id, actorRoles);
+      await applyStockDelta({
+        tx,
+        partId: line.part_id,
+        condition: line.condition_type,
+        delta: Number(line.quantity),
+        movementType: "REPAIR_RETURN",
+        referenceType: "REPAIR_JOB_PART_REMOVE",
+        referenceId: repairJobPartId,
+        reason: `Repair part removed ${line.repair_jobs.job_code} / ${line.parts.part_code}`,
+        userId: userId ?? null,
+      });
+      await tx.repair_job_parts.delete({ where: { id: repairJobPartId } });
+      await recalcRepairEstimatedCost(tx, line.repair_job_id);
+      await syncRepairJobInvoice(tx, line.repair_job_id, userId ?? null, { allowLocked: invoiceLocked });
+      await tx.repair_job_status_history.create({
+        data: { repair_job_id: line.repair_job_id, old_status: line.repair_jobs.job_status, new_status: line.repair_jobs.job_status, notes: `Issued part removed & stock returned: ${line.parts.part_name} (${line.parts.part_code}) x${Number(line.quantity)}`, changed_by: userId ?? null },
+      });
+      const row = await tx.repair_jobs.findUnique({ where: { id: line.repair_job_id }, include: repairJobInclude });
+      if (!row) throw new Error("Repair job could not be loaded.");
+      return mapDetail(row);
+    }
+
+    if (line.stock_status !== "REQUESTED") {
+      throw new Error("Only requested/issued parts can be removed. Returned parts cannot be removed.");
+    }
+
     await tx.repair_job_parts.delete({ where: { id: repairJobPartId } });
     await recalcRepairEstimatedCost(tx, line.repair_job_id);
     await tx.repair_job_status_history.create({
@@ -1250,7 +1343,6 @@ export async function removeRepairJobPart(
     return mapDetail(row);
   });
 }
-
 export async function issueRepairJobPart(
   repairJobPartId: bigint,
   userId?: bigint,

@@ -1287,7 +1287,7 @@ export default function RepairJobs({
       `/${line.id}`,
       "PATCH",
       { quantity, unitPrice, condition: partEditor.condition },
-      "Requested part updated.",
+      "Part updated.",
     );
   }
 
@@ -1629,7 +1629,7 @@ export default function RepairJobs({
                   <span><Package size={19} /></span>
                   <div>
                     <h3>Spare Parts</h3>
-                    <p>Search inventory and add parts now. Stock is deducted only when a part is issued to the mechanic.</p>
+                    <p>Search inventory and add parts. Stock is deducted immediately when a part is added to the job.</p>
                   </div>
                 </div>
                 <div className="purchase-part-search spare-parts-search" style={{ paddingInline: 19 }}>
@@ -1682,7 +1682,7 @@ export default function RepairJobs({
                         );
                       })}
                       {draftParts.length === 0 && (
-                        <tr><td colSpan={7} className="no-jobs"><Package size={22} /><b>No spare parts added</b><span>Search above to add parts to this repair job.</span></td></tr>
+                        <tr><td colSpan={7} className="no-jobs"><Package size={22} /><b>No spare parts added</b><span>Search above to add parts (stock will be deducted).</span></td></tr>
                       )}
                     </tbody>
                   </table>
@@ -1696,7 +1696,7 @@ export default function RepairJobs({
                   <span><Package size={19} /></span>
                   <div>
                     <h3>Spare Parts</h3>
-                    <p>Requested parts can be edited or removed. Issued parts must be returned, not deleted.</p>
+                    <p>Added parts deduct stock immediately. Editing quantity/condition or removing a part will adjust inventory automatically.</p>
                   </div>
                 </div>
                 <div className="purchase-part-search spare-parts-search" style={{ paddingInline: 19 }}>
@@ -1753,10 +1753,10 @@ export default function RepairJobs({
                                 <button type="button" title="Save changes" onClick={() => void saveExistingPart(line)} disabled={savingPart}><Save size={13} /></button>
                                 <button type="button" title="Cancel edit" onClick={() => setPartEditor(null)} disabled={savingPart}><X size={13} /></button>
                               </>) : editable ? (
-                                <button type="button" title="Edit requested part" onClick={() => setPartEditor({ id: line.id, quantity: String(line.quantity), unitPrice: String(line.unitPrice), condition: line.conditionCode })} disabled={savingPart}><Edit3 size={13} /></button>
+                                <button type="button" title="Edit part" onClick={() => setPartEditor({ id: line.id, quantity: String(line.quantity), unitPrice: String(line.unitPrice), condition: line.conditionCode })} disabled={savingPart}><Edit3 size={13} /></button>
                               ) : null}
-                              {editable && <button type="button" title="Remove requested part" onClick={() => void removeExistingPart(line)} disabled={savingPart}><Trash2 size={13} /></button>}
-                              {editable && canIssueParts && <button type="button" className="part-issue-button" onClick={() => void issueExistingPart(line)} disabled={savingPart}>Issue</button>}
+                              {editable && <button type="button" title="Remove part" onClick={() => void removeExistingPart(line)} disabled={savingPart}><Trash2 size={13} /></button>}
+                              {editable && canIssueParts && line.stockStatus === "REQUESTED" && <button type="button" className="part-issue-button" onClick={() => void issueExistingPart(line)} disabled={savingPart}>Issue</button>}
                               {line.stockStatus === "ISSUED" && canIssueParts && <button type="button" className="part-return-button" onClick={() => void returnExistingPart(line)} disabled={savingPart}>Return</button>}
                               {line.stockStatus === "RETURNED" && <small>No actions</small>}
                             </td>
@@ -1764,7 +1764,7 @@ export default function RepairJobs({
                         );
                       })}
                       {existingParts.length === 0 && (
-                        <tr><td colSpan={8} className="no-jobs"><Package size={22} /><b>No spare parts on this job</b><span>Search above to request a part for this repair job.</span></td></tr>
+                        <tr><td colSpan={8} className="no-jobs"><Package size={22} /><b>No spare parts on this job</b><span>Search above to add a part to this repair job.</span></td></tr>
                       )}
                     </tbody>
                   </table>
@@ -1801,7 +1801,7 @@ export default function RepairJobs({
               <PackageCheck size={17} />
               <div>
                 <b>Stock handling</b>
-                <p>Adding parts to a repair job does not deduct stock. Stock is deducted only when a part is issued to the mechanic.</p>
+                <p>Parts added to a repair job deduct stock immediately. Removing or changing an issued part adjusts inventory automatically.</p>
               </div>
             </div>
           </aside>
@@ -2451,7 +2451,7 @@ export default function RepairJobs({
                   </div>
                   <small className="parts-editor-note">
                     <PackageCheck size={13} /> Adding a part does not deduct stock. Stock is
-                    deducted only when the part is issued to the mechanic.
+                    deducted immediately when added (inventory adjusts automatically on edit/remove).
                   </small>
                 </div>
               )}
