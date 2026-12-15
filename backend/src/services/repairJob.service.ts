@@ -860,7 +860,7 @@ export async function createRepairJob(input: CreateRepairJobInput): Promise<Repa
           movementType: "REPAIR_ISSUE",
           referenceType: "REPAIR_JOB",
           referenceId: job.id,
-          reason: `Repair part added ${jobCode}`,
+          reason: `Repair part added ${jobCode} / ${line.partId.toString()}`,
           userId: input.createdBy ?? null,
         });
       }

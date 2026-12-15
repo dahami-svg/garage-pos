@@ -497,7 +497,7 @@ export default function RepairJobs({
   async function loadJobs() {
     try {
       const res = await fetch(`${API_URL}/repair-jobs`, { credentials: "include" });
-      const data = await res.json();
+      const data = await res.json().catch(() => null);
       if (res.ok && data.success) {
         setJobs(Array.isArray(data.data) ? data.data : []);
       } else if (res.status === 401) {
@@ -976,7 +976,7 @@ export default function RepairJobs({
         },
       );
 
-      const data = await res.json();
+      const data = await res.json().catch(() => null);
       if (!res.ok || !data.success) {
         setFormError(data.message || "Unable to save the repair job.");
         return;
@@ -1008,7 +1008,7 @@ export default function RepairJobs({
       const res = await fetch(`${API_URL}/repair-jobs/${job.numericId}`, {
         credentials: "include",
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => null);
       if (res.ok && data.success) {
         setDetail(data.data);
         setStatusUpdate(data.data.status);
@@ -1152,7 +1152,7 @@ export default function RepairJobs({
         credentials: "include",
         body: JSON.stringify({ status: statusUpdate }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => null);
       if (!res.ok || !data.success) {
         notify(data.message || "Unable to update status.");
         return;
@@ -1177,7 +1177,7 @@ export default function RepairJobs({
         credentials: "include",
         body: JSON.stringify({ mechanicId: mechanicIdValue || null }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => null);
       if (!res.ok || !data.success) {
         notify(data.message || "Unable to assign mechanic.");
         return;
@@ -1202,7 +1202,7 @@ export default function RepairJobs({
         method: "DELETE",
         credentials: "include",
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => null);
       if (!res.ok || !data.success) {
         notify(data.message || "Unable to remove labour.");
         return;
@@ -1381,7 +1381,7 @@ export default function RepairJobs({
         method: "DELETE",
         credentials: "include",
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => null);
       if (!res.ok || !data.success) {
         notify(data.message || "Unable to delete repair job.");
         return;
