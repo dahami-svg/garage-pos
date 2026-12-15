@@ -850,20 +850,8 @@ export async function createRepairJob(input: CreateRepairJobInput): Promise<Repa
     });
 
     if (lines.length > 0) {
-      // Parts added during job creation are issued immediately and deduct stock.
-      for (const line of lines) {
-        await applyStockDelta({
-          tx,
-          partId: line.partId,
-          condition: line.condition,
-          delta: -line.quantity,
-          movementType: "REPAIR_ISSUE",
-          referenceType: "REPAIR_JOB",
-          referenceId: job.id,
-          reason: `Repair part added ${jobCode} / ${line.partId.toString()}`,
-          userId: input.createdBy ?? null,
-        });
-      }
+      // Parts added during job creation are requested (not issued). Stock is
+      // deducted only when a requested part is explicitly issued.
       await tx.repair_job_parts.createMany({
         data: lines.map((line) => ({
           repair_job_id: job.id,
@@ -872,7 +860,7 @@ export async function createRepairJob(input: CreateRepairJobInput): Promise<Repa
           quantity: line.quantity,
           unit_price: line.unitPrice,
           subtotal: line.subtotal,
-          stock_status: "ISSUED" as const,
+          stock_status: "REQUESTED" as const,
         })),
       });
     }
@@ -1144,21 +1132,10 @@ export async function addRepairJobPart(repairJobId: bigint, input: any, userId?:
         : Number(part.selling_price ?? 0);
     if (!Number.isFinite(requestedPrice) || requestedPrice < 0) throw new Error("Unit price must be valid.");
 
-    // Deduct stock immediately when a spare part is added to a repair job.
-    await applyStockDelta({
-      tx,
-      partId,
-      condition,
-      delta: -quantity,
-      movementType: "REPAIR_ISSUE",
-      referenceType: "REPAIR_JOB",
-      referenceId: repairJobId,
-      reason: `Repair part added ${job.job_code} / ${part.part_code}`,
-      userId: userId ?? null,
-    });
-
+    // Adding a part to a repair job requests it (no stock deduction). Stock is
+    // deducted only when the part is issued via the issue endpoint.
     const existing = await tx.repair_job_parts.findFirst({
-      where: { repair_job_id: repairJobId, part_id: partId, condition_type: condition, stock_status: "ISSUED" },
+      where: { repair_job_id: repairJobId, part_id: partId, condition_type: condition, stock_status: "REQUESTED" },
     });
 
     if (existing) {
@@ -1177,7 +1154,7 @@ export async function addRepairJobPart(repairJobId: bigint, input: any, userId?:
           quantity,
           unit_price: requestedPrice,
           subtotal: round2(quantity * requestedPrice),
-          stock_status: "ISSUED",
+          stock_status: "REQUESTED",
         },
       });
     }
@@ -1189,7 +1166,7 @@ export async function addRepairJobPart(repairJobId: bigint, input: any, userId?:
         repair_job_id: repairJobId,
         old_status: job.job_status,
         new_status: job.job_status,
-        notes: `Part added & issued: ${part.part_name} (${part.part_code}) x${quantity} [${condition}]${note ? ` - ${note}` : ""}`,
+        notes: `Part requested: ${part.part_name} (${part.part_code}) x${quantity} [${condition}]${note ? ` - ${note}` : ""}`,
         changed_by: userId ?? null,
       },
     });

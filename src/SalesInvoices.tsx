@@ -422,9 +422,23 @@ export default function SalesInvoices({
         );
       }
       if (partsRes.ok && partsData?.success) {
-        const rows = Array.isArray(partsData.data) ? (partsData.data as PartOption[]) : [];
+        const rows = (Array.isArray(partsData.data) ? (partsData.data as PartOption[]) : []).filter(
+          (part) => Number(part.newQty || 0) > 0 || Number(part.reconQty || 0) > 0,
+        );
         setParts(rows);
-        setSelectedPartKey((current) => current || (rows[0] ? `${rows[0].id}::BRAND_NEW` : ""));
+        const firstAvailable = rows
+          .map((part) =>
+            Number(part.newQty || 0) > 0
+              ? `${part.id}::BRAND_NEW`
+              : Number(part.reconQty || 0) > 0
+                ? `${part.id}::RECONDITIONED`
+                : "",
+          )
+          .find((key) => key);
+        setSelectedPartKey((current) => {
+          if (current && rows.some((p) => `${p.id}::BRAND_NEW` === current || `${p.id}::RECONDITIONED` === current)) return current;
+          return firstAvailable || "";
+        });
       }
     } catch {
       notify("Unable to load customer and part lists.");
@@ -1307,23 +1321,33 @@ export default function SalesInvoices({
                       value={selectedPartKey}
                       onChange={(event) => setSelectedPartKey(event.target.value)}
                     >
-                      {parts.map((part) => (
-                        <option key={`${part.id}::BRAND_NEW`} value={`${part.id}::BRAND_NEW`}>
-                          {part.name} · {part.code} · Brand New ({part.newQty} available)
-                        </option>
-                      ))}
-                      {parts.map((part) => (
-                        <option
-                          key={`${part.id}::RECONDITIONED`}
-                          value={`${part.id}::RECONDITIONED`}
-                        >
-                          {part.name} · {part.code} · Reconditioned ({part.reconQty} available)
-                        </option>
-                      ))}
+                      {parts.length === 0 && <option value="">No in-stock spare parts available</option>}
+                      {parts.flatMap((part) => {
+                        const options: Array<{ key: string; value: string; label: string }> = [];
+                        if (Number(part.newQty || 0) > 0) {
+                          options.push({
+                            key: `${part.id}::BRAND_NEW`,
+                            value: `${part.id}::BRAND_NEW`,
+                            label: `${part.name} - ${part.code} - Brand New (${part.newQty} available)`,
+                          });
+                        }
+                        if (Number(part.reconQty || 0) > 0) {
+                          options.push({
+                            key: `${part.id}::RECONDITIONED`,
+                            value: `${part.id}::RECONDITIONED`,
+                            label: `${part.name} - ${part.code} - Reconditioned (${part.reconQty} available)`,
+                          });
+                        }
+                        return options.map((opt) => (
+                          <option key={opt.key} value={opt.value}>
+                            {opt.label}
+                          </option>
+                        ));
+                      })}
                     </select>
                     <ChevronDown size={14} />
                   </label>
-                  <button type="button" onClick={addDirectPart}>
+                  <button type="button" onClick={addDirectPart} disabled={!selectedPartKey}>
                     <Plus size={15} /> Add Part
                   </button>
                 </div>

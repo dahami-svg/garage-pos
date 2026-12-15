@@ -453,6 +453,7 @@ export default function RepairJobs({
   const [draftParts, setDraftParts] = useState<DraftPart[]>([]);
   const [partSearch, setPartSearch] = useState("");
   const [partSearchOpen, setPartSearchOpen] = useState(false);
+  const [addPartCondition, setAddPartCondition] = useState<ConditionCode>("BRAND_NEW");
   const [optionsLoading, setOptionsLoading] = useState(false);
   const [optionsError, setOptionsError] = useState("");
   const [optionsLoaded, setOptionsLoaded] = useState(false);
@@ -632,7 +633,7 @@ export default function RepairJobs({
 
   const partResults = useMemo(() => {
     const term = partSearch.trim().toLowerCase();
-    const active = options.parts.filter((part) => part.active);
+    const active = options.parts.filter((part) => part.active && (Number(part.newQty || 0) > 0 || Number(part.reconQty || 0) > 0));
     if (!term) return active.slice(0, 50);
     return active
       .filter(
@@ -699,8 +700,15 @@ export default function RepairJobs({
   }
 
   function addDraftPart(part: PartOption) {
+    const defaultCondition: ConditionCode =
+      Number(part.newQty || 0) > 0 ? "BRAND_NEW" : Number(part.reconQty || 0) > 0 ? "RECONDITIONED" : "BRAND_NEW";
+    const available = defaultCondition === "BRAND_NEW" ? Number(part.newQty || 0) : Number(part.reconQty || 0);
+    if (available <= 0) {
+      notify(`${part.name} has no available stock to add.`);
+      return;
+    }
     setDraftParts((current) => {
-      const key = `${part.id}:BRAND_NEW`;
+      const key = `${part.id}:${defaultCondition}`;
       const existing = current.find((line) => line.key === key);
       if (existing) {
         const quantity = Math.max(0, Math.floor(Number(existing.quantity) || 0)) + 1;
@@ -713,7 +721,7 @@ export default function RepairJobs({
           partId: part.id,
           code: part.code,
           name: part.name,
-          condition: "BRAND_NEW",
+          condition: defaultCondition,
           quantity: "1",
           unitPrice: String(part.sellingPrice),
           newQty: part.newQty,
@@ -1256,6 +1264,14 @@ export default function RepairJobs({
 
   async function addPartToExistingJob(part: PartOption) {
     if (!detail) return;
+    const condition = addPartCondition;
+    const available = condition === "BRAND_NEW" ? Number(part.newQty || 0) : Number(part.reconQty || 0);
+    if (available <= 0) {
+      notify(
+        `${condition === "BRAND_NEW" ? "Brand new" : "Reconditioned"} stock is not available for ${part.name} (${part.code}).`,
+      );
+      return;
+    }
     setPartSearch("");
     setPartSearchOpen(false);
     await runPartRequest(
@@ -1263,11 +1279,11 @@ export default function RepairJobs({
       "POST",
       {
         partId: part.id,
-        condition: "BRAND_NEW",
+        condition,
         quantity: 1,
         unitPrice: part.sellingPrice,
       },
-      `${part.name} requested for this job.`,
+      `${part.name} added to this job.`,
     );
   }
 
@@ -1292,17 +1308,26 @@ export default function RepairJobs({
   }
 
   async function removeExistingPart(line: RepairJobPart) {
-    if (line.stockStatus !== "REQUESTED") {
-      notify("Only requested parts can be removed. Issued parts must be returned.");
+    if (line.stockStatus === "RETURNED") {
+      notify("Returned parts cannot be removed.");
       return;
     }
-    if (!window.confirm(`Remove ${line.name} (${line.code}) from this job?`)) return;
-    await runPartRequest(`/${line.id}`, "DELETE", undefined, "Requested part removed.");
+    const wasIssued = line.stockStatus === "ISSUED";
+    const message = wasIssued
+      ? `Remove ${line.name} (${line.code}) from this job? Stock will be returned automatically.`
+      : `Remove ${line.name} (${line.code}) from this job?`;
+    if (!window.confirm(message)) return;
+    await runPartRequest(
+      `/${line.id}`,
+      "DELETE",
+      undefined,
+      wasIssued ? "Part removed and stock returned." : "Requested part removed.",
+    );
   }
 
   async function changePartQuantity(line: RepairJobPart, delta: number) {
-    if (line.stockStatus !== "REQUESTED") {
-      notify("Only requested parts can be changed. Issued parts must be returned.");
+    if (line.stockStatus === "RETURNED") {
+      notify("Returned parts cannot be changed.");
       return;
     }
     if (savingPart) return;
@@ -1629,7 +1654,7 @@ export default function RepairJobs({
                   <span><Package size={19} /></span>
                   <div>
                     <h3>Spare Parts</h3>
-                    <p>Search inventory and add parts. Stock is deducted immediately when a part is added to the job.</p>
+                    <p>Search inventory and request parts for this job. Stock is deducted only when a part is issued.</p>
                   </div>
                 </div>
                 <div className="purchase-part-search spare-parts-search" style={{ paddingInline: 19 }}>
@@ -1705,20 +1730,30 @@ export default function RepairJobs({
                     <input value={partSearch} onChange={(event) => { setPartSearch(event.target.value); setPartSearchOpen(true); }} onFocus={() => setPartSearchOpen(true)} placeholder="Search spare parts to request for this job..." />
                     {partSearch && <button type="button" onClick={() => { setPartSearch(""); setPartSearchOpen(false); }}><X size={13} /></button>}
                   </label>
+                  <label className="job-filter" style={{ minWidth: 170 }}>
+                    <span>Condition</span>
+                    <select value={addPartCondition} onChange={(event) => setAddPartCondition(event.target.value as ConditionCode)}>
+                      <option value="BRAND_NEW">Brand New</option>
+                      <option value="RECONDITIONED">Reconditioned</option>
+                    </select>
+                  </label>
                   {partSearchOpen && (
                     <div className="purchase-part-results">
                       {optionsLoading ? <div className="purchase-part-empty">Loading spare parts...</div>
                         : optionsError ? <div className="purchase-part-empty">Spare parts could not be loaded.</div>
                           : options.parts.length === 0 ? <div className="purchase-part-empty">No spare parts in inventory yet.</div>
                             : partResults.length === 0 ? <div className="purchase-part-empty">No matching spare parts.</div>
-                              : partResults.map((part) => (
-                                <button key={part.id} type="button" disabled={savingPart} onClick={() => void addPartToExistingJob(part)}>
-                                  <span className="purchase-part-main"><b>{part.name}</b><small>{part.code}</small></span>
-                                  <span className="purchase-part-stock">New {part.newQty} | Recon {part.reconQty}</span>
-                                  <span className="purchase-part-price">{lkr(part.sellingPrice)}</span>
-                                  <Plus size={14} />
-                                </button>
-                              ))}
+                              : partResults.map((part) => {
+                                const available = addPartCondition === "BRAND_NEW" ? Number(part.newQty || 0) : Number(part.reconQty || 0);
+                                return (
+                                  <button key={part.id} type="button" disabled={savingPart || available <= 0} onClick={() => void addPartToExistingJob(part)} title={available <= 0 ? `No ${addPartCondition === "BRAND_NEW" ? "brand new" : "reconditioned"} stock available` : undefined}>
+                                    <span className="purchase-part-main"><b>{part.name}</b><small>{part.code}</small></span>
+                                    <span className="purchase-part-stock">New {part.newQty} | Recon {part.reconQty}</span>
+                                    <span className="purchase-part-price">{lkr(part.sellingPrice)}</span>
+                                    <Plus size={14} />
+                                  </button>
+                                );
+                              })}
                     </div>
                   )}
                 </div>
@@ -1729,7 +1764,7 @@ export default function RepairJobs({
                     </thead>
                     <tbody>
                       {existingParts.map((line) => {
-                        const editable = line.stockStatus === "REQUESTED";
+                        const canEditLine = line.stockStatus !== "RETURNED";
                         const rowEditing = partEditor?.id === line.id;
                         const editor = rowEditing ? partEditor : null;
                         const quantity = editor ? Math.max(0, Number(editor.quantity) || 0) : line.quantity;
@@ -1738,25 +1773,25 @@ export default function RepairJobs({
                           <tr key={line.id}>
                             <td><b>{line.code}</b></td>
                             <td><b>{line.name}</b><small>Available: {line.availableStock}</small></td>
-                            <td>{editable && editor ? (
+                            <td>{canEditLine && editor ? (
                               <select value={editor.condition} onChange={(event) => setPartEditor((current) => current ? { ...current, condition: event.target.value as ConditionCode } : current)}>
                                 <option value="BRAND_NEW">Brand New</option>
                                 <option value="RECONDITIONED">Reconditioned</option>
                               </select>
                             ) : <span className={`item-type ${line.conditionCode === "BRAND_NEW" ? "part" : "service"}`}>{line.condition}</span>}</td>
-                            <td>{editable && editor ? <input className="quantity-input" type="number" min="1" step="1" value={editor.quantity} onChange={(event) => setPartEditor((current) => current ? { ...current, quantity: event.target.value } : current)} /> : line.quantity}</td>
-                            <td>{editable && editor ? <div className="price-input"><span>LKR</span><input type="number" min="0" step="0.01" value={editor.unitPrice} onChange={(event) => setPartEditor((current) => current ? { ...current, unitPrice: event.target.value } : current)} /></div> : lkr(line.unitPrice)}</td>
+                            <td>{canEditLine && editor ? <input className="quantity-input" type="number" min="1" step="1" value={editor.quantity} onChange={(event) => setPartEditor((current) => current ? { ...current, quantity: event.target.value } : current)} /> : line.quantity}</td>
+                            <td>{canEditLine && editor ? <div className="price-input"><span>LKR</span><input type="number" min="0" step="0.01" value={editor.unitPrice} onChange={(event) => setPartEditor((current) => current ? { ...current, unitPrice: event.target.value } : current)} /></div> : lkr(line.unitPrice)}</td>
                             <td><b>{lkr(quantity * unitPrice)}</b></td>
                             <td><span className={`status-chip ${line.stockStatus === "ISSUED" ? "warning" : line.stockStatus === "RETURNED" ? "danger" : "info"}`}><span />{line.stockStatus === "REQUESTED" ? "Requested" : line.stockStatus === "ISSUED" ? "Issued" : line.stockStatus === "RETURNED" ? "Returned" : line.stockStatus}</span></td>
                             <td className="part-row-actions">
-                              {editable && editor ? (<>
+                              {canEditLine && editor ? (<>
                                 <button type="button" title="Save changes" onClick={() => void saveExistingPart(line)} disabled={savingPart}><Save size={13} /></button>
                                 <button type="button" title="Cancel edit" onClick={() => setPartEditor(null)} disabled={savingPart}><X size={13} /></button>
-                              </>) : editable ? (
+                              </>) : canEditLine ? (
                                 <button type="button" title="Edit part" onClick={() => setPartEditor({ id: line.id, quantity: String(line.quantity), unitPrice: String(line.unitPrice), condition: line.conditionCode })} disabled={savingPart}><Edit3 size={13} /></button>
                               ) : null}
-                              {editable && <button type="button" title="Remove part" onClick={() => void removeExistingPart(line)} disabled={savingPart}><Trash2 size={13} /></button>}
-                              {editable && canIssueParts && line.stockStatus === "REQUESTED" && <button type="button" className="part-issue-button" onClick={() => void issueExistingPart(line)} disabled={savingPart}>Issue</button>}
+                              {canEditLine && <button type="button" title="Remove part" onClick={() => void removeExistingPart(line)} disabled={savingPart}><Trash2 size={13} /></button>}
+                              {line.stockStatus === "REQUESTED" && canIssueParts && <button type="button" className="part-issue-button" onClick={() => void issueExistingPart(line)} disabled={savingPart}>Issue</button>}
                               {line.stockStatus === "ISSUED" && canIssueParts && <button type="button" className="part-return-button" onClick={() => void returnExistingPart(line)} disabled={savingPart}>Return</button>}
                               {line.stockStatus === "RETURNED" && <small>No actions</small>}
                             </td>
@@ -2295,13 +2330,14 @@ export default function RepairJobs({
                     </tr>
                   ))}
                   {detail.parts.map((item) => {
-                    const editable = canModifyParts && item.stockStatus === "REQUESTED";
+                    const canModifyLine = canModifyParts && item.stockStatus !== "RETURNED";
+                    const editableQty = canModifyLine;
                     return (
                       <tr key={`part-${item.id}`}>
                         <td>
                           <b>{item.name}</b>
                           <small>
-                            {item.code} · {item.condition}
+                            {item.code} - {item.condition}
                           </small>
                         </td>
                         <td>
@@ -2317,7 +2353,7 @@ export default function RepairJobs({
                           </small>
                         </td>
                         <td>
-                          {editable ? (
+                          {editableQty ? (
                             <div className="qty-stepper">
                               <button
                                 type="button"
@@ -2346,7 +2382,7 @@ export default function RepairJobs({
                           <b>{lkr(item.subtotal)}</b>
                         </td>
                         <td className="part-row-actions">
-                          {editable && (
+                          {canModifyLine && (
                             <button
                               type="button"
                               title="Remove part"
@@ -2356,12 +2392,11 @@ export default function RepairJobs({
                               <Trash2 size={12} /> Remove
                             </button>
                           )}
-                          {!editable && item.stockStatus === "REQUESTED" && <small>Locked</small>}
+                          {!canModifyParts && item.stockStatus !== "RETURNED" && <small>Locked</small>}
                         </td>
                       </tr>
                     );
-                  })}
-                  {!detail.labour.length && !detail.parts.length && (
+                  })}                  {!detail.labour.length && !detail.parts.length && (
                     <tr>
                       <td colSpan={6} className="no-jobs">
                         <FileText size={20} />
@@ -2407,6 +2442,16 @@ export default function RepairJobs({
                         </button>
                       )}
                     </label>
+                    <label className="job-filter" style={{ minWidth: 170 }}>
+                      <span>Condition</span>
+                      <select
+                        value={addPartCondition}
+                        onChange={(event) => setAddPartCondition(event.target.value as ConditionCode)}
+                      >
+                        <option value="BRAND_NEW">Brand New</option>
+                        <option value="RECONDITIONED">Reconditioned</option>
+                      </select>
+                    </label>
                     {partSearchOpen && (
                       <div className="purchase-part-results">
                         {optionsLoading ? (
@@ -2427,31 +2472,42 @@ export default function RepairJobs({
                             No matching spare parts. Try a different code or name.
                           </div>
                         ) : (
-                          partResults.map((part) => (
-                            <button
-                              key={part.id}
-                              type="button"
-                              disabled={savingPart}
-                              onClick={() => void addPartToExistingJob(part)}
-                            >
-                              <span className="purchase-part-main">
-                                <b>{part.name}</b>
-                                <small>{part.code}</small>
-                              </span>
-                              <span className="purchase-part-stock">
-                                New {part.newQty} | Recon {part.reconQty}
-                              </span>
-                              <span className="purchase-part-price">{lkr(part.sellingPrice)}</span>
-                              <Plus size={14} />
-                            </button>
-                          ))
+                          partResults.map((part) => {
+                            const available =
+                              addPartCondition === "BRAND_NEW"
+                                ? Number(part.newQty || 0)
+                                : Number(part.reconQty || 0);
+                            return (
+                              <button
+                                key={part.id}
+                                type="button"
+                                disabled={savingPart || available <= 0}
+                                title={
+                                  available <= 0
+                                    ? `No ${addPartCondition === "BRAND_NEW" ? "brand new" : "reconditioned"} stock available`
+                                    : undefined
+                                }
+                                onClick={() => void addPartToExistingJob(part)}
+                              >
+                                <span className="purchase-part-main">
+                                  <b>{part.name}</b>
+                                  <small>{part.code}</small>
+                                </span>
+                                <span className="purchase-part-stock">
+                                  New {part.newQty} | Recon {part.reconQty}
+                                </span>
+                                <span className="purchase-part-price">{lkr(part.sellingPrice)}</span>
+                                <Plus size={14} />
+                              </button>
+                            );
+                          })
                         )}
                       </div>
                     )}
                   </div>
                   <small className="parts-editor-note">
-                    <PackageCheck size={13} /> Adding a part does not deduct stock. Stock is
-                    deducted immediately when added (inventory adjusts automatically on edit/remove).
+                    <PackageCheck size={13} /> Select the condition, then add a part. Stock is deducted
+                    immediately and adjusts automatically on edit/remove.
                   </small>
                 </div>
               )}

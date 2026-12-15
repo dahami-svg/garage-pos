@@ -224,8 +224,8 @@ export const addRepairJobPartHandler: RequestHandler = async (req, res) => {
     if (!id) { res.status(400).json({ success: false, message: "Invalid repair job id." }); return; }
     const { userId, roles } = actor(req, res);
     const job = await addRepairJobPart(id, req.body ?? {}, userId, roles);
-    await writeAudit(req, res, "REPAIR_PART_REQUEST", id, `Requested/added part for repair job ${job.id}`);
-    res.status(201).json({ success: true, message: "Part added to repair job.", data: job });
+    await writeAudit(req, res, "REPAIR_PART_REQUEST", id, `Requested part for repair job ${job.id}`);
+    res.status(201).json({ success: true, message: "Part requested for repair job.", data: job });
   } catch (error) { sendError(res, error, "Unable to add part."); }
 };
 
