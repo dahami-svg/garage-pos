@@ -565,6 +565,31 @@ export default function RepairJobs({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [startCreate, canEditRepairs]);
 
+  useEffect(() => {
+    if (!partSearchOpen) return;
+    const handlePointerDown = (event: MouseEvent | TouchEvent) => {
+      const target = event.target as Node | null;
+      if (!target) return;
+      const element = target instanceof Element ? target : target.parentElement;
+      if (element?.closest(".spare-parts-search")) {
+        return;
+      }
+      setPartSearchOpen(false);
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setPartSearchOpen(false);
+    };
+
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("touchstart", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("touchstart", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [partSearchOpen]);
+
   const filteredJobs = useMemo(() => {
     const term = search.trim().toLowerCase();
     return jobs.filter((job) => {
@@ -1660,7 +1685,7 @@ export default function RepairJobs({
                 <div className="purchase-part-search spare-parts-search" style={{ paddingInline: 19 }}>
                   <label className="job-search">
                     <Search size={15} />
-                    <input value={partSearch} onChange={(event) => { setPartSearch(event.target.value); setPartSearchOpen(true); }} onFocus={() => setPartSearchOpen(true)} placeholder="Search spare parts by part code or part name..." />
+                    <input value={partSearch} onChange={(event) => { setPartSearch(event.target.value); setPartSearchOpen(true); }} onFocus={() => setPartSearchOpen(true)} onClick={() => setPartSearchOpen(true)} placeholder="Search spare parts by part code or part name..." />
                     {partSearch && <button type="button" onClick={() => { setPartSearch(""); setPartSearchOpen(false); }}><X size={13} /></button>}
                   </label>
                   {partSearchOpen && (
@@ -1727,7 +1752,7 @@ export default function RepairJobs({
                 <div className="purchase-part-search spare-parts-search" style={{ paddingInline: 19 }}>
                   <label className="job-search">
                     <Search size={15} />
-                    <input value={partSearch} onChange={(event) => { setPartSearch(event.target.value); setPartSearchOpen(true); }} onFocus={() => setPartSearchOpen(true)} placeholder="Search spare parts to request for this job..." />
+                    <input value={partSearch} onChange={(event) => { setPartSearch(event.target.value); setPartSearchOpen(true); }} onFocus={() => setPartSearchOpen(true)} onClick={() => setPartSearchOpen(true)} placeholder="Search spare parts to request for this job..." />
                     {partSearch && <button type="button" onClick={() => { setPartSearch(""); setPartSearchOpen(false); }}><X size={13} /></button>}
                   </label>
                   <label className="job-filter" style={{ minWidth: 170 }}>
@@ -2427,7 +2452,7 @@ export default function RepairJobs({
                           setPartSearch(event.target.value);
                           setPartSearchOpen(true);
                         }}
-                        onFocus={() => setPartSearchOpen(true)}
+                        onFocus={() => setPartSearchOpen(true)} onClick={() => setPartSearchOpen(true)}
                         placeholder="Search spare parts by part code or part name..."
                       />
                       {partSearch && (
