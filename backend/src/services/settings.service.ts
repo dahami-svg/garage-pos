@@ -5,7 +5,7 @@ const SETTINGS_FILE = path.join(process.cwd(), "backend", "system-settings.json"
 
 const defaultSettings = {
   business: "Chamal Auto Parts (Pvt) Ltd",
-  address: "128, High Level Road, Nugegoda, Colombo, Sri Lanka",
+  address: "wakwella, Sri Lanka",
   phone: "011 281 4500",
   email: "service@autocare.lk",
   registration: "PV 00218456",

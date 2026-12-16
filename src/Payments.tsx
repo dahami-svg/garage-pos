@@ -486,7 +486,7 @@ export default function Payments({
               </span>
               <div>
                 <h3>{businessName}</h3>
-                <p>128, High Level Road, Nugegoda · 011 281 4500</p>
+                <p>wakwella, Sri Lanka · 011 281 4500</p>
               </div>
             </div>
             <div>

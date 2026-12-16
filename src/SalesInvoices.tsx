@@ -360,11 +360,11 @@ export default function SalesInvoices({
   // Discount applied to the repair invoice currently open in the editor.
   const editorDiscount = editing
     ? Math.min(
-        invoiceSubtotal(editing),
-        editorDiscountPercent > 0
-          ? percentOfSubtotal(invoiceSubtotal(editing), editorDiscountPercent)
-          : editorCustomDiscount,
-      )
+      invoiceSubtotal(editing),
+      editorDiscountPercent > 0
+        ? percentOfSubtotal(invoiceSubtotal(editing), editorDiscountPercent)
+        : editorCustomDiscount,
+    )
     : 0;
 
   async function fetchInvoices(): Promise<Invoice[] | null> {
@@ -1598,7 +1598,7 @@ export default function SalesInvoices({
             <section className="invoice-garage-details">
               <div>
                 <b>{businessName}</b>
-                <span>128, High Level Road, Wakwella, Sri Lanka</span>
+                <span>Wakwella, Sri Lanka</span>
                 <span>076 681 1612</span>
                 <span>service@autocare.lk</span>
               </div>

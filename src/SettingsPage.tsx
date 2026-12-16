@@ -69,7 +69,7 @@ type Config = {
 };
 const defaults: Config = {
   business: "Chamal Auto Parts (Pvt) Ltd",
-  address: "128, High Level Road, Nugegoda, Colombo, Sri Lanka",
+  address: "wakwella, Sri Lanka",
   phone: "011 281 4500",
   email: "service@autocare.lk",
   registration: "PV 00218456",
