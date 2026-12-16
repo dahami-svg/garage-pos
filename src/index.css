@@ -10664,3 +10664,94 @@ footer b {
   align-items: center;
   gap: 6px;
 }
+
+/* Daily Profit Report */
+.daily-profit-controls {
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.daily-profit-controls>span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.daily-profit-controls button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.daily-profit-controls .preset-button {
+  color: #344157;
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-surface);
+}
+
+.daily-profit-summary {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.daily-profit-summary .daily-profit-net {
+  border-color: #c4b5fd;
+  box-shadow: 0 5px 16px rgba(124, 58, 237, 0.12);
+}
+
+.daily-profit-summary .daily-profit-net strong {
+  color: #6d28d9;
+  font-size: 17px;
+}
+
+.daily-profit-breakdown .report-table {
+  min-width: 480px;
+}
+
+.daily-profit-breakdown .daily-profit-result td {
+  color: #6d28d9;
+  background: #f7f4ff;
+}
+
+.daily-profit-basis .daily-profit-warning {
+  margin: 12px 14px 0;
+  padding: 8px 10px;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  color: #9a6700;
+  border: 1px solid #f4d798;
+  border-radius: 6px;
+  background: #fff8e6;
+  font-size: 8px;
+  line-height: 1.5;
+}
+
+.daily-profit-basis .daily-profit-notes {
+  padding: 10px 14px 14px;
+  display: grid;
+  gap: 8px;
+}
+
+.daily-profit-basis .daily-profit-notes p {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 7px;
+  line-height: 1.5;
+}
+
+.daily-profit-basis .daily-profit-notes b {
+  margin-right: 5px;
+  display: block;
+  color: var(--color-text-secondary);
+  font-size: 8px;
+}
+
+.daily-profit-table+.daily-profit-table {
+  margin-top: 14px;
+}
+
+@media (max-width: 1100px) {
+  .daily-profit-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

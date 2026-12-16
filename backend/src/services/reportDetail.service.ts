@@ -1,5 +1,6 @@
 import { prisma } from "../config/prisma";
 import { displayDate, money, titleCase } from "../utils/http";
+import { getDailyProfitReport, toColomboDateKey } from "./dailyProfit.service";
 import {
   describePeriod,
   normalisePeriod,
@@ -16,6 +17,7 @@ import {
 
 export type ReportKind =
   | "profit"
+  | "daily-profit"
   | "direct-sales"
   | "repair-jobs"
   | "payments"
@@ -25,6 +27,7 @@ export type ReportKind =
 
 export const REPORT_KINDS: ReportKind[] = [
   "profit",
+  "daily-profit",
   "direct-sales",
   "repair-jobs",
   "payments",
@@ -73,6 +76,10 @@ function invoiceStatusLabel(status: string | null | undefined): string {
 
 const META: Record<ReportKind, { title: string; description: string }> = {
   "profit": { title: "Profit Report", description: "Revenue, expenses and net profit for the selected period." },
+  "daily-profit": {
+    title: "Daily Profit Report",
+    description: "Spare-parts profit plus repair charges minus expenses, using Sri Lanka business dates.",
+  },
   "direct-sales": { title: "Direct Sales Report", description: "Over-the-counter part sales (direct sale invoices) for the selected period." },
   "repair-jobs": { title: "Repair Job Report", description: "Repair jobs created in the selected period and their billing status." },
   "payments": { title: "Payment Report", description: "Customer payments collected in the selected period." },
@@ -85,6 +92,39 @@ export async function getReportDetail(kind: ReportKind, periodInput: unknown): P
   const period = normalisePeriod(periodInput);
   const { range, window, buckets } = describePeriod(period);
   const previous = previousWindow(window);
+
+  if (kind === "daily-profit") {
+    const from = toColomboDateKey(window.from);
+    const to = toColomboDateKey(new Date(window.to.getTime() - 1));
+    const daily = await getDailyProfitReport({ from, to });
+    return {
+      kind, ...META[kind], period, range,
+      cards: [
+        { label: "Total Part Profit", value: daily.summary.totalPartProfit, kind: "money", note: "Parts sold − historical part cost" },
+        { label: "Total Repair Charges", value: daily.summary.totalRepairCharges, kind: "money", note: "Labour, service and other charges" },
+        { label: "Total Expenses", value: daily.summary.totalExpenses, kind: "money", note: "Expenses module only" },
+        { label: "Net Daily Profit", value: daily.summary.netDailyProfit, kind: "money", note: "Part profit + charges − expenses" },
+      ],
+      trend: {
+        labels: daily.dailyRows.map((row) => row.date),
+        primary: daily.dailyRows.map((row) => row.netDailyProfit),
+        secondary: daily.dailyRows.map((row) => row.partProfit),
+        primaryLabel: "Net Daily Profit",
+        secondaryLabel: "Part Profit",
+      },
+      table: {
+        headers: ["Date", "Part Profit", "Repair Charges", "Expenses", "Net Profit", "Result"],
+        rows: daily.dailyRows.map((row) => [
+          row.date,
+          row.partProfit,
+          row.repairCharges,
+          row.expenses,
+          row.netDailyProfit,
+          row.netDailyProfit >= 0 ? "Profit" : "Loss",
+        ]),
+      },
+    };
+  }
 
   if (kind === "profit") {
     const [invoices, expenses, prevInv, prevExp] = await Promise.all([
@@ -363,7 +403,7 @@ export type ReportHubCard = {
 export async function getReportHub(periodInput: unknown): Promise<{ period: ReportPeriod; range: ReportRange; cards: ReportHubCard[] }> {
   const period = normalisePeriod(periodInput);
   const { range } = describePeriod(period);
-  const kinds: ReportKind[] = ["profit", "direct-sales", "repair-jobs", "sales-repairs", "payments", "expenses", "attendance"];
+  const kinds: ReportKind[] = ["profit", "daily-profit", "direct-sales", "repair-jobs", "sales-repairs", "payments", "expenses", "attendance"];
   const details = await Promise.all(kinds.map((k) => getReportDetail(k, period)));
   const cards: ReportHubCard[] = details.map((d) => ({
     kind: d.kind,

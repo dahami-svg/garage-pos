@@ -426,7 +426,7 @@ export type ReportPayloadApi = {
 };
 
 export type ReportPeriod = "Daily" | "Weekly" | "Monthly";
-export type ReportKind = "profit" | "direct-sales" | "repair-jobs" | "payments" | "expenses" | "sales-repairs" | "attendance";
+export type ReportKind = "profit" | "daily-profit" | "direct-sales" | "repair-jobs" | "payments" | "expenses" | "sales-repairs" | "attendance";
 
 export type ReportHubCardApi = {
   kind: ReportKind;
@@ -456,4 +456,73 @@ export type ReportDetailPayloadApi = {
   trend: { labels: string[]; primary: number[]; secondary: number[]; primaryLabel: string; secondaryLabel: string };
   table: { headers: string[]; rows: (string | number)[][] };
   sections?: ReportSectionApi[];
+};
+
+export type DailyProfitCostSourceApi = "PURCHASE_AVG_TO_DATE" | "CURRENT_PURCHASE_PRICE_ASSUMED";
+
+export type DailyProfitPartRowApi = {
+  date: string;
+  source: "DIRECT_SALE" | "REPAIR_JOB";
+  reference: string;
+  partCode: string;
+  partName: string;
+  condition: "BRAND_NEW" | "RECONDITIONED";
+  quantity: number;
+  sellingPrice: number;
+  costPrice: number;
+  totalSellingValue: number;
+  totalCostValue: number;
+  profit: number;
+  costSource: DailyProfitCostSourceApi;
+};
+
+export type DailyProfitRepairChargeRowApi = {
+  date: string;
+  jobId: string;
+  invoiceCode: string;
+  customer: string;
+  vehicle: string;
+  labourCharges: number;
+  otherRepairCharges: number;
+  totalRepairCharges: number;
+};
+
+export type DailyProfitExpenseRowApi = {
+  date: string;
+  expenseId: string;
+  category: string;
+  description: string;
+  amount: number;
+  status: string;
+};
+
+export type DailyProfitDayRowApi = {
+  date: string;
+  partProfit: number;
+  repairCharges: number;
+  expenses: number;
+  netDailyProfit: number;
+};
+
+export type DailyProfitPayloadApi = {
+  from: string;
+  to: string;
+  generatedAt: string;
+  basis: { partProfit: string; repairCharges: string; expenses: string; cost: string; note: string };
+  summary: {
+    totalPartProfit: number;
+    totalRepairCharges: number;
+    totalExpenses: number;
+    netDailyProfit: number;
+    sparePartsSellingValue: number;
+    sparePartsCostValue: number;
+    totalLabourCharges: number;
+    totalOtherRepairCharges: number;
+    totalDiscountApplied: number;
+    costFallbackCount: number;
+  };
+  partRows: DailyProfitPartRowApi[];
+  repairChargeRows: DailyProfitRepairChargeRowApi[];
+  expenseRows: DailyProfitExpenseRowApi[];
+  dailyRows: DailyProfitDayRowApi[];
 };

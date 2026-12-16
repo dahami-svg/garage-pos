@@ -186,7 +186,7 @@ async function main() {
 
     const mappedCorrectly = dbEmployees.every((row) => {
       const employee = employees.find(
-        (item: any) => item.id === row.id.toString(),
+        (item: any) => item.numericId === row.id.toString(),
       );
       if (!employee) return false;
       const expectedDesignation = [
@@ -199,6 +199,7 @@ async function main() {
         ? row.position
         : "Other";
       return (
+        employee.id === row.employee_code &&
         employee.fullName === row.full_name &&
         employee.phone === (row.phone ?? "") &&
         employee.userId === (row.user_id ? row.user_id.toString() : null) &&
@@ -342,6 +343,25 @@ async function main() {
       `status ${attendance.status}, records ${attendance.json?.data?.length ?? "n/a"}`,
     );
   } finally {
+    // Employees may be auto-created for these temp users by the Employees
+    // list endpoint (ensureEmployeesForUsers). Remove them first to satisfy
+    // the employees.user_id FK before deleting the users.
+    const tempEmployeeIds = (
+      await prisma.employees.findMany({
+        where: { user_id: { in: tempUserIds } },
+        select: { id: true },
+      })
+    ).map((e) => e.id);
+
+    if (tempEmployeeIds.length > 0) {
+      await prisma.attendances.deleteMany({
+        where: { employee_id: { in: tempEmployeeIds } },
+      });
+      await prisma.employees.deleteMany({
+        where: { id: { in: tempEmployeeIds } },
+      });
+    }
+
     await prisma.user_permission_overrides.deleteMany({
       where: { user_id: { in: tempUserIds } },
     });

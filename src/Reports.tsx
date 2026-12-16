@@ -24,11 +24,13 @@ import {
   type ReportKind,
   type ReportPeriod,
 } from "./api";
+import DailyProfitReport from "./DailyProfitReport";
 
 const PERIODS: ReportPeriod[] = ["Daily", "Weekly", "Monthly"];
 
 const KIND_ICON: Record<ReportKind, LucideIcon> = {
   "profit": TrendingUp,
+  "daily-profit": TrendingUp,
   "direct-sales": ReceiptText,
   "repair-jobs": Wrench,
   "payments": CreditCard,
@@ -39,6 +41,7 @@ const KIND_ICON: Record<ReportKind, LucideIcon> = {
 
 const KIND_TONE: Record<ReportKind, string> = {
   "profit": "green",
+  "daily-profit": "violet",
   "direct-sales": "blue",
   "repair-jobs": "violet",
   "payments": "cyan",
@@ -110,7 +113,7 @@ export default function Reports({ notify }: { notify: (m: string) => void }) {
   }, [period]);
 
   useEffect(() => {
-    if (openKind) void loadDetail(openKind);
+    if (openKind && openKind !== "daily-profit") void loadDetail(openKind);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openKind, period]);
 
@@ -118,11 +121,11 @@ export default function Reports({ notify }: { notify: (m: string) => void }) {
   useEffect(() => {
     const timer = window.setInterval(() => {
       void loadHub();
-      if (openKind) void loadDetail(openKind);
+      if (openKind && openKind !== "daily-profit") void loadDetail(openKind);
     }, 60_000);
     const onFocus = () => {
       void loadHub();
-      if (openKind) void loadDetail(openKind);
+      if (openKind && openKind !== "daily-profit") void loadDetail(openKind);
     };
     window.addEventListener("focus", onFocus);
     return () => {
@@ -147,10 +150,12 @@ export default function Reports({ notify }: { notify: (m: string) => void }) {
 
   const exportReport = (type: string) => {
     setExportOpen(false);
-    notify(`${detail?.title ?? "Report"} exported as ${type}`);
+    const title = openKind === "daily-profit" ? "Daily Profit Report" : detail?.title ?? "Report";
+    notify(`${title} exported as ${type}`);
   };
 
   const periodLabel = hub?.range.label ?? period;
+  const isDailyProfit = openKind === "daily-profit";
 
   if (openKind) {
     return (
@@ -160,14 +165,20 @@ export default function Reports({ notify }: { notify: (m: string) => void }) {
             <button className="secondary-button report-back" onClick={back}>
               <ArrowLeft size={14} /> Back to reports
             </button>
-            <h2>{detail?.title ?? "Report"}</h2>
+            <h2>
+              {isDailyProfit
+                ? "Daily Profit Report"
+                : detail?.title ?? "Report"}
+            </h2>
             <p>
-              {detail?.description ?? "Loading report details..."}
-              {detail ? ` · ${detail.range.label}` : ""}
+              {isDailyProfit
+                ? "Spare-parts profit plus repair charges minus expenses, using Sri Lanka business dates."
+                : detail?.description ?? "Loading report details..."}
+              {!isDailyProfit && detail ? ` · ${detail.range.label}` : ""}
             </p>
           </div>
           <div className="report-controls">
-            <PeriodPicker period={period} onChange={setPeriod} />
+            {!isDailyProfit && <PeriodPicker period={period} onChange={setPeriod} />}
             <div className="menu-anchor">
               <button className="export-button" onClick={() => setExportOpen(!exportOpen)}>
                 <Download size={15} /> Export <ChevronDown size={13} />
@@ -183,7 +194,11 @@ export default function Reports({ notify }: { notify: (m: string) => void }) {
           </div>
         </div>
 
-        {detailError && <p className="panel-empty">{detailError}</p>}
+        {isDailyProfit ? (
+          <DailyProfitReport notify={notify} />
+        ) : (
+          <>
+            {detailError && <p className="panel-empty">{detailError}</p>}
 
         <section className="report-summary">
           {(detail?.cards ?? []).map((card) => {
@@ -276,6 +291,8 @@ export default function Reports({ notify }: { notify: (m: string) => void }) {
             </div>
           </section>
         ); })}
+          </>
+        )}
       </main>
     );
   }

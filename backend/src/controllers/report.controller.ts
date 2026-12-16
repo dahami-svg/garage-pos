@@ -7,6 +7,7 @@ import {
 } from "../services/report.service";
 import { getReportHub, getReportDetail, normaliseKind } from "../services/reportDetail.service";
 import { normalisePeriod } from "../services/report.service";
+import { getDailyProfitReport } from "../services/dailyProfit.service";
 
 type AuthUser = {
   id: string;
@@ -89,12 +90,36 @@ export const getReportHandler: RequestHandler = async (req, res) => {
   }
 };
 
+/** Dedicated Daily Profit Report (custom date range, margins and detail tables). */
+export const getDailyProfitHandler: RequestHandler = async (req, res) => {
+  try {
+    const user = (res.locals.authUser as AuthUser | undefined) ?? { id: "", roles: [], permissions: [] };
+    if (!canSeeReportKind(user, "daily-profit")) {
+      res.status(403).json({ success: false, message: "You do not have permission to view this report." });
+      return;
+    }
+    const data = await getDailyProfitReport({ from: req.query.from, to: req.query.to });
+    res.status(200).json({ success: true, data });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Unable to load daily profit report.";
+    const invalidInput = /date range|please select/i.test(message);
+    console.error("Daily profit report error:", error);
+    res.status(invalidInput ? 400 : 500).json({
+      success: false,
+      message: invalidInput ? message : "Unable to load daily profit report.",
+    });
+  }
+};
+
 function canSeeReportKind(user: AuthUser, kind: string): boolean {
   if ((user.roles ?? []).includes("Administrator")) return true;
   const perms = user.permissions ?? [];
   const has = (p: string) => perms.includes(p);
   switch (kind) {
     case "profit": return has("reports.view") || has("sales.view") || has("expenses.view");
+    // Daily profit reveals part margins. Keep it inside the Reports module
+    // rather than exposing it to every sales/expense viewer.
+    case "daily-profit": return has("reports.view");
     case "direct-sales": return has("sales.view") || has("reports.view");
     case "repair-jobs": return has("repairs.view") || has("reports.view");
     case "payments": return has("payments.view") || has("sales.view") || has("reports.view");

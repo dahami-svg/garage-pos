@@ -1,5 +1,10 @@
 import { Router } from "express";
-import { getReportHandler, getReportHubHandler, getReportDetailHandler } from "../controllers/report.controller";
+import {
+  getReportHandler,
+  getReportHubHandler,
+  getReportDetailHandler,
+  getDailyProfitHandler,
+} from "../controllers/report.controller";
 import { requireAuth } from "../middleware/auth.middleware";
 import { requirePermission } from "../middleware/permission.middleware";
 
@@ -10,6 +15,7 @@ const router = Router();
 router.use(requireAuth, requirePermission("reports.view"));
 router.get("/", getReportHandler);
 router.get("/hub", getReportHubHandler);
+router.get("/daily-profit", getDailyProfitHandler);
 router.get("/detail/:kind", getReportDetailHandler);
 
 export default router;

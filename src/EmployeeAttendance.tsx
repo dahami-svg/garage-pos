@@ -102,7 +102,7 @@ export default function EmployeeAttendance() {
   );
 
   const employeeOptions = useMemo(
-    () => activeEmployees.map((e) => ({ label: e.fullName, value: e.id, detail: `${e.designation}${e.phone ? ` • ${e.phone}` : ""}` })),
+    () => activeEmployees.map((e) => ({ label: e.fullName, value: e.id, detail: `${e.designation}${e.phone ? ` â€¢ ${e.phone}` : ""}` })),
     [activeEmployees],
   );
 
@@ -294,7 +294,7 @@ export default function EmployeeAttendance() {
 
         <div className="repair-table-heading">
           <div>
-            <h3>Daily Attendance — {formatDisplayDate(selectedDate)}</h3>
+            <h3>Daily Attendance â€” {formatDisplayDate(selectedDate)}</h3>
             <p>{filteredRows.length} of {activeEmployees.length} active employees shown. Change the date to view another day.</p>
           </div>
           <div className="user-filters" style={{ marginTop: 10 }}>
@@ -340,7 +340,7 @@ export default function EmployeeAttendance() {
                     </td>
                     <td>{r.designation}</td>
                     <td>{formatDisplayDate(r.date)}</td>
-                    <td>{r.timeIn || "—"}</td>
+                    <td>{r.timeIn || "â€”"}</td>
                     <td>
                       {isEditing ? (
                         <input type="time" value={editTimeOut} onChange={(e) => setEditTimeOut(e.target.value)} autoFocus />
