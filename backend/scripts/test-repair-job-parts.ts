@@ -123,7 +123,6 @@ async function main() {
   });
 
   const jobIds: bigint[] = [];
-  const invoiceIds: bigint[] = [];
 
   try {
     /* ---------------------------- job setup ----------------------------- */
@@ -165,184 +164,115 @@ async function main() {
       `status ${started.status}, job status ${started.json?.data?.statusCode}`,
     );
 
-    /* --------------------------- request parts -------------------------- */
+    /* ----------------------- add parts / stock -------------------------- */
 
-    const requested = await call("POST", `/repair-jobs/${jobId}/parts`, admin.cookie, {
+    const firstAdd = await call("POST", `/repair-jobs/${jobId}/parts`, admin.cookie, {
       partId: part.id.toString(),
       condition: "BRAND_NEW",
       quantity: 3,
       reason: "Front brakes worn",
       unitPrice: 1000,
     });
-    const requestedLine = requested.json?.data?.parts?.[0];
+    const firstLine = firstAdd.json?.data?.parts?.[0];
     check(
-      "Request part (no stock deduction)",
-      requested.status === 201 && requestedLine?.stockStatus === "REQUESTED" && requestedLine?.quantity === 3,
-      `status ${requested.status}, line ${requestedLine?.stockStatus} x${requestedLine?.quantity}`,
+      "Adding a part deducts stock immediately and marks it ISSUED",
+      firstAdd.status === 201 &&
+        firstLine?.stockStatus === "ISSUED" &&
+        firstLine?.quantity === 3 &&
+        (await stockOf(part.id, "BRAND_NEW")) === 2,
+      `status ${firstAdd.status}, line ${firstLine?.stockStatus} x${firstLine?.quantity}, stock ${await stockOf(part.id, "BRAND_NEW")} (expected 2)`,
     );
     check(
-      "Stock untouched on request",
-      (await stockOf(part.id, "BRAND_NEW")) === 5,
-      `brand-new stock ${await stockOf(part.id, "BRAND_NEW")} (expected 5)`,
-    );
-    check(
-      "No invoice created on request",
-      requested.json?.data?.invoice === null,
-      `invoice ${JSON.stringify(requested.json?.data?.invoice)}`,
+      "No invoice created just by adding a part",
+      firstAdd.json?.data?.invoice === null,
+      `invoice ${JSON.stringify(firstAdd.json?.data?.invoice)}`,
     );
 
-    const merged = await call("POST", `/repair-jobs/${jobId}/parts`, admin.cookie, {
+    const secondAdd = await call("POST", `/repair-jobs/${jobId}/parts`, admin.cookie, {
       partId: part.id.toString(),
       condition: "BRAND_NEW",
       quantity: 1,
     });
-    const mergedLine = merged.json?.data?.parts?.find((p: any) => p.partId === part.id.toString());
+    const secondLine = secondAdd.json?.data?.parts?.find((p: any) => p.quantity === 1);
     check(
-      "Repeat request merges into one REQUESTED line",
-      merged.status === 201 && merged.json?.data?.parts?.length === 1 && mergedLine?.quantity === 4,
-      `lines ${merged.json?.data?.parts?.length}, qty ${mergedLine?.quantity}`,
+      "Each add creates its own ISSUED line and deducts again",
+      secondAdd.status === 201 &&
+        secondAdd.json?.data?.parts?.length === 2 &&
+        secondLine?.stockStatus === "ISSUED" &&
+        (await stockOf(part.id, "BRAND_NEW")) === 1,
+      `lines ${secondAdd.json?.data?.parts?.length}, stock ${await stockOf(part.id, "BRAND_NEW")} (expected 1)`,
     );
 
     const edited = await call(
       "PATCH",
-      `/repair-jobs/${jobId}/parts/${mergedLine.id}`,
+      `/repair-jobs/${jobId}/parts/${firstLine.id}`,
       admin.cookie,
       { quantity: 2, unitPrice: 1200 },
     );
-    const editedLine = edited.json?.data?.parts?.[0];
     check(
-      "Edit requested quantity and selling price",
-      edited.status === 200 && editedLine?.quantity === 2 && editedLine?.unitPrice === 1200,
-      `status ${edited.status}, qty ${editedLine?.quantity}, price ${editedLine?.unitPrice}`,
+      "Reducing quantity returns the removed stock",
+      edited.status === 200 &&
+        edited.json?.data?.parts?.[0]?.quantity === 2 &&
+        edited.json?.data?.parts?.[0]?.unitPrice === 1200 &&
+        (await stockOf(part.id, "BRAND_NEW")) === 2,
+      `status ${edited.status}, qty ${edited.json?.data?.parts?.[0]?.quantity}, stock ${await stockOf(part.id, "BRAND_NEW")} (expected 2)`,
     );
 
-    /* ------------------------- issue / invoice -------------------------- */
-
-    const issuedPart = await call(
+    const issue = await call(
       "POST",
-      `/repair-jobs/${jobId}/parts/${editedLine.id}/issue`,
+      `/repair-jobs/${jobId}/parts/${firstLine.id}/issue`,
       admin.cookie,
       { quantity: 1 },
     );
-    const afterIssueDetail = issuedPart.json?.data;
-    const issuedLine = afterIssueDetail?.parts?.find((p: any) => p.stockStatus === "ISSUED");
-    const remainingLine = afterIssueDetail?.parts?.find((p: any) => p.stockStatus === "REQUESTED");
     check(
-      "Partial issue deducts only issued quantity",
-      issuedPart.status === 200 &&
-        (await stockOf(part.id, "BRAND_NEW")) === 4 &&
-        issuedLine?.quantity === 1 &&
-        remainingLine?.quantity === 1,
-      `status ${issuedPart.status}, stock ${await stockOf(part.id, "BRAND_NEW")}, issued ${issuedLine?.quantity}, requested ${remainingLine?.quantity}`,
+      "Issue endpoint does not deduct twice after add-time deduction",
+      issue.status === 200 &&
+        issue.json?.alreadyIssued === true &&
+        (await stockOf(part.id, "BRAND_NEW")) === 2,
+      `status ${issue.status}, alreadyIssued ${issue.json?.alreadyIssued}, stock ${await stockOf(part.id, "BRAND_NEW")} (expected 2)`,
     );
 
-    const invoiceAfterFirstIssue = afterIssueDetail?.invoice;
-    check(
-      "First issue creates one repair invoice with PART line",
-      !!invoiceAfterFirstIssue?.id &&
-        invoiceAfterFirstIssue?.items?.length === 1 &&
-        invoiceAfterFirstIssue?.total === 1200,
-      `invoice ${invoiceAfterFirstIssue?.code}, items ${invoiceAfterFirstIssue?.items?.length}, total ${invoiceAfterFirstIssue?.total}`,
-    );
-    if (invoiceAfterFirstIssue?.id) invoiceIds.push(BigInt(invoiceAfterFirstIssue.id));
-
-    const secondIssue = await call(
-      "POST",
-      `/repair-jobs/${jobId}/parts/${remainingLine.id}/issue`,
+    const conditionEdit = await call(
+      "PATCH",
+      `/repair-jobs/${jobId}/parts/${secondLine.id}`,
       admin.cookie,
-      {},
+      { condition: "RECONDITIONED" },
     );
-    const invoiceAfterSecondIssue = secondIssue.json?.data?.invoice;
     check(
-      "Second issue updates the same invoice",
-      secondIssue.status === 200 &&
+      "Changing condition returns old stock and deducts new stock",
+      conditionEdit.status === 200 &&
         (await stockOf(part.id, "BRAND_NEW")) === 3 &&
-        invoiceAfterSecondIssue?.id === invoiceAfterFirstIssue?.id &&
-        invoiceAfterSecondIssue?.total === 2400,
-      `status ${secondIssue.status}, stock ${await stockOf(part.id, "BRAND_NEW")}, invoice ${invoiceAfterSecondIssue?.code}, total ${invoiceAfterSecondIssue?.total}`,
+        (await stockOf(part.id, "RECONDITIONED")) === 1,
+      `brand-new ${await stockOf(part.id, "BRAND_NEW")} (expected 3), reconditioned ${await stockOf(part.id, "RECONDITIONED")} (expected 1)`,
     );
 
-    const duplicateIssue = await call(
-      "POST",
-      `/repair-jobs/${jobId}/parts/${issuedLine.id}/issue`,
+    const removed = await call(
+      "DELETE",
+      `/repair-jobs/${jobId}/parts/${secondLine.id}`,
       admin.cookie,
-      { quantity: 1 },
     );
     check(
-      "Duplicate issue is idempotent (no double deduction)",
-      duplicateIssue.status === 200 &&
-        duplicateIssue.json?.alreadyIssued === true &&
-        (await stockOf(part.id, "BRAND_NEW")) === 3,
-      `status ${duplicateIssue.status}, alreadyIssued ${duplicateIssue.json?.alreadyIssued}, stock ${await stockOf(part.id, "BRAND_NEW")}`,
+      "Removing a part returns its stock",
+      removed.status === 200 && (await stockOf(part.id, "RECONDITIONED")) === 2,
+      `status ${removed.status}, reconditioned stock ${await stockOf(part.id, "RECONDITIONED")} (expected 2)`,
     );
 
-    const invoicesForJob = await prisma.invoices.count({ where: { repair_job_id: BigInt(jobId) } });
-    check("Exactly one invoice per repair job", invoicesForJob === 1, `invoices ${invoicesForJob}`);
-
-    /* ------------------------------ returns ----------------------------- */
-
-    const returned = await call(
-      "POST",
-      `/repair-jobs/${jobId}/parts/${issuedLine.id}/return`,
-      admin.cookie,
-      { quantity: 1 },
-    );
-    const invoiceAfterReturn = returned.json?.data?.invoice;
-    check(
-      "Return restores stock and recalculates invoice",
-      returned.status === 200 &&
-        (await stockOf(part.id, "BRAND_NEW")) === 4 &&
-        invoiceAfterReturn?.total === 1200,
-      `status ${returned.status}, stock ${await stockOf(part.id, "BRAND_NEW")}, total ${invoiceAfterReturn?.total}`,
-    );
-
-    const overReturn = await call(
-      "POST",
-      `/repair-jobs/${jobId}/parts/${issuedLine.id}/return`,
-      admin.cookie,
-      { quantity: 1 },
-    );
-    check(
-      "Returning a fully returned line is rejected",
-      overReturn.status === 400,
-      `status ${overReturn.status}, message "${overReturn.json?.message}"`,
-    );
-
-    /* -------------------------- negative stock -------------------------- */
-
-    const bigRequest = await call("POST", `/repair-jobs/${jobId}/parts`, admin.cookie, {
+    const overStock = await call("POST", `/repair-jobs/${jobId}/parts`, admin.cookie, {
       partId: part.id.toString(),
       condition: "RECONDITIONED",
       quantity: 5,
       reason: "Availability guard test",
     });
-    const bigLine = bigRequest.json?.data?.parts?.find(
-      (p: any) => p.conditionCode === "RECONDITIONED" && p.stockStatus === "REQUESTED",
-    );
+    const reconditionedLines = await prisma.repair_job_parts.count({
+      where: { repair_job_id: BigInt(jobId), condition_type: "RECONDITIONED" },
+    });
     check(
-      "Request above stock is allowed (checked at issue)",
-      bigRequest.status === 201 && bigLine?.quantity === 5,
-      `status ${bigRequest.status}, qty ${bigLine?.quantity}`,
+      "Adding more than available stock is rejected with no saved line",
+      overStock.status === 400 &&
+        reconditionedLines === 0 &&
+        (await stockOf(part.id, "RECONDITIONED")) === 2,
+      `status ${overStock.status}, lines ${reconditionedLines}, stock ${await stockOf(part.id, "RECONDITIONED")} (expected 2)`,
     );
-
-    const badIssue = await call(
-      "POST",
-      `/repair-jobs/${jobId}/parts/${bigLine?.id}/issue`,
-      admin.cookie,
-      {},
-    );
-    check(
-      "Issue above available stock is rejected",
-      badIssue.status === 400 && (await stockOf(part.id, "RECONDITIONED")) === 2,
-      `status ${badIssue.status}, message "${badIssue.json?.message}", stock ${await stockOf(part.id, "RECONDITIONED")}`,
-    );
-
-    const removed = await call(
-      "DELETE",
-      `/repair-jobs/${jobId}/parts/${bigLine?.id}`,
-      admin.cookie,
-    );
-    check("Remove requested line", removed.status === 200, `status ${removed.status}`);
 
     /* -------------------------- invoice totals -------------------------- */
 
@@ -355,11 +285,11 @@ async function main() {
     check(
       "Invoice discount/additional charges recalculate totals",
       invoiceUpdate.status === 200 &&
-        updatedInvoice?.subtotal === 1200 &&
-        updatedInvoice?.total === 1100 &&
-        updatedInvoice?.balance === 1100 &&
-        updatedInvoice?.invoice_status === "UNPAID",
-      `status ${invoiceUpdate.status}, message "${invoiceUpdate.json?.message ?? ""}", subtotal ${updatedInvoice?.subtotal}, total ${updatedInvoice?.total}, balance ${updatedInvoice?.balance}, invoiceStatus ${updatedInvoice?.invoice_status}`,
+        updatedInvoice?.subtotal === 2400 &&
+        updatedInvoice?.total === 2300 &&
+        updatedInvoice?.balance === 2300 &&
+        updatedInvoice?.status === "UNPAID",
+      `status ${invoiceUpdate.status}, subtotal ${updatedInvoice?.subtotal}, total ${updatedInvoice?.total}, balance ${updatedInvoice?.balance}, status ${updatedInvoice?.status}`,
     );
 
     /* --------------------------- mechanic RBAC -------------------------- */
@@ -372,26 +302,26 @@ async function main() {
     const mechanicView = await call("GET", `/repair-jobs/${jobId}`, mechanic.cookie);
     check("Assigned mechanic can view job", mechanicView.status === 200, `status ${mechanicView.status}`);
 
-    const mechanicRequest = await call("POST", `/repair-jobs/${jobId}/parts`, mechanic.cookie, {
+    const mechanicAdd = await call("POST", `/repair-jobs/${jobId}/parts`, mechanic.cookie, {
       partId: part.id.toString(),
       condition: "RECONDITIONED",
       quantity: 1,
-      reason: "Mechanic request",
+      reason: "Mechanic add",
     });
     check(
-      "Assigned mechanic can request a part",
-      mechanicRequest.status === 201,
-      `status ${mechanicRequest.status}, message "${mechanicRequest.json?.message ?? ""}"`,
+      "Assigned mechanic can add a part and stock is deducted",
+      mechanicAdd.status === 201 && (await stockOf(part.id, "RECONDITIONED")) === 1,
+      `status ${mechanicAdd.status}, reconditioned stock ${await stockOf(part.id, "RECONDITIONED")} (expected 1)`,
     );
 
     const mechanicIssue = await call(
       "POST",
-      `/repair-jobs/${jobId}/parts/${issuedLine.id}/issue`,
+      `/repair-jobs/${jobId}/parts/${firstLine.id}/issue`,
       mechanic.cookie,
       {},
     );
     check(
-      "Mechanic cannot issue stock (RBAC)",
+      "Mechanic cannot issue stock through the issue endpoint (RBAC)",
       mechanicIssue.status === 403,
       `status ${mechanicIssue.status}`,
     );
@@ -415,7 +345,7 @@ async function main() {
         quantity: 1,
       });
       check(
-        "Mechanic cannot request parts on unassigned job",
+        "Mechanic cannot add parts to an unassigned job",
         blocked.status === 400,
         `status ${blocked.status}, message "${blocked.json?.message}"`,
       );
@@ -425,9 +355,9 @@ async function main() {
   } finally {
     /* ------------------------------ cleanup ----------------------------- */
 
-    for (const jobId of jobIds) {
+    for (const id of jobIds) {
       const invoices = await prisma.invoices.findMany({
-        where: { repair_job_id: jobId },
+        where: { repair_job_id: id },
         select: { id: true },
       });
       for (const invoice of invoices) {
@@ -435,10 +365,10 @@ async function main() {
         await prisma.invoice_items.deleteMany({ where: { invoice_id: invoice.id } });
         await prisma.invoices.delete({ where: { id: invoice.id } });
       }
-      await prisma.repair_job_status_history.deleteMany({ where: { repair_job_id: jobId } });
-      await prisma.repair_job_parts.deleteMany({ where: { repair_job_id: jobId } });
-      await prisma.repair_job_labour.deleteMany({ where: { repair_job_id: jobId } });
-      await prisma.repair_jobs.delete({ where: { id: jobId } });
+      await prisma.repair_job_status_history.deleteMany({ where: { repair_job_id: id } });
+      await prisma.repair_job_parts.deleteMany({ where: { repair_job_id: id } });
+      await prisma.repair_job_labour.deleteMany({ where: { repair_job_id: id } });
+      await prisma.repair_jobs.delete({ where: { id } });
     }
 
     await prisma.stock_movements.deleteMany({ where: { part_id: part.id } });

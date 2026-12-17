@@ -150,7 +150,7 @@ async function main() {
       "Create job with one spare part",
       single.status === 201 &&
         singleJob?.parts?.length === 1 &&
-        singleLine?.stockStatus === "REQUESTED" &&
+        singleLine?.stockStatus === "ISSUED" &&
         singleLine?.conditionCode === "BRAND_NEW" &&
         singleLine?.quantity === 2 &&
         singleLine?.unitPrice === 1500 &&
@@ -163,9 +163,9 @@ async function main() {
       `cost ${singleJob?.cost} (expected 3100)`,
     );
     check(
-      "Stock is not deducted when parts are requested",
-      (await stockOf(partA.id, "BRAND_NEW")) === 5,
-      `brand-new stock ${await stockOf(partA.id, "BRAND_NEW")} (expected 5)`,
+      "Stock is deducted when parts are added at job creation",
+      (await stockOf(partA.id, "BRAND_NEW")) === 3,
+      `brand-new stock ${await stockOf(partA.id, "BRAND_NEW")} (expected 3)`,
     );
     check("No invoice is created at job creation", singleJob?.invoice === null, `invoice ${JSON.stringify(singleJob?.invoice)}`);
 
@@ -214,10 +214,10 @@ async function main() {
       `cost ${multiJob?.cost} (expected 6100)`,
     );
     check(
-      "Stock remains untouched for both conditions",
-      (await stockOf(partA.id, "BRAND_NEW")) === 5 &&
-        (await stockOf(partA.id, "RECONDITIONED")) === 2 &&
-        (await stockOf(partB.id, "BRAND_NEW")) === 10,
+      "Stock is deducted for every part and condition at job creation",
+      (await stockOf(partA.id, "BRAND_NEW")) === 0 &&
+        (await stockOf(partA.id, "RECONDITIONED")) === 0 &&
+        (await stockOf(partB.id, "BRAND_NEW")) === 7,
       `A new ${await stockOf(partA.id, "BRAND_NEW")}, A recon ${await stockOf(partA.id, "RECONDITIONED")}, B new ${await stockOf(partB.id, "BRAND_NEW")}`,
     );
 
@@ -225,8 +225,8 @@ async function main() {
       where: { repair_job_id: BigInt(multiJob.numericId) },
     });
     check(
-      "New repair job parts are persisted as REQUESTED",
-      dbLines.length === 3 && dbLines.every((line) => line.stock_status === "REQUESTED"),
+      "New repair job parts are persisted with ISSUED stock status",
+      dbLines.length === 3 && dbLines.every((line) => line.stock_status === "ISSUED"),
       `lines ${dbLines.length}, statuses ${[...new Set(dbLines.map((line) => line.stock_status))].join(",")}`,
     );
 
@@ -299,8 +299,8 @@ async function main() {
         (line: any) => line.partId === partB.id.toString() && line.conditionCode === "BRAND_NEW",
       );
       check(
-        "In-progress add-parts workflow still works",
-        added.status === 201 && addedLine?.stockStatus === "REQUESTED",
+        "In-progress add-parts workflow issues stock immediately",
+        added.status === 201 && addedLine?.stockStatus === "ISSUED",
         `status ${added.status}, line ${addedLine?.stockStatus}`,
       );
 
@@ -311,9 +311,11 @@ async function main() {
         { quantity: 1 },
       );
       check(
-        "Issue workflow deducts stock",
-        issued.status === 200 && (await stockOf(partB.id, "BRAND_NEW")) === 9,
-        `status ${issued.status}, stock ${await stockOf(partB.id, "BRAND_NEW")} (expected 9)`,
+        "Issue endpoint is idempotent after add-time deduction",
+        issued.status === 200 &&
+          issued.json?.alreadyIssued === true &&
+          (await stockOf(partB.id, "BRAND_NEW")) === 6,
+        `status ${issued.status}, alreadyIssued ${issued.json?.alreadyIssued}, stock ${await stockOf(partB.id, "BRAND_NEW")} (expected 6)`,
       );
 
       const returned = await call(
@@ -324,8 +326,8 @@ async function main() {
       );
       check(
         "Return workflow restores stock",
-        returned.status === 200 && (await stockOf(partB.id, "BRAND_NEW")) === 10,
-        `status ${returned.status}, stock ${await stockOf(partB.id, "BRAND_NEW")} (expected 10)`,
+        returned.status === 200 && (await stockOf(partB.id, "BRAND_NEW")) === 7,
+        `status ${returned.status}, stock ${await stockOf(partB.id, "BRAND_NEW")} (expected 7)`,
       );
     } else {
       check("Existing in-progress workflow", false, "multi-part job was not created");
