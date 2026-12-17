@@ -1730,10 +1730,10 @@ export default function SalesInvoices({
             </section>
             <footer className="invoice-document-footer">
               <p>Thank you for choosing {businessName}. We appreciate your business.</p>
-              <span>
+              {/*<span>
                 Terms: Payment is due by the date shown above. Parts carry the supplier's stated
                 warranty.
-              </span>
+              </span>*/}
             </footer>
           </article>
         </div>
