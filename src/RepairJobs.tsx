@@ -1358,7 +1358,7 @@ export default function RepairJobs({
         quantity: 1,
         unitPrice: part.sellingPrice,
       },
-      `${part.name} added to this job.`,
+      `${part.name} added to this job and deducted from stock.`,
     );
   }
 
@@ -1728,7 +1728,7 @@ export default function RepairJobs({
                   <span><Package size={19} /></span>
                   <div>
                     <h3>Spare Parts</h3>
-                    <p>Search inventory and request parts for this job. Stock is deducted only when a part is issued.</p>
+                    <p>Search inventory and add parts to this job. Stock is deducted when the job is saved.</p>
                   </div>
                 </div>
                 <div className="purchase-part-search spare-parts-search" style={{ paddingInline: 19 }}>
@@ -2488,8 +2488,8 @@ export default function RepairJobs({
                       <Package size={15} /> Add Spare Part
                     </span>
                     <small>
-                      Search inventory to request parts. Use + / − in the Qty column to change
-                      quantity. Totals update automatically.
+                      Search inventory to add parts. Use + / − in the Qty column to change
+                      quantity. Stock is deducted when the job is saved.
                     </small>
                   </div>
                   <div className="purchase-part-search spare-parts-search parts-editor-search">

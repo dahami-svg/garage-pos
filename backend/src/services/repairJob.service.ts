@@ -897,19 +897,31 @@ export async function createRepairJob(input: CreateRepairJobInput): Promise<Repa
       });
     }
 
-    if (lines.length > 0) {
-      // Parts added during job creation are requested (not issued). Stock is
-      // deducted only when a requested part is explicitly issued.
-      await tx.repair_job_parts.createMany({
-        data: lines.map((line) => ({
+    for (const line of lines) {
+      // Create each line individually so its stock movement can reference the
+      // saved line id. applyStockDelta validates availability and throws when
+      // stock is insufficient, rolling the whole job creation back.
+      const partLine = await tx.repair_job_parts.create({
+        data: {
           repair_job_id: job.id,
           part_id: line.partId,
           condition_type: line.condition,
           quantity: line.quantity,
           unit_price: line.unitPrice,
           subtotal: line.subtotal,
-          stock_status: "REQUESTED" as const,
-        })),
+          stock_status: "ISSUED" as const,
+        },
+      });
+      await applyStockDelta({
+        tx,
+        partId: line.partId,
+        condition: line.condition,
+        delta: -line.quantity,
+        movementType: "REPAIR_ISSUE",
+        referenceType: "REPAIR_JOB_PART",
+        referenceId: partLine.id,
+        reason: `Repair issue ${job.job_code} / ${partsById.get(line.partId.toString())?.part_code ?? line.partId}`,
+        userId: input.createdBy ?? null,
       });
     }
     await tx.repair_job_status_history.create({
@@ -918,7 +930,7 @@ export async function createRepairJob(input: CreateRepairJobInput): Promise<Repa
         new_status: statusCode,
         notes:
           lines.length > 0
-            ? `Repair job created with ${lines.length} requested spare-part line(s).`
+            ? `Repair job created with ${lines.length} spare-part line(s); stock deducted on add.`
             : "Repair job created.",
         changed_by: input.createdBy ?? null,
       },
@@ -1200,11 +1212,12 @@ export async function addRepairJobPart(repairJobId: bigint, input: any, userId?:
         : Number(part.selling_price ?? 0);
     if (!Number.isFinite(requestedPrice) || requestedPrice < 0) throw new Error("Unit price must be valid.");
 
-    // Adding a part to a repair job requests it (no stock deduction). Stock is
-    // deducted only when the part is issued via the issue endpoint.
-    // Always create a new REQUESTED line so each addition keeps its own
-    // created_at (used as the profit transaction date in Daily Profit Report).
-    await tx.repair_job_parts.create({
+    // Adding a part to a repair job issues it immediately: stock is deducted
+    // in the same transaction. Always create a new line so each addition keeps
+    // its own created_at (used as the profit transaction date) and its own
+    // stock movement reference. If stock is insufficient, applyStockDelta
+    // throws and the line creation is rolled back.
+    const partLine = await tx.repair_job_parts.create({
       data: {
         repair_job_id: repairJobId,
         part_id: partId,
@@ -1212,8 +1225,20 @@ export async function addRepairJobPart(repairJobId: bigint, input: any, userId?:
         quantity,
         unit_price: requestedPrice,
         subtotal: round2(quantity * requestedPrice),
-        stock_status: "REQUESTED",
+        stock_status: "ISSUED",
       },
+    });
+
+    await applyStockDelta({
+      tx,
+      partId,
+      condition,
+      delta: -quantity,
+      movementType: "REPAIR_ISSUE",
+      referenceType: "REPAIR_JOB_PART",
+      referenceId: partLine.id,
+      reason: `Repair issue ${job.job_code} / ${part.part_code}`,
+      userId: userId ?? null,
     });
 
     await recalcRepairEstimatedCost(tx, repairJobId);
@@ -1223,7 +1248,7 @@ export async function addRepairJobPart(repairJobId: bigint, input: any, userId?:
         repair_job_id: repairJobId,
         old_status: job.job_status,
         new_status: job.job_status,
-        notes: `Part requested: ${part.part_name} (${part.part_code}) x${quantity} [${condition}]${note ? ` - ${note}` : ""}`,
+        notes: `Part added and stock deducted: ${part.part_name} (${part.part_code}) x${quantity} [${condition}]${note ? ` - ${note}` : ""}`,
         changed_by: userId ?? null,
       },
     });
