@@ -104,7 +104,7 @@ export function toColomboDateKey(value: Date | string | number | null | undefine
   return `${year}-${month}-${day}`;
 }
 
-/** Parses `YYYY-MM-DD` as the start of that business day in Sri Lanka. */
+/** Parses `YYYY-MM-DD` as the start of that business day in Sri Lanka (for DateTime columns). */
 function parseDateOnly(value: unknown): Date | null {
   if (typeof value !== "string") return null;
   const text = value.trim();
@@ -123,6 +123,24 @@ function parseDateOnly(value: unknown): Date | null {
     return null;
   }
   return new Date(instant);
+}
+
+/**
+ * Parses `YYYY-MM-DD` as a UTC-midnight Date for `@db.Date` column filters.
+ * DATE columns store calendar dates (no time); filtering them with
+ * Colombo-offset timestamps binds the wrong calendar day.
+ */
+function parseDateOnlyUtc(value: unknown): Date | null {
+  if (typeof value !== "string") return null;
+  const text = value.trim();
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const d = new Date(Date.UTC(year, month - 1, day));
+  if (d.getUTCFullYear() !== year || d.getUTCMonth() !== month - 1 || d.getUTCDate() !== day) return null;
+  return d;
 }
 
 function startOfColomboDay(from: Date = new Date()): Date {
@@ -234,7 +252,7 @@ export type DailyProfitOptions = { from?: unknown; to?: unknown };
 export async function getDailyProfitReport(options: DailyProfitOptions = {}): Promise<DailyProfitPayload> {
   const { fromKey, toKey, fromDate, toExclusive, days } = resolveDailyProfitRange(options.from, options.to);
 
-  const [sales, repairJobs, expenses, purchases, repairIssueMovements] = await Promise.all([
+  const [sales, repairJobs, expenses, purchases, repairIssueMovements, repairReturnMovements] = await Promise.all([
     prisma.sales.findMany({
       where: { sale_status: "COMPLETED" },
       select: {
@@ -265,13 +283,14 @@ export async function getDailyProfitReport(options: DailyProfitOptions = {}): Pr
         customers: { select: { full_name: true } },
         vehicles: { select: { registration_number: true } },
         repair_job_parts: {
-          where: { stock_status: "ISSUED" },
+          where: { stock_status: { in: ["REQUESTED", "ISSUED", "RETURNED"] } },
           select: {
             id: true,
             part_id: true,
             condition_type: true,
             quantity: true,
             unit_price: true,
+            stock_status: true,
             created_at: true,
             parts: { select: { part_code: true, part_name: true, purchase_price: true } },
           },
@@ -296,7 +315,12 @@ export async function getDailyProfitReport(options: DailyProfitOptions = {}): Pr
     }),
     prisma.expenses.findMany({
       where: {
-        expense_date: { gte: parseDateOnly(fromKey)!, lt: toExclusive },
+        // expense_date is a DATE column (no time). Use UTC-midnight bounds so the
+        // calendar date matches the stored business date (avoids off-by-one).
+        expense_date: {
+          gte: parseDateOnlyUtc(fromKey)!,
+          lt: new Date(parseDateOnlyUtc(toKey)!.getTime() + DAY_MS),
+        },
         expense_status: { notIn: ["CANCELLED", "VOIDED"] },
       },
       select: {
@@ -321,17 +345,37 @@ export async function getDailyProfitReport(options: DailyProfitOptions = {}): Pr
       orderBy: { purchase_date: "asc" },
     }),
     prisma.stock_movements.findMany({
-      where: { movement_type: "REPAIR_ISSUE", reference_type: "REPAIR_JOB_PART" },
+      where: {
+        movement_type: "REPAIR_ISSUE",
+        reference_type: { in: ["REPAIR_JOB_PART", "REPAIR_JOB"] },
+      },
+      select: { reference_id: true, reference_type: true, part_id: true, condition_type: true, created_at: true },
+      orderBy: { created_at: "desc" },
+    }),
+    prisma.stock_movements.findMany({
+      where: {
+        movement_type: "REPAIR_RETURN",
+        reference_type: "REPAIR_JOB_PART_RETURN",
+      },
       select: { reference_id: true, created_at: true },
       orderBy: { created_at: "desc" },
     }),
   ]);
 
   const resolveCost = buildCostResolver(purchases);
+  // Issue date is used as the business-date anchor for repair-part profit.
+  // Prefer the line-specific movement (reference_type=REPAIR_JOB_PART), then
+  // fall back to a job-level REPAIR_ISSUE movement for the same part/condition.
   const issueDateByLine = new Map<string, Date>();
+  const issueDateByJobPart = new Map<string, Date>();
   for (const movement of repairIssueMovements) {
-    if (movement.reference_id && !issueDateByLine.has(String(movement.reference_id))) {
-      issueDateByLine.set(String(movement.reference_id), movement.created_at);
+    if (!movement.reference_id) continue;
+    if (movement.reference_type === "REPAIR_JOB_PART") {
+      const key = String(movement.reference_id);
+      if (!issueDateByLine.has(key)) issueDateByLine.set(key, movement.created_at);
+    } else if (movement.reference_type === "REPAIR_JOB") {
+      const key = `${String(movement.reference_id)}:${String(movement.part_id)}:${String(movement.condition_type)}`;
+      if (!issueDateByJobPart.has(key)) issueDateByJobPart.set(key, movement.created_at);
     }
   }
 
@@ -381,10 +425,27 @@ export async function getDailyProfitReport(options: DailyProfitOptions = {}): Pr
     }
   }
 
-  // Repair-job parts: only ISSUED stock is consumed/sold. REQUESTED lines are
-  // estimates, RETURNED lines were put back into stock, and cancelled jobs are
-  // excluded. PART invoice items are deliberately ignored here because the
-  // invoice rebuild copies these same lines.
+  // Repair-job parts: profit is recognized when a part is ADDED/SAVED to a
+  // repair job (REQUESTED or ISSUED), using the line's creation date as the
+  // business-date anchor. The same DB line is never counted twice when its
+  // status later changes from REQUESTED to ISSUED (same row/id, same created_at).
+  // If a REQUESTED part is removed/cancelled before issue, its line is deleted
+  // so it naturally drops out of the report.
+  // If an ISSUED part is returned:
+  //  - partial return: the ISSUED line's quantity is reduced in place (so net
+  //    profit remains correct on the original add date) and a NEW RETURNED line
+  //    is created for the returned qty. We skip that split RETURNED line to
+  //    avoid double-reversal (net already correct).
+  //  - full return: the existing line becomes RETURNED (same id/created_at). We
+  //    reverse its profit on the actual return movement date when available.
+  // Cancelled jobs are excluded. PART invoice items are deliberately ignored.
+  const returnDateByLine = new Map<string, Date>();
+  for (const movement of repairReturnMovements ?? []) {
+    if (!movement.reference_id) continue;
+    const key = String(movement.reference_id);
+    if (!returnDateByLine.has(key)) returnDateByLine.set(key, movement.created_at);
+  }
+
   for (const job of repairJobs) {
     const invoices = (job.invoices ?? []).filter((invoice) => invoice.invoice_status !== "CANCELLED");
     const primaryInvoice = invoices[0] ?? null;
@@ -393,12 +454,90 @@ export async function getDailyProfitReport(options: DailyProfitOptions = {}): Pr
       : 1;
 
     for (const line of job.repair_job_parts ?? []) {
-      const issueAt = issueDateByLine.get(String(line.id)) ?? line.created_at;
-      const dateKey = toColomboDateKey(issueAt);
-      if (!inRange(dateKey, fromKey, toKey)) continue;
+      const status = String(line.stock_status ?? "REQUESTED").toUpperCase();
 
-      const quantity = Number(line.quantity ?? 0);
-      if (!Number.isFinite(quantity) || quantity === 0) continue;
+      if (status === "RETURNED") {
+        // Split artifact from a partial return: a NEW RETURNED row was created
+        // for the returned qty while the original row stayed ISSUED (qty reduced).
+        // The reduced ISSUED row already reflects net sold qty/profit on the
+        // original add date, so skip this artifact to avoid double-reversal.
+        // Artifact marker: no REPAIR_RETURN stock movement references this row id
+        // (the movement references the original ISSUED line id).
+        const hasReturnMovement = returnDateByLine.has(String(line.id));
+        if (!hasReturnMovement) continue;
+
+        // Full return (or final return of a previously-reduced line): the line
+        // itself was marked RETURNED and has a return movement. Emit TWO entries:
+        //  (1) +profit on the original add date (profit was recognized when added)
+        //  (2) -profit on the return date (reversal/adjustment on return)
+        // Net across all time = 0. This preserves the add-date recognition and
+        // shows the return adjustment on the correct return date.
+        const rawQty = Number(line.quantity ?? 0);
+        if (!Number.isFinite(rawQty) || rawQty === 0) continue;
+        const condition = (String(line.condition_type ?? "BRAND_NEW").toUpperCase() === "RECONDITIONED"
+          ? "RECONDITIONED"
+          : "BRAND_NEW") as "BRAND_NEW" | "RECONDITIONED";
+
+        const addDateKey = toColomboDateKey(line.created_at);
+        if (inRange(addDateKey, fromKey, toKey)) {
+          const addQty = Math.abs(rawQty);
+          const addCost = resolveCost(line.part_id, condition, addDateKey, line.parts?.purchase_price);
+          const addGross = round2(addQty * money(line.unit_price));
+          const addSelling = round2(addGross * invoiceFactor);
+          const addCostTotal = round2(addQty * addCost.cost);
+          totalDiscountApplied = round2(totalDiscountApplied + (addGross - addSelling));
+          partRows.push({
+            date: addDateKey,
+            source: "REPAIR_JOB",
+            reference: job.job_code,
+            partCode: line.parts?.part_code ?? "",
+            partName: line.parts?.part_name ?? "Unknown part",
+            condition,
+            quantity: addQty,
+            sellingPrice: round2(money(line.unit_price) * invoiceFactor),
+            costPrice: addCost.cost,
+            totalSellingValue: addSelling,
+            totalCostValue: addCostTotal,
+            profit: round2(addSelling - addCostTotal),
+            costSource: addCost.source,
+          });
+        }
+
+        const returnAt = returnDateByLine.get(String(line.id)) ?? line.created_at;
+        const returnDateKey = toColomboDateKey(returnAt);
+        if (inRange(returnDateKey, fromKey, toKey)) {
+          const retQty = -Math.abs(rawQty);
+          const retCost = resolveCost(line.part_id, condition, returnDateKey, line.parts?.purchase_price);
+          const retGross = round2(retQty * money(line.unit_price));
+          const retSelling = round2(retGross * invoiceFactor);
+          const retCostTotal = round2(retQty * retCost.cost);
+          totalDiscountApplied = round2(totalDiscountApplied + (retGross - retSelling));
+          partRows.push({
+            date: returnDateKey,
+            source: "REPAIR_JOB",
+            reference: job.job_code,
+            partCode: line.parts?.part_code ?? "",
+            partName: line.parts?.part_name ?? "Unknown part",
+            condition,
+            quantity: retQty,
+            sellingPrice: round2(money(line.unit_price) * invoiceFactor),
+            costPrice: retCost.cost,
+            totalSellingValue: retSelling,
+            totalCostValue: retCostTotal,
+            profit: round2(retSelling - retCostTotal),
+            costSource: retCost.source,
+          });
+        }
+        continue;
+      }
+
+      // REQUESTED or ISSUED: count profit on the date the part was added/saved.
+      // (Same DB row keeps created_at when status changes REQUESTED -> ISSUED.)
+      const dateKey = toColomboDateKey(line.created_at);
+      if (!inRange(dateKey, fromKey, toKey)) continue;
+      const rawQty = Number(line.quantity ?? 0);
+      if (!Number.isFinite(rawQty) || rawQty === 0) continue;
+      const quantity = Math.abs(rawQty);
       const condition = (String(line.condition_type ?? "BRAND_NEW").toUpperCase() === "RECONDITIONED"
         ? "RECONDITIONED"
         : "BRAND_NEW") as "BRAND_NEW" | "RECONDITIONED";

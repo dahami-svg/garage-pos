@@ -64,6 +64,13 @@ function shortText(value: string | null | undefined, fallback: string, max = 70)
   if (!text) return fallback;
   return text.length > max ? `${text.slice(0, max - 1)}...` : text;
 }
+/** Convert a Colombo-instant boundary to a UTC-midnight Date for @db.Date column filters. */
+const COLOMBO_OFFSET_MS_LOCAL = 5.5 * 60 * 60 * 1000;
+function utcDateOnlyFromColomboInstant(value: Date): Date {
+  const shifted = new Date(value.getTime() + COLOMBO_OFFSET_MS_LOCAL);
+  return new Date(Date.UTC(shifted.getUTCFullYear(), shifted.getUTCMonth(), shifted.getUTCDate()));
+}
+
 function invoiceStatusLabel(status: string | null | undefined): string {
   switch (status) {
     case "PAID": return "Paid";
@@ -129,9 +136,9 @@ export async function getReportDetail(kind: ReportKind, periodInput: unknown): P
   if (kind === "profit") {
     const [invoices, expenses, prevInv, prevExp] = await Promise.all([
       prisma.invoices.findMany({ where: { invoice_date: { gte: window.from, lt: window.to }, invoice_status: { not: "CANCELLED" } }, select: { invoice_date: true, total_amount: true } }),
-      prisma.expenses.findMany({ where: { expense_date: { gte: window.from, lt: window.to } }, select: { expense_date: true, amount: true } }),
+      prisma.expenses.findMany({ where: { expense_date: { gte: utcDateOnlyFromColomboInstant(window.from), lt: utcDateOnlyFromColomboInstant(window.to) } }, select: { expense_date: true, amount: true } }),
       prisma.invoices.aggregate({ where: { invoice_date: { gte: previous.from, lt: previous.to }, invoice_status: { not: "CANCELLED" } }, _sum: { total_amount: true } }),
-      prisma.expenses.aggregate({ where: { expense_date: { gte: previous.from, lt: previous.to } }, _sum: { amount: true } }),
+      prisma.expenses.aggregate({ where: { expense_date: { gte: utcDateOnlyFromColomboInstant(previous.from), lt: utcDateOnlyFromColomboInstant(previous.to) } }, _sum: { amount: true } }),
     ]);
     const revenue = round2(sum(invoices.map((i) => money(i.total_amount))));
     const expenseTotal = round2(sum(expenses.map((e) => money(e.amount))));

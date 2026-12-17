@@ -1134,30 +1134,19 @@ export async function addRepairJobPart(repairJobId: bigint, input: any, userId?:
 
     // Adding a part to a repair job requests it (no stock deduction). Stock is
     // deducted only when the part is issued via the issue endpoint.
-    const existing = await tx.repair_job_parts.findFirst({
-      where: { repair_job_id: repairJobId, part_id: partId, condition_type: condition, stock_status: "REQUESTED" },
+    // Always create a new REQUESTED line so each addition keeps its own
+    // created_at (used as the profit transaction date in Daily Profit Report).
+    await tx.repair_job_parts.create({
+      data: {
+        repair_job_id: repairJobId,
+        part_id: partId,
+        condition_type: condition,
+        quantity,
+        unit_price: requestedPrice,
+        subtotal: round2(quantity * requestedPrice),
+        stock_status: "REQUESTED",
+      },
     });
-
-    if (existing) {
-      const newQty = Number(existing.quantity) + quantity;
-      const unitPrice = canSetSellingPrice(actorRoles) ? requestedPrice : Number(existing.unit_price ?? requestedPrice);
-      await tx.repair_job_parts.update({
-        where: { id: existing.id },
-        data: { quantity: newQty, unit_price: unitPrice, subtotal: round2(newQty * unitPrice) },
-      });
-    } else {
-      await tx.repair_job_parts.create({
-        data: {
-          repair_job_id: repairJobId,
-          part_id: partId,
-          condition_type: condition,
-          quantity,
-          unit_price: requestedPrice,
-          subtotal: round2(quantity * requestedPrice),
-          stock_status: "REQUESTED",
-        },
-      });
-    }
 
     await recalcRepairEstimatedCost(tx, repairJobId);
     await syncInvoiceIfPresent(tx, repairJobId, userId, false);
@@ -1380,6 +1369,8 @@ export async function issueRepairJobPart(
       await tx.repair_job_parts.update({ where: { id: repairJobPartId }, data: { stock_status: "ISSUED" } });
     } else {
       // Split: issued portion becomes ISSUED line; remainder stays REQUESTED.
+      // Preserve original created_at on the remaining REQUESTED line so its
+      // Daily Profit "added date" remains the original add/save date.
       await tx.repair_job_parts.update({ where: { id: repairJobPartId }, data: { quantity: qty, subtotal: round2(qty * Number(line.unit_price)), stock_status: "ISSUED" } });
       const remaining = Number(line.quantity) - qty;
       await tx.repair_job_parts.create({
@@ -1391,6 +1382,7 @@ export async function issueRepairJobPart(
           unit_price: line.unit_price,
           subtotal: round2(remaining * Number(line.unit_price)),
           stock_status: "REQUESTED",
+          created_at: line.created_at,
         },
       });
     }

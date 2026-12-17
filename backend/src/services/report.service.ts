@@ -195,6 +195,17 @@ function inWindow(value: Date | string | null | undefined, start: Date, end: Dat
   return time >= start.getTime() && time < end.getTime();
 }
 
+/**
+ * Convert a Colombo-instant window boundary to a UTC-midnight Date for
+ * filtering @db.Date columns (expenses, purchases.purchase_date, etc.).
+ * DATE columns store calendar dates with no time; using Colombo-offset
+ * timestamps binds the wrong calendar day.
+ */
+function utcDateOnlyFromColomboInstant(value: Date): Date {
+  const shifted = new Date(value.getTime() + COLOMBO_OFFSET_MS);
+  return new Date(Date.UTC(shifted.getUTCFullYear(), shifted.getUTCMonth(), shifted.getUTCDate()));
+}
+
 /* --------------------------------- helpers -------------------------------- */
 
 function round2(value: number): number {
@@ -473,7 +484,7 @@ export async function getReport(
     }),
 
     prisma.expenses.findMany({
-      where: { expense_date: { gte: window.from, lt: window.to } },
+      where: { expense_date: { gte: utcDateOnlyFromColomboInstant(window.from), lt: utcDateOnlyFromColomboInstant(window.to) } },
       select: {
         expense_code: true,
         expense_date: true,
@@ -506,7 +517,7 @@ export async function getReport(
     prisma.repair_jobs.groupBy({ by: ["job_status"], _count: { _all: true } }),
 
     prisma.purchases.findMany({
-      where: { purchase_date: { gte: window.from, lt: window.to } },
+      where: { purchase_date: { gte: utcDateOnlyFromColomboInstant(window.from), lt: utcDateOnlyFromColomboInstant(window.to) } },
       select: {
         purchase_code: true,
         purchase_date: true,
@@ -584,7 +595,7 @@ export async function getReport(
     }),
 
     prisma.expenses.aggregate({
-      where: { expense_date: { gte: previous.from, lt: previous.to } },
+      where: { expense_date: { gte: utcDateOnlyFromColomboInstant(previous.from), lt: utcDateOnlyFromColomboInstant(previous.to) } },
       _sum: { amount: true },
     }),
   ]);
