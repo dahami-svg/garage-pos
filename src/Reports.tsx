@@ -156,6 +156,7 @@ export default function Reports({ notify }: { notify: (m: string) => void }) {
 
   const periodLabel = hub?.range.label ?? period;
   const isDailyProfit = openKind === "daily-profit";
+  const isAttendanceDetail = openKind === "attendance";
 
   if (openKind) {
     return (
@@ -218,25 +219,27 @@ export default function Reports({ notify }: { notify: (m: string) => void }) {
           })}
         </section>
 
-        <section className="report-chart-grid">
-          <article className="panel report-line-panel">
-            <div className="panel-header">
-              <div>
-                <h3>{detail?.trend.primaryLabel ?? "Trend"}</h3>
-                <p>{detail ? `${detail.range.label} · ${detail.range.bucket}` : periodLabel}</p>
+        {!isAttendanceDetail && (
+          <section className="report-chart-grid">
+            <article className="panel report-line-panel">
+              <div className="panel-header">
+                <div>
+                  <h3>{detail?.trend.primaryLabel ?? "Trend"}</h3>
+                  <p>{detail ? `${detail.range.label} · ${detail.range.bucket}` : periodLabel}</p>
+                </div>
+                <div className="report-legend">
+                  <span><i className="revenue" />{detail?.trend.primaryLabel ?? "Value"}</span>
+                  {detail?.trend.secondaryLabel ? <span><i className="expenses" />{detail.trend.secondaryLabel}</span> : null}
+                </div>
               </div>
-              <div className="report-legend">
-                <span><i className="revenue" />{detail?.trend.primaryLabel ?? "Value"}</span>
-                {detail?.trend.secondaryLabel ? <span><i className="expenses" />{detail.trend.secondaryLabel}</span> : null}
-              </div>
-            </div>
-            {detail && detail.trend.labels.length ? (
-              <DetailChart trend={detail.trend} />
-            ) : (
-              <p className="chart-empty">{detailLoading ? "Loading report data..." : "No data for this period."}</p>
-            )}
-          </article>
-        </section>
+              {detail && detail.trend.labels.length ? (
+                <DetailChart trend={detail.trend} />
+              ) : (
+                <p className="chart-empty">{detailLoading ? "Loading report data..." : "No data for this period."}</p>
+              )}
+            </article>
+          </section>
+        )}
 
         {(detail?.sections?.length ? detail.sections : [{ title: detail?.title ?? "Details", headers: detail?.table.headers ?? [], rows: detail?.table.rows ?? [] }]).map((section, idx) => {
           const isAttendance = detail?.kind === "attendance";
