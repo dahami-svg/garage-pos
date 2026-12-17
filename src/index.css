@@ -10784,3 +10784,380 @@ footer b {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* ---------------------------------------------------------------------------
+   Employee Attendance - simplified recording and summary layout
+   --------------------------------------------------------------------------- */
+.attendance-heading {
+  margin-bottom: 18px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.attendance-heading h2 {
+  margin: 0;
+  color: var(--color-text-heading);
+  font-size: 22px;
+  letter-spacing: -0.55px;
+}
+
+.attendance-heading p {
+  margin: 5px 0 0;
+  color: var(--color-text-secondary);
+  font-size: 11px;
+}
+
+.attendance-timezone {
+  padding: 8px 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--color-text-secondary);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-bg-surface);
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.attendance-panel {
+  margin-bottom: 18px;
+}
+
+.attendance-section-head {
+  min-height: 70px;
+  padding: 15px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  border-bottom: 1px solid var(--color-border-light);
+}
+
+.attendance-section-head > div:first-child {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.attendance-step {
+  width: 27px;
+  height: 27px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  color: #ffffff;
+  border-radius: 8px;
+  background: #2563eb;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.attendance-section-head h3 {
+  margin: 0;
+  color: var(--color-text-heading);
+  font-size: 13px;
+}
+
+.attendance-section-head p {
+  margin: 3px 0 0;
+  color: var(--color-text-muted);
+  font-size: 9px;
+  line-height: 1.4;
+}
+
+.toast button {
+  padding: 2px;
+  display: grid;
+  color: inherit;
+  border: 0;
+  background: transparent;
+  opacity: 0.8;
+}
+
+.attendance-form {
+  padding: 18px;
+  display: grid;
+  grid-template-columns: minmax(220px, 1.1fr) minmax(220px, 1fr) minmax(220px, 1fr) minmax(160px, 0.8fr);
+  align-items: end;
+  gap: 14px;
+}
+
+.attendance-form .job-field,
+.attendance-form .job-field > span:first-child {
+  margin: 0;
+}
+
+.attendance-form .job-field input,
+.attendance-form .job-field textarea,
+.attendance-form .job-field select {
+  width: 100%;
+}
+
+.attendance-datetime-group {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.attendance-datetime-group legend {
+  margin-bottom: 6px;
+  color: var(--color-text-secondary);
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.attendance-datetime-group legend em,
+.attendance-employee-field > span em {
+  color: #dc2626;
+  font-style: normal;
+}
+
+.attendance-datetime-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  gap: 8px;
+}
+
+.attendance-optional {
+  color: var(--color-text-muted);
+  font-size: 8px;
+  font-weight: 500;
+}
+
+.attendance-hint {
+  display: block;
+  margin-top: 6px;
+  color: var(--color-text-muted);
+  font-size: 8px;
+  line-height: 1.35;
+}
+
+.attendance-inline-note {
+  margin: 0;
+  padding: 10px 18px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--color-text-secondary);
+  border-top: 1px solid var(--color-border-light);
+  background: var(--color-bg-input-hover);
+  font-size: 9px;
+}
+
+.attendance-save {
+  height: 38px;
+  justify-content: center;
+  white-space: nowrap;
+}
+
+.attendance-controls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.attendance-controls input[type="month"],
+.attendance-controls input[type="date"] {
+  height: 34px;
+  padding: 0 9px;
+  color: var(--color-text-primary);
+  border: 1px solid var(--color-border);
+  border-radius: 7px;
+  background: var(--color-bg-surface);
+  font-size: 9px;
+}
+
+.attendance-search {
+  height: 34px;
+  min-width: 160px;
+  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--color-text-muted);
+  border: 1px solid var(--color-border);
+  border-radius: 7px;
+  background: var(--color-bg-surface);
+}
+
+.attendance-search input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--color-text-primary);
+  font-size: 9px;
+}
+
+.attendance-summary-grid {
+  margin: 15px 18px 0;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.attendance-table-head {
+  padding: 16px 18px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.attendance-table-head h4 {
+  margin: 0;
+  color: var(--color-text-heading);
+  font-size: 12px;
+}
+
+.attendance-table-head p {
+  margin: 4px 0 0;
+  color: var(--color-text-muted);
+  font-size: 9px;
+}
+
+.attendance-standard-hours {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-text-secondary);
+  font-size: 9px;
+}
+
+.attendance-standard-hours input {
+  width: 64px;
+  height: 30px;
+  padding: 0 7px;
+  color: var(--color-text-primary);
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: var(--color-bg-surface);
+  font-size: 9px;
+}
+
+.attendance-standard-hours button {
+  height: 30px;
+  padding: 0 10px;
+  color: #ffffff;
+  border: 0;
+  border-radius: 6px;
+  background: #2563eb;
+  font-size: 9px;
+  font-weight: 600;
+}
+
+.attendance-table {
+  min-width: 720px;
+}
+
+.attendance-table tbody tr {
+  cursor: pointer;
+}
+
+.attendance-row-selected {
+  background: #edf3ff;
+}
+
+.attendance-table .customer-table-person > i {
+  color: #2563eb;
+  background: #edf3ff;
+}
+
+.attendance-cell-note {
+  display: block;
+  margin-top: 2px;
+  color: var(--color-text-muted);
+  font-size: 8px;
+}
+
+.attendance-badge {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 2px 5px;
+  color: #2563eb;
+  border-radius: 5px;
+  background: #edf3ff;
+  font-size: 7px;
+  font-weight: 700;
+}
+
+.attendance-badge.warning {
+  margin-left: 0;
+  color: #a16207;
+  background: #fef3c7;
+}
+
+.attendance-edit-form {
+  min-width: 260px;
+  display: grid;
+  gap: 8px;
+}
+
+.attendance-edit-form .job-field > span {
+  color: var(--color-text-secondary);
+  font-size: 8px;
+}
+
+.attendance-edit-form input {
+  height: 30px;
+  width: 100%;
+  padding: 0 7px;
+  color: var(--color-text-primary);
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: var(--color-bg-surface);
+  font-size: 8px;
+}
+
+.attendance-edit-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.attendance-edit-actions button {
+  height: 28px;
+  padding: 0 9px;
+  font-size: 8px;
+}
+
+@media (max-width: 1180px) {
+  .attendance-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .attendance-remarks-field {
+    grid-column: 1 / -1;
+  }
+
+  .attendance-save {
+    width: fit-content;
+  }
+
+  .attendance-summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .attendance-heading,
+  .attendance-section-head {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .attendance-form,
+  .attendance-datetime-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .attendance-controls {
+    justify-content: flex-start;
+  }
+}

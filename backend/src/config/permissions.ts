@@ -140,6 +140,7 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<string, string[]> = {
 
 export const EMPLOYEE_LIST_PERMISSION = "employees.view";
 export const ATTENDANCE_PERMISSION = "attendance.view";
+export const SETTINGS_PERMISSION = "settings.view";
 export const USER_MANAGEMENT_PERMISSION = "users.view";
 export const CUSTOMERS_PERMISSION = "customers.view";
 export const VEHICLES_PERMISSION = "vehicles.view";

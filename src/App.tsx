@@ -1204,7 +1204,7 @@ function App({
         ) : currentPage === "Employee Management" ? (
           <EmployeeManagement notify={notify} />
         ) : currentPage === "Employee Attendance" ? (
-          <EmployeeAttendance />
+          <EmployeeAttendance roles={user.roles ?? []} permissions={permissions} />
         ) : currentPage === "Settings" ? (
           <SettingsPage notify={notify} />
         ) : (

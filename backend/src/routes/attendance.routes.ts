@@ -1,7 +1,9 @@
-
 import { Router } from "express";
 import {
   listAttendancesHandler,
+  getAttendanceSummaryHandler,
+  getStandardHoursHandler,
+  updateStandardHoursHandler,
   getAttendanceHandler,
   createAttendanceHandler,
   updateAttendanceHandler,
@@ -12,7 +14,7 @@ import {
   requireAdministrator,
   requirePermission,
 } from "../middleware/permission.middleware";
-import { ATTENDANCE_PERMISSION } from "../config/permissions";
+import { ATTENDANCE_PERMISSION, SETTINGS_PERMISSION } from "../config/permissions";
 
 const router = Router();
 
@@ -20,6 +22,9 @@ const router = Router();
 router.use(requireAuth, requirePermission(ATTENDANCE_PERMISSION));
 
 router.get("/", listAttendancesHandler);
+router.get("/summary", getAttendanceSummaryHandler);
+router.get("/settings/standard-hours", getStandardHoursHandler);
+router.put("/settings/standard-hours", requirePermission(SETTINGS_PERMISSION), updateStandardHoursHandler);
 router.get("/:id", getAttendanceHandler);
 router.post("/", createAttendanceHandler);
 router.patch("/:id", updateAttendanceHandler);

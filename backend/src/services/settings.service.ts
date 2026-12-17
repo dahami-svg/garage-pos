@@ -20,6 +20,7 @@ const defaultSettings = {
   dateFormat: "DD/MM/YYYY",
   timezone: "Asia/Colombo (GMT+5:30)",
   lowStock: "5",
+  standardWorkingHours: 8,
   preventNegative: true,
   trackConditions: true,
   autoUpdate: true,
