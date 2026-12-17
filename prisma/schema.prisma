@@ -62,6 +62,7 @@ model employees {
   users         users?        @relation(fields: [user_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "employees_user_ibfk")
   attendances   attendances[]
   repair_jobs   repair_jobs[] @relation("repair_job_mechanic")
+  repair_job_mechanics repair_job_mechanics[] @relation("repair_job_mechanic_assignments")
 
   @@index([user_id], map: "idx_employee_user")
   @@index([phone], map: "idx_employee_phone")
@@ -396,11 +397,25 @@ model repair_jobs {
   repair_job_labour         repair_job_labour[]
   repair_job_parts          repair_job_parts[]
   repair_job_status_history repair_job_status_history[]
+  repair_job_mechanics      repair_job_mechanics[]
 
   @@index([customer_id], map: "idx_repair_job_customer")
   @@index([vehicle_id], map: "idx_repair_job_vehicle")
   @@index([mechanic_id], map: "idx_repair_job_mechanic")
   @@index([job_status], map: "idx_repair_job_status")
+}
+
+model repair_job_mechanics {
+  id            BigInt      @id @default(autoincrement())
+  repair_job_id BigInt
+  employee_id   BigInt
+  assigned_at   DateTime    @default(now()) @db.Timestamp(0)
+  repair_jobs   repair_jobs @relation(fields: [repair_job_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "rjm_job_fk")
+  employees     employees   @relation("repair_job_mechanic_assignments", fields: [employee_id], references: [id], onUpdate: Restrict, map: "rjm_employee_fk")
+
+  @@unique([repair_job_id, employee_id], map: "uq_repair_job_mechanic")
+  @@index([employee_id], map: "idx_rjm_employee")
+  @@index([repair_job_id], map: "idx_rjm_job")
 }
 
 model roles {

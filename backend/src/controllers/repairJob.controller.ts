@@ -118,6 +118,7 @@ export const createRepairJobHandler: RequestHandler = async (req, res) => {
       expectedCompletion: typeof body.expectedCompletion === "string" ? body.expectedCompletion : undefined,
       priority: typeof body.priority === "string" ? body.priority : undefined,
       mechanicId: typeof body.mechanicId === "string" ? body.mechanicId : undefined,
+      mechanicIds: Array.isArray(body.mechanicIds) ? body.mechanicIds.filter((v: any) => typeof v === "string") : undefined,
       services: typeof body.services === "string" ? body.services : undefined,
       complaint: typeof body.complaint === "string" ? body.complaint : undefined,
       inspectionNotes: typeof body.inspectionNotes === "string" ? body.inspectionNotes : undefined,
@@ -146,6 +147,8 @@ export const updateRepairJobHandler: RequestHandler = async (req, res) => {
     if (body.expectedCompletion === null) input.expectedCompletion = null;
     else if (typeof body.expectedCompletion === "string") input.expectedCompletion = body.expectedCompletion;
     if (typeof body.priority === "string") input.priority = body.priority;
+    if (Array.isArray(body.mechanicIds)) input.mechanicIds = body.mechanicIds.filter((v: any) => typeof v === "string");
+    else if (body.mechanicIds === null) input.mechanicIds = [];
     if (body.mechanicId === null) input.mechanicId = null;
     else if (typeof body.mechanicId === "string") input.mechanicId = body.mechanicId;
     if (typeof body.services === "string") input.services = body.services;

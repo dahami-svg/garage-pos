@@ -8855,6 +8855,35 @@ footer b {
   display: block;
 }
 
+.mechanic-multi-select {
+  display: block;
+}
+
+.mechanic-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.mechanic-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border: 1px solid #b8cdfa;
+  border-radius: 999px;
+  background: #edf3ff;
+  color: #2b4f9c;
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mechanic-chip:hover {
+  background: #dce8ff;
+}
+
 .job-field.wide {
   grid-column: 1 / -1;
 }

@@ -99,7 +99,9 @@ type RepairJob = {
   type: string;
   model: string;
   mechanicId: string | null;
+  mechanicIds: string[];
   mechanic: string;
+  mechanics: string[];
   initials: string;
   priority: Priority;
   status: string;
@@ -249,7 +251,7 @@ type JobForm = {
   receivedDate: string;
   expectedCompletion: string;
   priority: Priority;
-  mechanicId: string;
+  mechanicIds: string[];
   services: string;
   complaint: string;
   inspectionNotes: string;
@@ -291,7 +293,7 @@ function emptyForm(): JobForm {
     receivedDate: nowDateTimeLocal(),
     expectedCompletion: dateInDays(3),
     priority: "Medium",
-    mechanicId: "",
+    mechanicIds: [],
     services: "General Repair",
     complaint: "",
     inspectionNotes: "",
@@ -398,6 +400,51 @@ function Field({
   );
 }
 
+function MechanicMultiSelect({
+  label,
+  value,
+  onChange,
+  options,
+  loading,
+  noResultsMessage,
+}: {
+  label: string;
+  value: string[];
+  onChange: (value: string[]) => void;
+  options: { label: string; value: string; detail?: string }[];
+  loading?: boolean;
+  noResultsMessage?: string;
+}) {
+  const selected = useMemo(
+    () => value.map((id) => options.find((option) => option.value === id)).filter(Boolean) as { label: string; value: string; detail?: string }[],
+    [value, options],
+  );
+  const available = options.filter((option) => !value.includes(option.value));
+  return (
+    <div className="job-field mechanic-multi-select">
+      <span>{label}</span>
+      {selected.length > 0 && (
+        <div className="mechanic-chips">
+          {selected.map((item) => (
+            <button key={item.value} type="button" className="mechanic-chip" title={item.detail || item.label} onClick={() => onChange(value.filter((id) => id !== item.value))}>
+              {item.label} <X size={12} />
+            </button>
+          ))}
+        </div>
+      )}
+      <SearchableSelect
+        label=""
+        placeholder="Add a mechanic (repeat for more)..."
+        value=""
+        onChange={(id) => { if (id && !value.includes(id)) onChange([...value, id]); }}
+        options={available}
+        loading={loading}
+        noResultsMessage={noResultsMessage || "No mechanics available"}
+      />
+    </div>
+  );
+}
+
 function Select({
   value,
   onChange,
@@ -445,7 +492,7 @@ export default function RepairJobs({
   const [date, setDate] = useState("This Month");
   const [actionJob, setActionJob] = useState<string | null>(null);
   const [statusUpdate, setStatusUpdate] = useState("");
-  const [assignMechanicId, setAssignMechanicId] = useState("");
+  const [assignMechanicIds, setAssignMechanicIds] = useState<string[]>([]);
   const [savingStatus, setSavingStatus] = useState(false);
   const [savingMechanic, setSavingMechanic] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -599,7 +646,8 @@ export default function RepairJobs({
           value?.toLowerCase().includes(term),
         );
       const matchesStatus = status === "All Statuses" || job.status === status;
-      const matchesMechanic = mechanic === "All Mechanics" || job.mechanic === mechanic;
+      const mechNames = (job as any).mechanics?.length ? (job as any).mechanics : [job.mechanic];
+      const matchesMechanic = mechanic === "All Mechanics" || mechNames.includes(mechanic) || job.mechanic === mechanic;
       return matchesSearch && matchesStatus && matchesMechanic && matchesDate(job, date);
     });
   }, [jobs, search, status, mechanic, date]);
@@ -648,7 +696,8 @@ export default function RepairJobs({
   const mechanicOptions = useMemo(() => {
     const names = new Set<string>();
     jobs.forEach((job) => {
-      if (job.mechanic && job.mechanic !== "Unassigned") names.add(job.mechanic);
+      const mechNames = (job as any).mechanics?.length ? (job as any).mechanics : (job.mechanic ? [job.mechanic] : []);
+      mechNames.forEach((n: string) => { if (n && n !== "Unassigned") names.add(n); });
     });
     options.mechanics.forEach((m) => {
       if (m.name) names.add(m.name);
@@ -828,7 +877,7 @@ export default function RepairJobs({
       receivedDate: job.receivedAt || nowDateTimeLocal(),
       expectedCompletion: job.expectedCompletion ?? "",
       priority: job.priority,
-      mechanicId: job.mechanicId ?? "",
+      mechanicIds: (job as any).mechanicIds ?? (job.mechanicId ? [job.mechanicId] : []),
       services: job.services || "General Repair",
       complaint: job.complaint,
       inspectionNotes: job.inspectionNotes,
@@ -957,7 +1006,8 @@ export default function RepairJobs({
       const repairFields = {
         expectedCompletion: form.expectedCompletion,
         priority: form.priority,
-        mechanicId: form.mechanicId || undefined,
+        mechanicId: form.mechanicIds[0] || undefined,
+        mechanicIds: form.mechanicIds,
         services: form.services,
         complaint: form.complaint,
         inspectionNotes: form.inspectionNotes,
@@ -1045,7 +1095,7 @@ export default function RepairJobs({
       if (res.ok && data.success) {
         setDetail(data.data);
         setStatusUpdate(data.data.status);
-        setAssignMechanicId(data.data.mechanicId ?? "");
+        setAssignMechanicIds(data.data.mechanicIds ?? (data.data.mechanicId ? [data.data.mechanicId] : []));
         if (thenEdit) startEdit(data.data);
       } else {
         notify(data.message || "Unable to load repair job.");
@@ -1065,7 +1115,7 @@ export default function RepairJobs({
     if (res.ok && data.success) {
       setDetail(data.data);
       setStatusUpdate(data.data.status);
-      setAssignMechanicId(data.data.mechanicId ?? "");
+      setAssignMechanicIds(data.data.mechanicIds ?? (data.data.mechanicId ? [data.data.mechanicId] : []));
     }
   }
 
@@ -1164,7 +1214,7 @@ export default function RepairJobs({
       }
       setDetail(data.data);
       setStatusUpdate(data.data.status);
-      setAssignMechanicId(data.data.mechanicId ?? "");
+      setAssignMechanicIds(data.data.mechanicIds ?? (data.data.mechanicId ? [data.data.mechanicId] : []));
       setEditSection(null);
       notify(successMessage);
       await Promise.all([loadJobs(), loadOptions()]);
@@ -1200,7 +1250,7 @@ export default function RepairJobs({
     }
   }
 
-  async function saveMechanic(mechanicIdValue = assignMechanicId) {
+  async function saveMechanic(mechanicIdsValue = assignMechanicIds) {
     if (!detail) return;
     setSavingMechanic(true);
     try {
@@ -1208,15 +1258,15 @@ export default function RepairJobs({
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ mechanicId: mechanicIdValue || null }),
+        body: JSON.stringify({ mechanicIds: mechanicIdsValue, mechanicId: mechanicIdsValue[0] ?? null }),
       });
       const data = await res.json().catch(() => null);
       if (!res.ok || !data.success) {
         notify(data.message || "Unable to assign mechanic.");
         return;
       }
-      notify(`Mechanic assigned: ${data.data.mechanic}`);
-      setAssignMechanicId(data.data.mechanicId ?? "");
+      notify(`Mechanic(s) assigned: ${data.data.mechanic || "Unassigned"}`);
+      setAssignMechanicIds(data.data.mechanicIds ?? (data.data.mechanicId ? [data.data.mechanicId] : []));
       await refreshDetail(detail.numericId);
       await loadJobs();
     } catch {
@@ -1646,11 +1696,10 @@ export default function RepairJobs({
                   </Select>
                 </Field>
                 <div>
-                  <SearchableSelect
-                    label="Assign Mechanic"
-                    placeholder="Search active mechanics by name..."
-                    value={form.mechanicId}
-                    onChange={(value) => updateForm({ mechanicId: value })}
+                  <MechanicMultiSelect
+                    label="Assign Mechanic(s)"
+                    value={form.mechanicIds}
+                    onChange={(ids) => updateForm({ mechanicIds: ids })}
                     options={mechanicSelectOptions}
                     loading={optionsLoading}
                     noResultsMessage={optionsLoaded ? "No active employees found. Add employees in Employee Management." : "Loading mechanics..."}
@@ -2590,16 +2639,25 @@ export default function RepairJobs({
           <aside className="detail-aside">
             <article className="detail-card assignment-card">
               <div className="detail-card-title">
-                <h3>Assigned Mechanic</h3>
+                <h3>Assigned Mechanic(s)</h3>
               </div>
-              <div className="assigned-person">
-                <span>{detail.initials}</span>
-                <div>
-                  <b>{detail.mechanic}</b>
-                  <small>{detail.mechanicId ? "Technician" : "Not assigned"}</small>
+              {(detail.mechanics?.length ? detail.mechanics : detail.mechanic && detail.mechanic !== "Unassigned" ? [detail.mechanic] : []).map((name: string, index: number) => (
+                <div className="assigned-person" key={name}>
+                  <span>{index === 0 ? detail.initials : name.split(/\s+/).map((p) => p[0]).slice(0, 2).join("")}</span>
+                  <div>
+                    <b>{name}</b>
+                    <small>Technician</small>
+                  </div>
+                  <i>Available</i>
                 </div>
-                <i>{detail.mechanicId ? "Available" : "Unassigned"}</i>
-              </div>
+              ))}
+              {(!detail.mechanics?.length && (!detail.mechanic || detail.mechanic === "Unassigned")) && (
+                <div className="assigned-person">
+                  <span>--</span>
+                  <div><b>Unassigned</b><small>No technician assigned</small></div>
+                  <i>Unassigned</i>
+                </div>
+              )}
               <div className="job-meta">
                 <div>
                   <span>Priority</span>
@@ -2615,22 +2673,16 @@ export default function RepairJobs({
                 </div>
               </div>
               <div className="form-actions" style={{ marginTop: 16 }}>
-                <SearchableSelect
-                  label="Assign Mechanic"
-                  placeholder="Search active mechanics by name..."
-                  value={assignMechanicId}
-                  onChange={(value) => {
-                    setAssignMechanicId(value);
-                    if (value !== (detail?.mechanicId ?? "")) {
-                      void saveMechanic(value);
-                    }
-                  }}
+                <MechanicMultiSelect
+                  label="Assign Mechanic(s)"
+                  value={assignMechanicIds}
+                  onChange={setAssignMechanicIds}
                   options={mechanicSelectOptions}
                   loading={optionsLoading}
                   noResultsMessage={
                     optionsLoaded
                       ? "No active mechanics found. Add a Mechanic in User Management (or an active employee)."
-                      : "Loading mechanics…"
+                      : "Loading mechanics..."
                   }
                 />
                 <button onClick={() => void saveMechanic()} disabled={savingMechanic}>

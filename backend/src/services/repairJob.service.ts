@@ -48,6 +48,7 @@ const repairJobInclude = {
   customers: true,
   vehicles: { include: { vehicle_types: true } },
   mechanic: true,
+  repair_job_mechanics: { include: { employees: true }, orderBy: { id: "asc" as const } },
   repair_job_parts: { include: { parts: { include: { part_stock: true } } }, orderBy: { id: "asc" as const } },
   repair_job_labour: { orderBy: { id: "asc" as const } },
   repair_job_status_history: {
@@ -158,7 +159,9 @@ export type RepairJobSummary = {
   type: string;
   model: string;
   mechanicId: string | null;
+  mechanicIds: string[];
   mechanic: string;
+  mechanics: string[];
   initials: string;
   priority: RepairJobPriority;
   status: string;
@@ -267,7 +270,13 @@ function mapSummary(row: any): RepairJobSummary {
   const estimated = Number(row.estimated_cost ?? 0);
   const cost = estimated > 0 ? estimated : partsTotal + labourTotal;
   const customerName = customer?.full_name ?? "Walk-in Customer";
-  const mechanicName = row.mechanic?.full_name ?? "Unassigned";
+  const mechanicRows = (row.repair_job_mechanics ?? []).map((m: any) => m.employees).filter(Boolean);
+  const primaryMechanic = mechanicRows[0] ?? row.mechanic ?? null;
+  const mechanicNames = mechanicRows.length > 0 ? mechanicRows.map((m: any) => m.full_name).filter(Boolean) : (row.mechanic?.full_name ? [row.mechanic.full_name] : []);
+  const mechanicIds = mechanicRows.length > 0
+    ? mechanicRows.map((m: any) => m.id?.toString()).filter(Boolean)
+    : (row.mechanic_id ? [row.mechanic_id.toString()] : []);
+  const mechanicName = mechanicNames.length > 0 ? mechanicNames.join(", ") : (primaryMechanic?.full_name ?? "Unassigned");
   const invoiceRow = (row.invoices ?? [])[0] ?? null;
 
   return {
@@ -282,9 +291,11 @@ function mapSummary(row: any): RepairJobSummary {
     reg: row.vehicle_number ?? vehicle?.registration_number ?? "",
     type: vehicle?.vehicle_types?.type_name ?? vehicle?.make ?? "Vehicle",
     model: vehicle?.model ?? vehicle?.make ?? "",
-    mechanicId: row.mechanic_id ? row.mechanic_id.toString() : null,
+    mechanicId: mechanicIds[0] ?? null,
+    mechanicIds,
     mechanic: mechanicName,
-    initials: row.mechanic ? initialsOf(mechanicName) : "--",
+    mechanics: mechanicNames,
+    initials: primaryMechanic ? initialsOf(primaryMechanic.full_name ?? "Unassigned") : "--",
     priority: priorityLabel(row.priority),
     status: statusLabel(row.job_status),
     statusCode: row.job_status,
@@ -455,6 +466,16 @@ export type RepairJobFilters = {
  * A mechanic may only see jobs assigned to them. Managers, administrators and
  * cashiers keep the full workshop view because they coordinate every job.
  */
+function normalizeMechanicIds(input: unknown): bigint[] {
+  const raw = Array.isArray(input) ? input : (input === undefined || input === null || input === "" ? [] : [input]);
+  const ids: bigint[] = [];
+  for (const v of raw) {
+    const id = toBigIntOrNull(v as any);
+    if (id && !ids.some((x) => x === id)) ids.push(id);
+  }
+  return ids;
+}
+
 async function mechanicScope(userId: string | undefined): Promise<bigint | null> {
   if (!userId) return null;
   const employee = await prisma.employees.findFirst({
@@ -475,7 +496,7 @@ function isMechanicOnly(roles: string[] | undefined) {
  */
 async function assertMechanicAssignment(
   tx: any,
-  job: { mechanic_id?: bigint | null },
+  job: { id?: bigint; mechanic_id?: bigint | null },
   userId: bigint | undefined,
   roles: string[] | undefined,
 ) {
@@ -486,9 +507,15 @@ async function assertMechanicAssignment(
         select: { id: true },
       })
     : null;
-  if (!employee || job.mechanic_id !== employee.id) {
-    throw new Error("This repair job is not assigned to you.");
+  if (!employee) throw new Error("This repair job is not assigned to you.");
+  if (job.mechanic_id && job.mechanic_id === employee.id) return;
+  const assignedIds: bigint[] = Array.isArray((job as any).mechanicIds) ? (job as any).mechanicIds : [];
+  if (assignedIds.some((id) => id === employee.id)) return;
+  if (job.id) {
+    const link = await tx.repair_job_mechanics.findFirst({ where: { repair_job_id: job.id, employee_id: employee.id }, select: { id: true } });
+    if (link) return;
   }
+  throw new Error("This repair job is not assigned to you.");
 }
 
 export async function listRepairJobs(filters: RepairJobFilters = {}): Promise<RepairJobSummary[]> {
@@ -500,21 +527,32 @@ export async function listRepairJobs(filters: RepairJobFilters = {}): Promise<Re
 
   if (filters.mechanicId) {
     const mechanicId = toBigIntOrNull(filters.mechanicId);
-    if (mechanicId) where.mechanic_id = mechanicId;
+    if (mechanicId) {
+      where.AND = [
+        ...(where.AND ?? []),
+        { OR: [{ mechanic_id: mechanicId }, { repair_job_mechanics: { some: { employee_id: mechanicId } } }] },
+      ];
+    }
   }
 
   if (isMechanicOnly(filters.actorRoles)) {
     const scopedMechanicId = await mechanicScope(filters.actorUserId);
     if (!scopedMechanicId) return [];
-    where.mechanic_id = scopedMechanicId;
+    const scopeOr = [{ mechanic_id: scopedMechanicId }, { repair_job_mechanics: { some: { employee_id: scopedMechanicId } } }];
+    where.AND = [...(where.AND ?? []), { OR: scopeOr }];
   }
 
   if (filters.search && filters.search.trim()) {
     const term = filters.search.trim();
-    where.OR = [
-      { job_code: { contains: term } },
-      { vehicle_number: { contains: term } },
-      { customers: { full_name: { contains: term } } },
+    where.AND = [
+      ...(where.AND ?? []),
+      {
+        OR: [
+          { job_code: { contains: term } },
+          { vehicle_number: { contains: term } },
+          { customers: { full_name: { contains: term } } },
+        ],
+      },
     ];
   }
 
@@ -535,7 +573,8 @@ export async function getRepairJobById(
   if (!row) return null;
   if (isMechanicOnly(actor?.roles)) {
     const scopedMechanicId = await mechanicScope(actor?.userId);
-    if (!scopedMechanicId || row.mechanic_id !== scopedMechanicId) return null;
+    const assigned = (row.repair_job_mechanics ?? []).some((m: any) => m.employee_id === scopedMechanicId) || row.mechanic_id === scopedMechanicId;
+    if (!scopedMechanicId || !assigned) return null;
   }
   return mapDetail(row);
 }
@@ -655,6 +694,7 @@ export type CreateRepairJobInput = {
   expectedCompletion?: string;
   priority?: string;
   mechanicId?: string;
+  mechanicIds?: string[];
   services?: string;
   complaint?: string;
   inspectionNotes?: string;
@@ -838,7 +878,7 @@ export async function createRepairJob(input: CreateRepairJobInput): Promise<Repa
         description: input.services?.trim() || input.complaint?.trim() || null,
         customer_id: resolvedCustomerId,
         vehicle_id: vehicleId,
-        mechanic_id: toBigIntOrNull(input.mechanicId),
+        mechanic_id: (normalizeMechanicIds(input.mechanicIds ?? input.mechanicId)[0] ?? toBigIntOrNull(input.mechanicId)),
         priority: normalizePriority(input.priority),
         complaint: input.complaint?.trim() || null,
         inspection_notes: input.inspectionNotes?.trim() || null,
@@ -848,6 +888,14 @@ export async function createRepairJob(input: CreateRepairJobInput): Promise<Repa
         ...(input.receivedAt ? { created_at: new Date(input.receivedAt) } : {}),
       },
     });
+
+    const mechanicIds = normalizeMechanicIds(input.mechanicIds ?? input.mechanicId);
+    if (mechanicIds.length > 0) {
+      await tx.repair_job_mechanics.createMany({
+        data: mechanicIds.map((employeeId) => ({ repair_job_id: job.id, employee_id: employeeId })),
+        skipDuplicates: true,
+      });
+    }
 
     if (lines.length > 0) {
       // Parts added during job creation are requested (not issued). Stock is
@@ -904,6 +952,7 @@ export type UpdateRepairJobInput = {
   expectedCompletion?: string | null;
   priority?: string;
   mechanicId?: string | null;
+  mechanicIds?: string[] | null;
   services?: string;
   complaint?: string;
   inspectionNotes?: string;
@@ -991,6 +1040,7 @@ export async function updateRepairJob(id: bigint, input: UpdateRepairJobInput): 
     input.expectedCompletion === undefined &&
     input.priority === undefined &&
     input.mechanicId === undefined &&
+    input.mechanicIds === undefined &&
     input.services === undefined &&
     input.estimatedCost === undefined;
 
@@ -1000,7 +1050,12 @@ export async function updateRepairJob(id: bigint, input: UpdateRepairJobInput): 
   const data: any = { updated_at: new Date() };
   if (input.expectedCompletion !== undefined) data.estimated_completion = input.expectedCompletion ? new Date(input.expectedCompletion) : null;
   if (input.priority !== undefined) data.priority = normalizePriority(input.priority);
-  if (input.mechanicId !== undefined) data.mechanic_id = toBigIntOrNull(input.mechanicId);
+  if (input.mechanicIds !== undefined) {
+    const ids = normalizeMechanicIds(input.mechanicIds ?? []);
+    data.mechanic_id = ids[0] ?? null;
+  } else if (input.mechanicId !== undefined) {
+    data.mechanic_id = toBigIntOrNull(input.mechanicId);
+  }
   if (input.services !== undefined) data.description = input.services || null;
   if (input.complaint !== undefined) data.complaint = input.complaint || null;
   if (input.inspectionNotes !== undefined) data.inspection_notes = input.inspectionNotes || null;
@@ -1070,7 +1125,20 @@ export async function updateRepairJob(id: bigint, input: UpdateRepairJobInput): 
     await prisma.vehicles.update({ where: { id: vehicleId }, data: vehicleData });
   }
 
-  await prisma.repair_jobs.update({ where: { id }, data });
+  await prisma.$transaction(async (tx) => {
+    await tx.repair_jobs.update({ where: { id }, data });
+    if (input.mechanicIds !== undefined) {
+      const ids = normalizeMechanicIds(input.mechanicIds ?? []);
+      await tx.repair_job_mechanics.deleteMany({ where: { repair_job_id: id } });
+      if (ids.length > 0) {
+        await tx.repair_job_mechanics.createMany({ data: ids.map((employeeId) => ({ repair_job_id: id, employee_id: employeeId })), skipDuplicates: true });
+      }
+    } else if (input.mechanicId !== undefined) {
+      const single = toBigIntOrNull(input.mechanicId);
+      await tx.repair_job_mechanics.deleteMany({ where: { repair_job_id: id } });
+      if (single) await tx.repair_job_mechanics.create({ data: { repair_job_id: id, employee_id: single } });
+    }
+  });
 
   if (nextStatusCode && nextStatusCode !== existing.job_status) {
     await prisma.repair_job_status_history.create({
