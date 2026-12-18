@@ -1471,8 +1471,9 @@ footer b {
   inset: 0;
   z-index: 80;
   display: grid;
-  place-items: center;
+  place-items: safe center;
   padding: 20px;
+  overflow-y: auto;
   background: rgb(9 20 37 / 55%);
   backdrop-filter: blur(3px);
 }
@@ -1481,6 +1482,8 @@ footer b {
   position: relative;
   width: 385px;
   max-width: 100%;
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
   padding: 28px;
   border-radius: 13px;
   background: var(--color-bg-surface);
