@@ -114,7 +114,9 @@ if (!databaseUrl) {
 if (!/^mongodb(\+srv)?:\/\//.test(databaseUrl)) {
   throw new Error("DATABASE_URL must be a MongoDB connection string (mongodb:// or mongodb+srv://)");
 }
-var rawPrisma = new PrismaClient();
+var rawPrisma = new PrismaClient({
+  transactionOptions: { maxWait: 15e3, timeout: 2e4 }
+});
 async function nextId(model) {
   for (let attempt = 0; attempt < 4; attempt += 1) {
     const sequence = await rawPrisma.id_sequences.findUnique({ where: { name: model } });

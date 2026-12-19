@@ -28,7 +28,13 @@ if (!/^mongodb(\+srv)?:\/\//.test(databaseUrl)) {
 
 // MongoDB has no autoincrement(). Numeric IDs are kept so the REST API and all
 // existing id parsing code keep working exactly as before.
-const rawPrisma = new PrismaClient();
+// Interactive transactions on a remote MongoDB Atlas cluster can exceed
+// Prisma's 5s default (repair-job part additions perform several reads/writes
+// including stock movements). Raise the global defaults so those operations
+// complete instead of failing with "Transaction already closed".
+const rawPrisma = new PrismaClient({
+  transactionOptions: { maxWait: 15000, timeout: 20000 },
+});
 
 async function nextId(model: string): Promise<bigint> {
   for (let attempt = 0; attempt < 4; attempt += 1) {
