@@ -885,7 +885,7 @@ export default function Inventory({ notify }: { notify: (message: string) => voi
                 <StockBadge total={total} minimum={selected.minimum} active={selected.active} />
               )}
             </h2>
-            <p>{selected.code} · Last updated 24/05/2026 at 3:42 PM</p>
+            <p>{selected.code} - {selected.category || "Spare part"}</p>
           </div>
           <div className="detail-actions">
             {mode === "history" ? (

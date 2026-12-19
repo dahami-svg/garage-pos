@@ -7,7 +7,7 @@
  * throws a readable Error whenever the request fails.
  */
 
-export const API_URL = "http://localhost:5000/api";
+export const API_URL = String(import.meta.env.VITE_API_URL ?? "http://localhost:5000/api").replace(/\/$/, "");
 
 type RequestOptions = {
   method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";

@@ -76,9 +76,14 @@ export const listSupplierOptionsHandler: RequestHandler = async (_req, res) => {
 
 export const listStockMovementsHandler: RequestHandler = async (req, res) => {
   try {
-    const partId = typeof req.query.partId === "string" && req.query.partId ? BigInt(req.query.partId) : undefined;
+    const rawPartId = typeof req.query.partId === "string" && req.query.partId ? req.query.partId : "";
+    const partId = rawPartId ? parseId(rawPartId) : undefined;
+    if (rawPartId && !partId) {
+      res.status(400).json({ success: false, message: "Invalid part id." });
+      return;
+    }
     const limit = req.query.limit ? Number(req.query.limit) : undefined;
-    const data = await listStockMovements({ partId, limit });
+    const data = await listStockMovements({ partId: partId ?? undefined, limit });
     res.status(200).json({ success: true, data, count: data.length });
   } catch (error) {
     console.error("List stock movements error:", error);

@@ -233,7 +233,7 @@ export async function updateCustomer(id: bigint, input: CustomerInput): Promise<
   return mapCustomer(updated);
 }
 
-export async function deleteCustomer(id: bigint): Promise<void> {
+export async function deleteCustomer(id: bigint): Promise<"deleted" | "deactivated"> {
   const existing = await prisma.customers.findUnique({ where: { id } });
   if (!existing) throw new Error("Customer not found.");
 
@@ -251,10 +251,11 @@ export async function deleteCustomer(id: bigint): Promise<void> {
       where: { id },
       data: { is_active: false, updated_at: new Date() },
     });
-    return;
+    return "deactivated";
   }
 
   await prisma.customers.delete({ where: { id } });
+  return "deleted";
 }
 
 export function customerVehicleView(vehicle: any) {

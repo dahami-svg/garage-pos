@@ -47,10 +47,26 @@ export async function getSettings() {
   return defaultSettings;
 }
 
+const SETTABLE_KEYS = new Set<string>([...Object.keys(defaultSettings), "logo"]);
+
 export async function updateSettings(newSettings: Record<string, any>) {
   try {
     const current = await getSettings();
-    const updated = { ...current, ...newSettings };
+    const updated: Record<string, any> = { ...current };
+    // Only known settings can be persisted. A raw body merge allowed callers
+    // to inject arbitrary keys/types into the settings file.
+    for (const [key, value] of Object.entries(newSettings ?? {})) {
+      if (!SETTABLE_KEYS.has(key) || value === undefined || value === null) continue;
+      const defaultValue = (defaultSettings as Record<string, any>)[key];
+      if (typeof defaultValue === "boolean") {
+        updated[key] = Boolean(value);
+      } else if (typeof defaultValue === "number") {
+        const number = Number(value);
+        if (Number.isFinite(number)) updated[key] = number;
+      } else {
+        updated[key] = String(value);
+      }
+    }
     fs.writeFileSync(SETTINGS_FILE, JSON.stringify(updated, null, 2), "utf8");
     return updated;
   } catch (error) {

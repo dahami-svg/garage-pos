@@ -29,6 +29,7 @@ import {
   Wrench,
   X,
 } from "lucide-react";
+import { API_URL } from "./api";
 
 type Customer = {
   numericId: string;
@@ -64,8 +65,6 @@ type CustomerForm = {
 
 type Mode = "list" | "form" | "details";
 type Tab = "Overview" | "Vehicles" | "Repair History" | "Invoices" | "Payments";
-
-const API_URL = "http://localhost:5000/api";
 
 function customerFromApi(row: any): Customer {
   return {
@@ -110,94 +109,60 @@ function sameYear(value: string, reference: Date): boolean {
   return Boolean(parsed && parsed.getFullYear() === reference.getFullYear());
 }
 
-const vehicles = [
-  {
-    reg: "CAA-4587",
-    vehicle: "Toyota Prius",
-    year: "2015",
-    type: "Car",
-    color: "Pearl White",
-    mileage: "128,450 km",
-    jobs: 9,
-    lastVisit: "24/05/2026",
-  },
-  {
-    reg: "WP KR-7741",
-    vehicle: "Suzuki Alto",
-    year: "2018",
-    type: "Car",
-    color: "Silver",
-    mileage: "74,280 km",
-    jobs: 5,
-    lastVisit: "12/04/2026",
-  },
-];
+type CustomerVehicle = {
+  id?: string;
+  reg: string;
+  vehicle: string;
+  year: string;
+  type: string;
+  color: string;
+  mileage: string;
+  jobs: number;
+  lastVisit: string;
+};
 
-const repairHistory = [
-  {
-    id: "JOB-1048",
-    vehicle: "CAA-4587",
-    date: "24/05/2026",
-    service: "Engine diagnostic & tune-up",
-    status: "In Progress",
-    cost: 42500,
-  },
-  {
-    id: "JOB-1016",
-    vehicle: "CAA-4587",
-    date: "08/04/2026",
-    service: "Full service & oil change",
-    status: "Completed",
-    cost: 28500,
-  },
-  {
-    id: "JOB-0982",
-    vehicle: "WP KR-7741",
-    date: "21/02/2026",
-    service: "Brake pad replacement",
-    status: "Completed",
-    cost: 24800,
-  },
-  {
-    id: "JOB-0914",
-    vehicle: "CAA-4587",
-    date: "17/11/2023",
-    service: "Hybrid battery inspection",
-    status: "Completed",
-    cost: 18000,
-  },
-];
+type CustomerRepair = {
+  id: string;
+  numericId?: string;
+  vehicle: string;
+  date: string;
+  service: string;
+  status: string;
+  cost: number;
+};
 
-const invoiceHistory = [
-  { number: "INV-2099", date: "24/05/2026", total: 40000, paid: 25000 },
-  { number: "INV-2012", date: "08/04/2026", total: 28500, paid: 28500 },
-  { number: "INV-1974", date: "21/02/2026", total: 24800, paid: 24800 },
-  { number: "INV-1848", date: "17/11/2023", total: 18000, paid: 18000 },
-];
+type CustomerInvoice = {
+  number: string;
+  numericId?: string;
+  date: string;
+  total: number;
+  paid: number;
+  balance: number;
+  status: string;
+};
 
-const paymentHistory = [
-  {
-    date: "24/05/2026",
-    invoice: "INV-2099",
-    amount: 25000,
-    method: "Cash",
-    reference: "PAY-0837",
-  },
-  {
-    date: "08/04/2026",
-    invoice: "INV-2012",
-    amount: 28500,
-    method: "Card",
-    reference: "PAY-0794",
-  },
-  {
-    date: "21/02/2026",
-    invoice: "INV-1974",
-    amount: 24800,
-    method: "Bank Transfer",
-    reference: "PAY-0718",
-  },
-];
+type CustomerPayment = {
+  date: string;
+  invoice: string;
+  amount: number;
+  method: string;
+  reference: string;
+  status: string;
+};
+
+type CustomerDetail = {
+  vehiclesList: CustomerVehicle[];
+  repairHistory: CustomerRepair[];
+  invoices: CustomerInvoice[];
+  payments: CustomerPayment[];
+};
+
+const emptyDetail: CustomerDetail = {
+  vehiclesList: [],
+  repairHistory: [],
+  invoices: [],
+  payments: [],
+};
 
 const emptyForm: CustomerForm = {
   name: "",
@@ -287,6 +252,8 @@ export default function Customers({ notify, can, roles }: CustomersProps) {
   const [loadingCustomers, setLoadingCustomers] = useState(false);
   const [loadError, setLoadError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [detail, setDetail] = useState<CustomerDetail>(emptyDetail);
+  const [loadingDetail, setLoadingDetail] = useState(false);
 
   async function loadCustomers() {
     setLoadingCustomers(true);
@@ -350,11 +317,42 @@ export default function Customers({ notify, can, roles }: CustomersProps) {
   const safePage = Math.min(page, pageCount);
   const visibleCustomers = filteredCustomers.slice((safePage - 1) * pageSize, safePage * pageSize);
 
+  const loadCustomerDetail = async (customer: Customer) => {
+    if (!customer?.numericId) {
+      setDetail(emptyDetail);
+      return;
+    }
+    setLoadingDetail(true);
+    try {
+      const res = await fetch(`${API_URL}/customers/${customer.numericId}/detail`, {
+        credentials: "include",
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.success) {
+        setDetail(emptyDetail);
+        return;
+      }
+      const d = data.data ?? {};
+      setDetail({
+        vehiclesList: Array.isArray(d.vehiclesList) ? d.vehiclesList : [],
+        repairHistory: Array.isArray(d.repairHistory) ? d.repairHistory : [],
+        invoices: Array.isArray(d.invoices) ? d.invoices : [],
+        payments: Array.isArray(d.payments) ? d.payments : [],
+      });
+    } catch {
+      setDetail(emptyDetail);
+    } finally {
+      setLoadingDetail(false);
+    }
+  };
+
   const openDetails = (customer: Customer) => {
     setSelectedId(customer.id);
     setActionId(null);
     setActiveTab("Overview");
+    setDetail(emptyDetail);
     setMode("details");
+    void loadCustomerDetail(customer);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
@@ -762,13 +760,11 @@ export default function Customers({ notify, can, roles }: CustomersProps) {
             )}
           </nav>
           <div className="customer-tab-content">
-            {activeTab === "Overview" && <Overview customer={selected} notify={notify} />}
-            {activeTab === "Vehicles" && <VehiclesTab notify={notify} />}
-            {activeTab === "Repair History" && <RepairTab notify={notify} />}
-            {activeTab === "Invoices" && (
-              <InvoicesTab notify={notify} onView={() => notify("Invoice details opened")} />
-            )}
-            {activeTab === "Payments" && <PaymentsTab />}
+            {activeTab === "Overview" && <Overview customer={selected} detail={detail} loading={loadingDetail} />}
+            {activeTab === "Vehicles" && <VehiclesTab vehicles={detail.vehiclesList} loading={loadingDetail} />}
+            {activeTab === "Repair History" && <RepairTab repairs={detail.repairHistory} loading={loadingDetail} />}
+            {activeTab === "Invoices" && <InvoicesTab invoices={detail.invoices} loading={loadingDetail} />}
+            {activeTab === "Payments" && <PaymentsTab payments={detail.payments} loading={loadingDetail} />}
           </div>
         </section>
       </main>
@@ -1064,7 +1060,33 @@ export default function Customers({ notify, can, roles }: CustomersProps) {
   );
 }
 
-function Overview({ customer, notify }: { customer: Customer; notify: (message: string) => void }) {
+
+function Overview({
+  customer,
+  detail,
+  loading,
+}: {
+  customer: Customer;
+  detail: CustomerDetail;
+  loading: boolean;
+}) {
+  const activity = [
+    ...detail.repairHistory.slice(0, 2).map((job) => ({
+      icon: Wrench,
+      tone: "blue",
+      title: `Repair job ${job.id} created`,
+      text: `${job.service} for ${job.vehicle}`,
+      when: job.date,
+    })),
+    ...detail.payments.slice(0, 2).map((p) => ({
+      icon: CreditCard,
+      tone: "green",
+      title: "Payment received",
+      text: `LKR ${p.amount.toLocaleString("en-LK")} for ${p.invoice}`,
+      when: p.date,
+    })),
+  ].slice(0, 4);
+
   return (
     <div className="customer-overview-grid">
       <article className="customer-info-panel">
@@ -1097,7 +1119,7 @@ function Overview({ customer, notify }: { customer: Customer; notify: (message: 
             <dt>
               <Mail size={14} /> Email Address
             </dt>
-            <dd>{customer.email}</dd>
+            <dd>{customer.email || "Not provided"}</dd>
           </div>
           <div>
             <dt>
@@ -1110,7 +1132,7 @@ function Overview({ customer, notify }: { customer: Customer; notify: (message: 
               <MapPin size={14} /> Address
             </dt>
             <dd>
-              {customer.address}, {customer.city}
+              {[customer.address, customer.city].filter(Boolean).join(", ") || "Not provided"}
             </dd>
           </div>
         </dl>
@@ -1125,56 +1147,36 @@ function Overview({ customer, notify }: { customer: Customer; notify: (message: 
             <h3>Recent Activity</h3>
             <p>Latest customer interactions</p>
           </div>
-          <button onClick={() => notify("Full activity timeline opened")}>View all</button>
         </div>
         <div className="activity-timeline">
-          <div>
-            <span className="blue">
-              <Wrench size={14} />
-            </span>
-            <div>
-              <b>Repair job JOB-1048 created</b>
-              <p>Engine diagnostic for CAA-4587</p>
-              <small>Today, 8:35 AM</small>
-            </div>
-          </div>
-          <div>
-            <span className="green">
-              <CreditCard size={14} />
-            </span>
-            <div>
-              <b>Payment received</b>
-              <p>LKR 25,000 against INV-2099</p>
-              <small>Today, 10:45 AM</small>
-            </div>
-          </div>
-          <div>
-            <span className="violet">
-              <Car size={14} />
-            </span>
-            <div>
-              <b>Vehicle details updated</b>
-              <p>Mileage updated for Toyota Prius</p>
-              <small>24/05/2026</small>
-            </div>
-          </div>
-          <div>
-            <span className="orange">
-              <ReceiptText size={14} />
-            </span>
-            <div>
-              <b>Invoice INV-2012 paid</b>
-              <p>Full settlement of LKR 28,500</p>
-              <small>08/04/2026</small>
-            </div>
-          </div>
+          {loading ? (
+            <div><div><b>Loading activity...</b></div></div>
+          ) : activity.length === 0 ? (
+            <div><div><b>No recent activity</b><p>Repairs and payments will appear here.</p></div></div>
+          ) : (
+            activity.map((item, i) => {
+              const Icon = item.icon;
+              return (
+                <div key={i}>
+                  <span className={item.tone}>
+                    <Icon size={14} />
+                  </span>
+                  <div>
+                    <b>{item.title}</b>
+                    <p>{item.text}</p>
+                    <small>{item.when || "-"}</small>
+                  </div>
+                </div>
+              );
+            })
+          )}
         </div>
       </article>
     </div>
   );
 }
 
-function VehiclesTab({ notify }: { notify: (message: string) => void }) {
+function VehiclesTab({ vehicles, loading }: { vehicles: CustomerVehicle[]; loading: boolean }) {
   return (
     <div>
       <div className="customer-tab-heading">
@@ -1182,55 +1184,55 @@ function VehiclesTab({ notify }: { notify: (message: string) => void }) {
           <h3>Registered Vehicles</h3>
           <p>Vehicles owned by this customer</p>
         </div>
-        <button onClick={() => notify("Add vehicle form opened")}>
-          <Plus size={13} /> Add Vehicle
-        </button>
       </div>
-      <div className="customer-vehicle-grid">
-        {vehicles.map((vehicle) => (
-          <article key={vehicle.reg}>
-            <div className="vehicle-card-head">
-              <span>
-                <Car size={22} />
-              </span>
-              <div>
-                <h4>{vehicle.vehicle}</h4>
-                <b>{vehicle.reg}</b>
+      {loading ? (
+        <p>Loading vehicles...</p>
+      ) : vehicles.length === 0 ? (
+        <p>No vehicles registered for this customer.</p>
+      ) : (
+        <div className="customer-vehicle-grid">
+          {vehicles.map((vehicle) => (
+            <article key={vehicle.id ?? vehicle.reg}>
+              <div className="vehicle-card-head">
+                <span>
+                  <Car size={22} />
+                </span>
+                <div>
+                  <h4>{vehicle.vehicle}</h4>
+                  <b>{vehicle.reg}</b>
+                </div>
               </div>
-              <button onClick={() => notify(`${vehicle.reg} details opened`)}>
-                <Eye size={14} />
-              </button>
-            </div>
-            <dl>
-              <div>
-                <dt>Year</dt>
-                <dd>{vehicle.year}</dd>
-              </div>
-              <div>
-                <dt>Type</dt>
-                <dd>{vehicle.type}</dd>
-              </div>
-              <div>
-                <dt>Colour</dt>
-                <dd>{vehicle.color}</dd>
-              </div>
-              <div>
-                <dt>Mileage</dt>
-                <dd>{vehicle.mileage}</dd>
-              </div>
-            </dl>
-            <footer>
-              <span>{vehicle.jobs} repair jobs</span>
-              <span>Last visit: {vehicle.lastVisit}</span>
-            </footer>
-          </article>
-        ))}
-      </div>
+              <dl>
+                <div>
+                  <dt>Year</dt>
+                  <dd>{vehicle.year || "-"}</dd>
+                </div>
+                <div>
+                  <dt>Type</dt>
+                  <dd>{vehicle.type || "-"}</dd>
+                </div>
+                <div>
+                  <dt>Colour</dt>
+                  <dd>{vehicle.color || "-"}</dd>
+                </div>
+                <div>
+                  <dt>Mileage</dt>
+                  <dd>{vehicle.mileage || "-"}</dd>
+                </div>
+              </dl>
+              <footer>
+                <span>{vehicle.jobs} repair jobs</span>
+                <span>Last visit: {vehicle.lastVisit || "-"}</span>
+              </footer>
+            </article>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
 
-function RepairTab({ notify }: { notify: (message: string) => void }) {
+function RepairTab({ repairs, loading }: { repairs: CustomerRepair[]; loading: boolean }) {
   return (
     <div>
       <div className="customer-tab-heading">
@@ -1238,9 +1240,6 @@ function RepairTab({ notify }: { notify: (message: string) => void }) {
           <h3>Repair History</h3>
           <p>Service and repair jobs for all customer vehicles</p>
         </div>
-        <button onClick={() => notify("New repair job started")}>
-          <Plus size={13} /> Create Job
-        </button>
       </div>
       <div className="table-scroll">
         <table className="customer-history-table">
@@ -1252,38 +1251,30 @@ function RepairTab({ notify }: { notify: (message: string) => void }) {
               <th>Services</th>
               <th>Status</th>
               <th>Cost</th>
-              <th />
             </tr>
           </thead>
           <tbody>
-            {repairHistory.map((job) => (
-              <tr key={job.id}>
-                <td>
-                  <button className="inventory-code">{job.id}</button>
-                </td>
-                <td>
-                  <span className="reg-plate">{job.vehicle}</span>
-                </td>
-                <td>{job.date}</td>
-                <td>
-                  <b>{job.service}</b>
-                </td>
-                <td>
-                  <span className={`job-status ${job.status === "Completed" ? "success" : "info"}`}>
-                    <span />
-                    {job.status}
-                  </span>
-                </td>
-                <td>
-                  <b>{formatLkr(job.cost)}</b>
-                </td>
-                <td>
-                  <button className="row-menu" onClick={() => notify(`${job.id} opened`)}>
-                    <Eye size={14} />
-                  </button>
-                </td>
-              </tr>
-            ))}
+            {loading ? (
+              <tr><td colSpan={6}>Loading repair history...</td></tr>
+            ) : repairs.length === 0 ? (
+              <tr><td colSpan={6}>No repair history found.</td></tr>
+            ) : (
+              repairs.map((job) => (
+                <tr key={job.numericId ?? job.id}>
+                  <td><span className="inventory-code">{job.id}</span></td>
+                  <td><span className="reg-plate">{job.vehicle}</span></td>
+                  <td>{job.date || "-"}</td>
+                  <td><b>{job.service}</b></td>
+                  <td>
+                    <span className={`job-status ${job.status === "Completed" ? "success" : "info"}`}>
+                      <span />
+                      {job.status}
+                    </span>
+                  </td>
+                  <td><b>{formatLkr(job.cost)}</b></td>
+                </tr>
+              ))
+            )}
           </tbody>
         </table>
       </div>
@@ -1291,13 +1282,7 @@ function RepairTab({ notify }: { notify: (message: string) => void }) {
   );
 }
 
-function InvoicesTab({
-  notify,
-  onView,
-}: {
-  notify: (message: string) => void;
-  onView: () => void;
-}) {
+function InvoicesTab({ invoices, loading }: { invoices: CustomerInvoice[]; loading: boolean }) {
   return (
     <div>
       <div className="customer-tab-heading">
@@ -1316,44 +1301,33 @@ function InvoicesTab({
               <th>Paid Amount</th>
               <th>Balance</th>
               <th>Status</th>
-              <th />
             </tr>
           </thead>
           <tbody>
-            {invoiceHistory.map((invoice) => {
-              const balance = invoice.total - invoice.paid;
-              return (
-                <tr key={invoice.number}>
-                  <td>
-                    <button className="inventory-code" onClick={onView}>
-                      {invoice.number}
-                    </button>
-                  </td>
-                  <td>{invoice.date}</td>
-                  <td>
-                    <b>{formatLkr(invoice.total)}</b>
-                  </td>
-                  <td className="paid-copy">{formatLkr(invoice.paid)}</td>
-                  <td>
-                    <b className={balance ? "balance-copy" : ""}>{formatLkr(balance)}</b>
-                  </td>
-                  <td>
-                    <span className={`payment-status ${balance ? "partial" : "paid"}`}>
-                      <i />
-                      {balance ? "Partially Paid" : "Paid"}
-                    </span>
-                  </td>
-                  <td>
-                    <button
-                      className="view-invoice-button"
-                      onClick={() => notify(`${invoice.number} opened`)}
-                    >
-                      <Eye size={13} /> View Invoice
-                    </button>
-                  </td>
-                </tr>
-              );
-            })}
+            {loading ? (
+              <tr><td colSpan={6}>Loading invoices...</td></tr>
+            ) : invoices.length === 0 ? (
+              <tr><td colSpan={6}>No invoices found.</td></tr>
+            ) : (
+              invoices.map((invoice) => {
+                const balance = Number.isFinite(invoice.balance) ? invoice.balance : invoice.total - invoice.paid;
+                return (
+                  <tr key={invoice.numericId ?? invoice.number}>
+                    <td><span className="inventory-code">{invoice.number}</span></td>
+                    <td>{invoice.date || "-"}</td>
+                    <td><b>{formatLkr(invoice.total)}</b></td>
+                    <td className="paid-copy">{formatLkr(invoice.paid)}</td>
+                    <td><b className={balance ? "balance-copy" : ""}>{formatLkr(balance)}</b></td>
+                    <td>
+                      <span className={`payment-status ${balance ? "partial" : "paid"}`}>
+                        <i />
+                        {balance ? (invoice.status || "Partially Paid") : "Paid"}
+                      </span>
+                    </td>
+                  </tr>
+                );
+              })
+            )}
           </tbody>
         </table>
       </div>
@@ -1361,7 +1335,7 @@ function InvoicesTab({
   );
 }
 
-function PaymentsTab() {
+function PaymentsTab({ payments, loading }: { payments: CustomerPayment[]; loading: boolean }) {
   return (
     <div>
       <div className="customer-tab-heading">
@@ -1383,29 +1357,31 @@ function PaymentsTab() {
             </tr>
           </thead>
           <tbody>
-            {paymentHistory.map((payment) => (
-              <tr key={payment.reference}>
-                <td>{payment.date}</td>
-                <td>
-                  <button className="inventory-code">{payment.invoice}</button>
-                </td>
-                <td>
-                  <b className="paid-copy">{formatLkr(payment.amount)}</b>
-                </td>
-                <td>
-                  <span className="payment-method">
-                    <CreditCard size={13} /> {payment.method}
-                  </span>
-                </td>
-                <td>{payment.reference}</td>
-                <td>
-                  <span className="payment-status paid">
-                    <i />
-                    Received
-                  </span>
-                </td>
-              </tr>
-            ))}
+            {loading ? (
+              <tr><td colSpan={6}>Loading payments...</td></tr>
+            ) : payments.length === 0 ? (
+              <tr><td colSpan={6}>No payments found.</td></tr>
+            ) : (
+              payments.map((payment) => (
+                <tr key={payment.reference + payment.date + payment.amount}>
+                  <td>{payment.date || "-"}</td>
+                  <td><span className="inventory-code">{payment.invoice || "-"}</span></td>
+                  <td><b className="paid-copy">{formatLkr(payment.amount)}</b></td>
+                  <td>
+                    <span className="payment-method">
+                      <CreditCard size={13} /> {payment.method || "-"}
+                    </span>
+                  </td>
+                  <td>{payment.reference || "-"}</td>
+                  <td>
+                    <span className="payment-status paid">
+                      <i />
+                      {payment.status || "Received"}
+                    </span>
+                  </td>
+                </tr>
+              ))
+            )}
           </tbody>
         </table>
       </div>

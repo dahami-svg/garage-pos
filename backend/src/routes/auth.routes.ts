@@ -1,12 +1,7 @@
 
 import { Router } from "express";
 import { rateLimit } from "express-rate-limit";
-import {
-  login,
-  logout,
-  me,
-  register,
-} from "../controllers/auth.controller";
+import { login, logout, me } from "../controllers/auth.controller";
 import { requireAuth } from "../middleware/auth.middleware";
 
 const router = Router();
@@ -22,19 +17,10 @@ const loginLimiter = rateLimit({
   },
 });
 
-const registerLimiter = rateLimit({
-  windowMs: 60 * 60 * 1000,
-  limit: 20,
-  standardHeaders: "draft-8",
-  legacyHeaders: false,
-  message: {
-    success: false,
-    message: "Too many account creation attempts. Please try again later.",
-  },
-});
-
+// Self-registration is intentionally not exposed: it created active Cashier
+// accounts for unauthenticated callers. Accounts are created by an
+// Administrator through the User Management screen (/api/users).
 router.post("/login", loginLimiter, login);
-router.post("/register", registerLimiter, register);
 router.post("/logout", logout);
 router.get("/me", requireAuth, me);
 

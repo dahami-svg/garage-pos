@@ -403,14 +403,11 @@ export default function LoginPage({
                     <input
                       type="checkbox"
                       checked={rememberMe}
-                      onChange={(e) =>
-                        setRememberMe(e.target.checked)
-                      }
+                      onChange={(e) => setRememberMe(e.target.checked)}
                       className="remember-checkbox"
                       disabled={loading}
                     />
-
-
+                    <span>Remember me</span>
                   </label>
                 </div>
               )}

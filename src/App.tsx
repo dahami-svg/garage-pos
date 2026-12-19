@@ -57,6 +57,7 @@ import EmployeeAttendance from "./EmployeeAttendance";
 import SettingsPage from "./SettingsPage";
 
 import { NAV_PERMISSIONS, hasPermission } from "./permissions";
+import { API_URL } from "./api";
 
 type Icon = typeof LayoutDashboard;
 
@@ -91,8 +92,6 @@ const navItems: { label: string; icon: Icon; permission: string }[] = [
 ];
 
 /* ----------------------------- dashboard types ---------------------------- */
-
-const API_URL = "http://localhost:5000/api";
 
 type DashboardPeriod = "Daily" | "Weekly" | "Monthly";
 

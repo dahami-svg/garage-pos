@@ -124,16 +124,23 @@ export const deleteCustomerHandler: RequestHandler = async (req, res) => {
       res.status(404).json({ success: false, message: "Customer not found." });
       return;
     }
-    await deleteCustomer(id);
+    const outcome = await deleteCustomer(id);
+    const deactivated = outcome === "deactivated";
     await writeAudit(
       req,
       res,
-      "DELETE_CUSTOMER",
+      deactivated ? "DEACTIVATE_CUSTOMER" : "DELETE_CUSTOMER",
       "customers",
       id,
-      `Removed customer ${existing.id} (${existing.name})`,
+      `${deactivated ? "Deactivated" : "Removed"} customer ${existing.id} (${existing.name})`,
     );
-    res.status(200).json({ success: true, message: "Customer removed." });
+    res.status(200).json({
+      success: true,
+      deactivated,
+      message: deactivated
+        ? "Customer deactivated because related records exist."
+        : "Customer removed.",
+    });
   } catch (error) {
     sendError(res, error, "Unable to remove customer.");
   }

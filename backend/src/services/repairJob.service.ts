@@ -1728,6 +1728,28 @@ export async function deleteRepairJob(id: bigint): Promise<void> {
     if (invoiceCount > 0) {
       throw new Error("Repair job has an invoice and cannot be deleted. Keep the record for audit and amend it instead.");
     }
+
+    // Issued parts were deducted from stock when they were added to the job.
+    // Deleting the job removes the part lines, so restore those quantities in
+    // the same transaction or the stock would be lost permanently.
+    const issuedParts = await tx.repair_job_parts.findMany({
+      where: { repair_job_id: id, stock_status: "ISSUED" },
+      include: { parts: { select: { part_code: true } } },
+    });
+    for (const line of issuedParts) {
+      await applyStockDelta({
+        tx,
+        partId: line.part_id,
+        condition: line.condition_type,
+        delta: Number(line.quantity),
+        movementType: "REPAIR_RETURN",
+        referenceType: "REPAIR_JOB_PART_RETURN",
+        referenceId: line.id,
+        reason: `Repair job deleted / ${line.parts?.part_code ?? line.part_id}`,
+        userId: null,
+      });
+    }
+
     await tx.repair_job_status_history.deleteMany({ where: { repair_job_id: id } });
     await tx.repair_job_parts.deleteMany({ where: { repair_job_id: id } });
     await tx.repair_job_labour.deleteMany({ where: { repair_job_id: id } });

@@ -1,4 +1,5 @@
 import { prisma } from "../config/prisma";
+import { nextCode as nextGenericCode } from "../utils/http";
 import { createPart, listParts } from "./inventory.service";
 import {
   applyStockDelta,
@@ -247,7 +248,7 @@ async function ensureDirectBuySupplier(tx: any) {
     select: { id: true },
   });
   if (existing) return existing.id as bigint;
-  const code = await nextCode(tx, "suppliers", "supplier_code", "SUP");
+  const code = await nextGenericCode("suppliers", "supplier_code", "SUP");
   const created = await tx.suppliers.create({
     data: {
       supplier_code: code,
@@ -441,6 +442,19 @@ export async function updatePurchase(id: bigint, input: any, userId?: bigint) {
     if (!existing) throw new Error("Purchase not found.");
     if (existing.purchase_status === "CANCELLED") throw new Error("Cancelled purchases cannot be edited.");
 
+    // Once payments have been recorded, the paid amount must come from the
+    // payment ledger. Otherwise editing the form could silently overwrite
+    // paid_amount and break the audit trail.
+    const paymentSum = await tx.purchase_payments.aggregate({
+      where: { purchase_id: id },
+      _sum: { amount: true },
+    });
+    const ledgerPaid = Math.round(Number(paymentSum._sum.amount ?? 0) * 100) / 100;
+    const effectivePaid = ledgerPaid > 0 ? ledgerPaid : t.paidAmt;
+    const effectiveBalance = Math.max(0, Math.round((t.total - effectivePaid) * 100) / 100);
+    const effectivePaymentStatus =
+      effectivePaid <= 0 ? "UNPAID" : effectivePaid < t.total ? "PARTIAL" : "PAID";
+
     const wasReceived = existing.purchase_status === "RECEIVED" || await hasReceivedMovements(tx, id);
     const rackByKey = new Map<string, string | null>();
     for (const it of items) {
@@ -497,9 +511,9 @@ export async function updatePurchase(id: bigint, input: any, userId?: bigint) {
         discount,
         additional_charges: additional,
         total_amount: t.total,
-        paid_amount: t.paidAmt,
-        balance_amount: t.balance,
-        payment_status: t.paymentStatus as any,
+        paid_amount: effectivePaid,
+        balance_amount: effectiveBalance,
+        payment_status: effectivePaymentStatus as any,
         notes: String(input.notes ?? "").trim() || null,
         updated_at: new Date(),
         purchase_items: { create: items.map((it) => ({ part_id: it.partId, condition_type: it.condition as any, quantity: it.quantity, unit_cost: it.unitCost, selling_price: it.sellingPrice, subtotal: it.subtotal })) },
@@ -538,6 +552,9 @@ export async function recordPurchasePayment(id: bigint, input: any, userId?: big
   const method = normalizePaymentMethod(input.method ?? input.paymentMethod);
 
   return prisma.$transaction(async (tx) => {
+    // Lock the purchase row so concurrent payments cannot both pass the
+    // balance check and overpay / create duplicate ledger entries.
+    await tx.$queryRaw`SELECT id FROM purchases WHERE id = ${id} FOR UPDATE`;
     const purchase = await tx.purchases.findUnique({ where: { id } });
     if (!purchase) throw new Error("Purchase not found.");
     if (purchase.purchase_status === "CANCELLED") {

@@ -1110,12 +1110,16 @@ export default function RepairJobs({
   }
 
   async function refreshDetail(id: string) {
-    const res = await fetch(`${API_URL}/repair-jobs/${id}`, { credentials: "include" });
-    const data = await res.json();
-    if (res.ok && data.success) {
-      setDetail(data.data);
-      setStatusUpdate(data.data.status);
-      setAssignMechanicIds(data.data.mechanicIds ?? (data.data.mechanicId ? [data.data.mechanicId] : []));
+    try {
+      const res = await fetch(`${API_URL}/repair-jobs/${id}`, { credentials: "include" });
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.success && data.data) {
+        setDetail(data.data);
+        setStatusUpdate(data.data.status);
+        setAssignMechanicIds(data.data.mechanicIds ?? (data.data.mechanicId ? [data.data.mechanicId] : []));
+      }
+    } catch {
+      // Keep the current detail view; callers surface their own errors.
     }
   }
 

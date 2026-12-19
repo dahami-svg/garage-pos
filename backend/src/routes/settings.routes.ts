@@ -5,6 +5,8 @@ import {
   updateSettingsHandler,
 } from "../controllers/settings.controller";
 import { requireAuth } from "../middleware/auth.middleware";
+import { requirePermission } from "../middleware/permission.middleware";
+import { SETTINGS_PERMISSION } from "../config/permissions";
 
 const router = Router();
 
@@ -12,7 +14,7 @@ const router = Router();
 // before the user has an authenticated session.
 router.get("/branding", getPublicBrandingHandler);
 
-router.use(requireAuth);
+router.use(requireAuth, requirePermission(SETTINGS_PERMISSION));
 
 router.get("/", getSettingsHandler);
 router.put("/", updateSettingsHandler);

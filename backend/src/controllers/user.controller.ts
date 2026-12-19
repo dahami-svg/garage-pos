@@ -1,7 +1,7 @@
 import type { RequestHandler } from "express";
 import { hash } from "bcryptjs";
 import { prisma } from "../config/prisma";
-import { displayDate, displayDateTime } from "../utils/http";
+import { displayDate, displayDateTime, parseId } from "../utils/http";
 
 class UserValidationError extends Error {
   status: number;
@@ -671,11 +671,21 @@ export const setUserStatus: RequestHandler = async (req, res) => {
 
 export const resetUserPassword: RequestHandler = async (req, res) => {
   try {
-    const id = BigInt(String(req.params.id));
+    const id = parseId(req.params.id);
+    if (!id) {
+      res.status(400).json({ success: false, message: "Invalid user id." });
+      return;
+    }
     const { newPassword } = req.body;
 
     if (!newPassword || newPassword.length < 8) {
       res.status(400).json({ success: false, message: "Password must be at least 8 characters." });
+      return;
+    }
+
+    const existing = await prisma.users.findUnique({ where: { id }, select: { id: true } });
+    if (!existing) {
+      res.status(404).json({ success: false, message: "User not found." });
       return;
     }
 

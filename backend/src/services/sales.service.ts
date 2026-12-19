@@ -72,7 +72,10 @@ export async function createSale(input: any, userId?: bigint) {
   const total = Math.max(0, Math.round((subtotal - discount) * 100) / 100);
   const paid = Math.min(total, Math.max(0, paidAmount));
   const balance = Math.round((total - paid) * 100) / 100;
-  const status = String(input.status ?? "COMPLETED").toUpperCase() === "DRAFT" ? "DRAFT" : "COMPLETED";
+  // The sales_sale_status enum only allows COMPLETED / CANCELLED. A sale is
+  // always completed on creation; cancellation is handled by cancelSale()
+  // (which restores stock). Accepting "DRAFT" here caused a Prisma enum error.
+  const status = "COMPLETED";
 
   return prisma.$transaction(async (tx) => {
     let customerId: bigint | null = null;
@@ -261,6 +264,9 @@ export async function recordSalePayment(id: bigint, input: any, userId?: bigint)
 
 export async function cancelSale(id: bigint, userId?: bigint) {
   return prisma.$transaction(async (tx) => {
+    // Lock the sale row so a concurrent payment cannot be recorded while the
+    // sale is being cancelled.
+    await tx.$queryRaw`SELECT id FROM sales WHERE id = ${id} FOR UPDATE`;
     const sale = await tx.sales.findUnique({ where: { id }, include: { sale_items: true } });
     if (!sale) throw new Error("Sale not found.");
     if (sale.sale_status === "CANCELLED") {
@@ -284,7 +290,18 @@ export async function cancelSale(id: bigint, userId?: bigint) {
         });
       }
     }
-    await tx.sales.update({ where: { id }, data: { sale_status: "CANCELLED" } });
+    // A cancelled sale must not remain as a collectible receivable. Reports
+    // already exclude cancelled invoices, so void any invoice created for this
+    // sale and clear the outstanding balance while keeping paid_amount as the
+    // historical record of money received.
+    await tx.invoices.updateMany({
+      where: { sale_id: id, invoice_status: { not: "CANCELLED" } },
+      data: { invoice_status: "CANCELLED", balance_amount: 0 },
+    });
+    await tx.sales.update({
+      where: { id },
+      data: { sale_status: "CANCELLED", balance_amount: 0 },
+    });
     const row = await tx.sales.findUnique({ where: { id }, include });
     return mapSale(row);
   });

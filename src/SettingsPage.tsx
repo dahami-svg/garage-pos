@@ -153,6 +153,13 @@ export default function SettingsPage({ notify }: { notify: (m: string) => void }
     setConfirmSave(true);
   };
   const finishSave = async () => {
+    const changingPassword = section === "Security Settings" && Boolean(newPassword);
+    if (changingPassword) {
+      notify("Password changes are not available from this screen. General settings were not saved.");
+      setConfirmSave(false);
+      return;
+    }
+
     try {
       const res = await fetch(`${API_URL}/settings`, {
         method: "PUT",
@@ -165,13 +172,16 @@ export default function SettingsPage({ notify }: { notify: (m: string) => void }
         notify(data?.message || (res.status === 413 ? "Logo file is too large. Please upload a smaller image." : "Failed to save settings to database."));
         return;
       }
+      const savedData = data?.data ?? config;
+      setConfig((current) => ({ ...current, ...savedData }));
+      setSaved((current) => ({ ...current, ...savedData }));
+      window.dispatchEvent(new Event("system-settings-updated"));
     } catch (error) {
       console.error("Save settings error:", error);
       notify("Failed to connect to backend server.");
       return;
     }
 
-    setSaved(config);
     setConfirmSave(false);
     setPasswordError("");
     setCurrentPassword("");
