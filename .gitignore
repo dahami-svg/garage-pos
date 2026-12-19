@@ -21,3 +21,4 @@ logs/
 /.opencode-skills/
 
 /generated/prisma
+/api/index.js

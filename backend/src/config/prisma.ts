@@ -1,5 +1,21 @@
 import "dotenv/config";
+import fs from "node:fs";
+import path from "node:path";
 import { PrismaClient } from "../../../generated/prisma/client";
+
+// On Vercel the Prisma client is bundled into api/index.js, so it cannot find
+// the query engine beside itself. Point Prisma at the generated engine file.
+if (process.env.VERCEL === "1" && !process.env.PRISMA_QUERY_ENGINE_LIBRARY) {
+  try {
+    const engineDir = path.join(process.cwd(), "generated/prisma");
+    const engine = fs
+      .readdirSync(engineDir)
+      .find((name) => name.includes("query_engine") && name.endsWith(".node"));
+    if (engine) process.env.PRISMA_QUERY_ENGINE_LIBRARY = path.join(engineDir, engine);
+  } catch {
+    // The engine path is a fallback; Prisma will report a clear error if missing.
+  }
+}
 
 const databaseUrl = process.env.DATABASE_URL;
 
