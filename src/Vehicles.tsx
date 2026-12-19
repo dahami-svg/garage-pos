@@ -485,7 +485,7 @@ export default function Vehicles({ notify }: { notify: (message: string) => void
               </Field>
               <Field label="Vehicle Type" required>
                 <Select value={formType} onChange={(e) => setFormType(e.target.value)}>
-                  {["Motorbike", "Three-Wheeler", "Car", "Van", "Lorry", "Other"].map((x) => (
+                  {["Car", "Van", "Lorry","jeep", "Other"].map((x) => (
                     <option key={x}>{x}</option>
                   ))}
                 </Select>

@@ -647,23 +647,33 @@ export async function getRepairJobOptions() {
     }).catch(() => {});
   }
 
+  const mechanicRoleFilter = [
+    { position: { contains: "mechanic" } },
+    { department: { contains: "mechanic" } },
+    { users: { user_roles: { some: { roles: { role_name: "Mechanic" } } } } },
+  ];
+
   const [customers, vehicles, activeMechanics, parts, vehicleTypes] = await Promise.all([
     prisma.customers.findMany({ orderBy: { full_name: "asc" } }),
     prisma.vehicles.findMany({
       include: { vehicle_types: true, customers: true },
       orderBy: { registration_number: "asc" },
     }),
-    prisma.employees.findMany({ where: { is_active: true }, orderBy: { full_name: "asc" } }),
+    prisma.employees.findMany({ where: { is_active: true, OR: mechanicRoleFilter }, orderBy: { full_name: "asc" } }),
     prisma.parts.findMany({ include: { part_stock: true }, where: { is_active: true }, orderBy: { part_name: "asc" } }),
     prisma.vehicle_types.findMany({ orderBy: { type_name: "asc" } }),
   ]);
 
-  // Fallback: if no active employees exist (e.g. all marked inactive), show all
-  // employees so the mechanic dropdown is still usable.
+  // Only mechanic-role/position employees should be assignable as mechanics.
+  // If none are marked active, fall back to inactive mechanic records (still
+  // mechanic-only) so existing assignments remain selectable.
   const mechanicRows =
     activeMechanics.length > 0
       ? activeMechanics
-      : await prisma.employees.findMany({ orderBy: { full_name: "asc" } });
+      : await prisma.employees.findMany({
+          where: { OR: mechanicRoleFilter },
+          orderBy: { full_name: "asc" },
+        });
 
   return {
     walkInCustomerId: walkIn.id.toString(),

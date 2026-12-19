@@ -1644,7 +1644,7 @@ export default function RepairJobs({
                 </Field>
                 <Field label="Vehicle Type">
                   <Select value={form.vehicleType} onChange={(value) => updateForm({ vehicleType: value })} disabled={editing || form.vehicleMode === "existing"}>
-                    {(options.vehicleTypes.length ? options.vehicleTypes : ["Car", "Van", "Lorry", "Motorbike", "Three-Wheeler", "Other"]).map((type) => (<option key={type} value={type}>{type}</option>))}
+                    {(options.vehicleTypes.length ? options.vehicleTypes : ["Car", "Van", "Lorry", "Other"]).map((type) => (<option key={type} value={type}>{type}</option>))}
                   </Select>
                 </Field>
                 <Field label="Make">
@@ -2185,7 +2185,7 @@ export default function RepairJobs({
                         >
                           {Array.from(
                             new Set(
-                              [...options.vehicleTypes, detail.type, "Car", "Van", "Lorry", "Motorbike", "Three-Wheeler", "Other"].filter(
+                              [...options.vehicleTypes, detail.type, "Car", "Van", "Lorry", "Other"].filter(
                                 (type): type is string => Boolean(type),
                               ),
                             ),
