@@ -2850,7 +2850,7 @@ async function nextCode2(tx, table, field, prefix) {
   const model = tx[table];
   const max = await model.aggregate({ _max: { id: true } });
   let n = Number(max?._max?.id ?? 0) + 1;
-  for (; ; ) {
+  for (; ;) {
     const code = `${prefix}-${String(n).padStart(4, "0")}`;
     const existing = await model.findUnique({ where: { [field]: code } });
     if (!existing) return code;
@@ -2975,7 +2975,7 @@ async function createPart(input, userId) {
   const code = codeInput || await (async () => {
     const max = await prisma.parts.aggregate({ _max: { id: true } });
     let n = Number(max?._max?.id ?? 0) + 1;
-    for (; ; ) {
+    for (; ;) {
       const c = `PRT-${String(n).padStart(4, "0")}`;
       const exists = await prisma.parts.findUnique({ where: { part_code: c } });
       if (!exists) return c;
@@ -3302,7 +3302,7 @@ function round22(n) {
 async function nextInvoiceCode(tx) {
   const max = await tx.invoices.aggregate({ _max: { id: true } });
   let n = Number(max?._max?.id ?? 0) + 1;
-  for (; ; ) {
+  for (; ;) {
     const code = `INV-${String(n).padStart(4, "0")}`;
     const existing = await tx.invoices.findUnique({ where: { invoice_code: code } });
     if (!existing) return code;
@@ -3859,7 +3859,7 @@ async function getPaymentsSummary() {
 async function nextPaymentCode(tx) {
   const max = await tx.payments.aggregate({ _max: { id: true } });
   let n = Number(max?._max?.id ?? 0) + 1;
-  for (; ; ) {
+  for (; ;) {
     const code = `PAY-${String(n).padStart(4, "0")}`;
     const existing = await tx.payments.findUnique({ where: { payment_code: code } });
     if (!existing) return code;
@@ -4560,10 +4560,12 @@ async function applyReceive(tx, purchaseId, userId, rackByKey) {
       rackNumber: rackByKey?.get(`${item.part_id.toString()}|${item.condition_type}`) ?? null
     });
     if (Number(item.unit_cost) > 0 || Number(item.selling_price) > 0) {
-      await tx.parts.update({ where: { id: item.part_id }, data: {
-        ...Number(item.unit_cost) > 0 ? { purchase_price: item.unit_cost } : {},
-        ...Number(item.selling_price) > 0 ? { selling_price: item.selling_price } : {}
-      } });
+      await tx.parts.update({
+        where: { id: item.part_id }, data: {
+          ...Number(item.unit_cost) > 0 ? { purchase_price: item.unit_cost } : {},
+          ...Number(item.selling_price) > 0 ? { selling_price: item.selling_price } : {}
+        }
+      });
     }
   }
   return { already: false };
@@ -8502,7 +8504,7 @@ async function getInvoiceForView(id) {
 async function nextInvoiceCode2(tx) {
   const max = await tx.invoices.aggregate({ _max: { id: true } });
   let n = Number(max?._max?.id ?? 0) + 1;
-  for (; ; ) {
+  for (; ;) {
     const code = `INV-${String(n).padStart(4, "0")}`;
     const existing = await tx.invoices.findUnique({ where: { invoice_code: code } });
     if (!existing) return code;
@@ -8512,7 +8514,7 @@ async function nextInvoiceCode2(tx) {
 async function nextPaymentCode2(tx) {
   const max = await tx.payments.aggregate({ _max: { id: true } });
   let n = Number(max?._max?.id ?? 0) + 1;
-  for (; ; ) {
+  for (; ;) {
     const code = `PAY-${String(n).padStart(4, "0")}`;
     const existing = await tx.payments.findUnique({ where: { payment_code: code } });
     if (!existing) return code;

@@ -307,6 +307,7 @@ export default function SalesInvoices({
   const [repairJobsLoaded, setRepairJobsLoaded] = useState(false);
   const [repairSearch, setRepairSearch] = useState("");
   const [busyJob, setBusyJob] = useState<string | null>(null);
+  const [draftJob, setDraftJob] = useState<RepairJobOption | null>(null);
 
   // Direct sales.
   const [customers, setCustomers] = useState<CustomerOption[]>([]);
@@ -559,6 +560,31 @@ export default function SalesInvoices({
     }
   }
 
+  function openRepairInvoiceEditor(invoice: Invoice, job?: RepairJobOption | null) {
+    setEditing(invoice);
+    setDraftJob(job ?? null);
+    const loadedDiscount = resolveDiscount(invoice.discount, invoiceSubtotal(invoice));
+    setEditorDiscountPercent(loadedDiscount.percent);
+    setEditorCustomDiscount(loadedDiscount.custom);
+    setEditorAdditional(invoice.additionalCharges);
+    setEditorNotes(invoice.notes);
+    setMode("invoice");
+  }
+
+  function discardDraftRepairInvoice() {
+    // The backend creates/syncs a repair invoice record when starting billing.
+    // If the user cancels before generating, keep the record but don't add it
+    // to the visible invoices register; they can resume from the repair-jobs list.
+    setEditing(null);
+    setDraftJob(null);
+    setEditorDiscountPercent(0);
+    setEditorCustomDiscount(0);
+    setEditorAdditional(0);
+    setEditorNotes("");
+    setMode("repair");
+    void loadRepairJobs();
+  }
+
   async function createRepairInvoice(job: RepairJobOption) {
     if (job.invoiceId) {
       await openInvoiceById(job.invoiceId);
@@ -579,16 +605,10 @@ export default function SalesInvoices({
         return;
       }
       const invoice = data.data as Invoice;
-      replaceInvoice(invoice);
-      setEditing(invoice);
-      const loadedDiscount = resolveDiscount(invoice.discount, invoiceSubtotal(invoice));
-      setEditorDiscountPercent(loadedDiscount.percent);
-      setEditorCustomDiscount(loadedDiscount.custom);
-      setEditorAdditional(invoice.additionalCharges);
-      setEditorNotes(invoice.notes);
-      setMode("invoice");
-      notify(`${invoice.id} created for ${job.id}`);
-      await loadRepairJobs();
+      // Open as a "repair invoice" draft first so the user can add discount /
+      // additional charges before generating the final invoice in the register.
+      openRepairInvoiceEditor(invoice, job);
+      notify(`Repair invoice ${invoice.id} prepared for ${job.id}. Review charges, then generate the invoice.`);
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (err) {
       console.error("Create repair invoice error:", err);
@@ -617,12 +637,19 @@ export default function SalesInvoices({
         notify(data.message || "Unable to save invoice adjustments.");
         return;
       }
-      replaceInvoice(data.data);
+      const saved = data.data as Invoice;
       if (openAfter) {
-        openDetails(data.data);
+        // "Generate" - publish to the invoices register and open details.
+        replaceInvoice(saved);
+        setDraftJob(null);
+        setEditing(saved);
+        await loadRepairJobs();
+        openDetails(saved);
+        notify(`${saved.id} generated successfully.`);
       } else {
-        setEditing(data.data);
-        notify("Invoice adjustments saved.");
+        // Save draft adjustments without adding to the register list.
+        setEditing(saved);
+        notify("Repair invoice draft saved.");
       }
     } catch {
       notify("Unable to reach the server.");
