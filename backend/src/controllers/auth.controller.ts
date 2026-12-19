@@ -16,7 +16,7 @@ function setSessionCookie(
 ) {
   res.cookie(getSessionCookieName(), token, {
     httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
+    secure: process.env.NODE_ENV === "production" || process.env.VERCEL === "1",
     sameSite: "lax",
     path: "/",
     expires: expiresAt,
@@ -268,7 +268,7 @@ export const logout: RequestHandler = async (req, res) => {
 
     res.clearCookie(getSessionCookieName(), {
       httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
+      secure: process.env.NODE_ENV === "production" || process.env.VERCEL === "1",
       sameSite: "lax",
       path: "/",
     });

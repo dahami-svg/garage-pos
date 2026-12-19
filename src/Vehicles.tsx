@@ -23,7 +23,7 @@ import {
   X,
 } from "lucide-react";
 
-const API_URL = "http://localhost:5000/api";
+import { API_URL } from "./api";
 
 type Vehicle = {
   numericId: string;

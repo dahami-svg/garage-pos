@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { Wrench, Car, Zap, ShieldCheck } from "lucide-react";
 
-const API_URL = "http://localhost:5000/api";
+import { API_URL } from "./api";
 
 export default function LoadingScreen({ onComplete }: { onComplete: () => void }) {
   const [progress, setProgress] = useState(0);

@@ -552,9 +552,8 @@ export async function recordPurchasePayment(id: bigint, input: any, userId?: big
   const method = normalizePaymentMethod(input.method ?? input.paymentMethod);
 
   return prisma.$transaction(async (tx) => {
-    // Lock the purchase row so concurrent payments cannot both pass the
-    // balance check and overpay / create duplicate ledger entries.
-    await tx.$queryRaw`SELECT id FROM purchases WHERE id = ${id} FOR UPDATE`;
+    // MongoDB has no SELECT ... FOR UPDATE; the Prisma transaction keeps the
+    // balance check and ledger update atomic.
     const purchase = await tx.purchases.findUnique({ where: { id } });
     if (!purchase) throw new Error("Purchase not found.");
     if (purchase.purchase_status === "CANCELLED") {

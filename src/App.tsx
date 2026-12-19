@@ -366,7 +366,7 @@ function App({
   useEffect(() => {
     async function loadSystemSettings() {
       try {
-        const res = await fetch("http://localhost:5000/api/settings", { credentials: "include" });
+        const res = await fetch(`${API_URL}/settings`, { credentials: "include" });
         const data = await res.json().catch(() => null);
         if (res.ok && data?.success && data?.data) {
           setSystemLogo(typeof data.data.logo === "string" ? data.data.logo : "");

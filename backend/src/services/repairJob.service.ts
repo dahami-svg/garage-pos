@@ -410,7 +410,7 @@ function mapDetail(row: any): RepairJobDetail {
 }
 import type { Prisma } from "../../../generated/prisma/client";
 
-type Tx = Prisma.TransactionClient;
+type Tx = Omit<typeof prisma, "$connect" | "$disconnect" | "$on" | "$transaction" | "$use" | "$extends">;
 
 async function nextCode(
   table: string,
@@ -903,7 +903,6 @@ export async function createRepairJob(input: CreateRepairJobInput): Promise<Repa
     if (mechanicIds.length > 0) {
       await tx.repair_job_mechanics.createMany({
         data: mechanicIds.map((employeeId) => ({ repair_job_id: job.id, employee_id: employeeId })),
-        skipDuplicates: true,
       });
     }
 
@@ -1153,7 +1152,17 @@ export async function updateRepairJob(id: bigint, input: UpdateRepairJobInput): 
       const ids = normalizeMechanicIds(input.mechanicIds ?? []);
       await tx.repair_job_mechanics.deleteMany({ where: { repair_job_id: id } });
       if (ids.length > 0) {
-        await tx.repair_job_mechanics.createMany({ data: ids.map((employeeId) => ({ repair_job_id: id, employee_id: employeeId })), skipDuplicates: true });
+        const existingMechanics = await tx.repair_job_mechanics.findMany({
+          where: { repair_job_id: id, employee_id: { in: ids } },
+          select: { employee_id: true },
+        });
+        const existingIds = new Set(existingMechanics.map((row) => row.employee_id));
+        const newIds = ids.filter((employeeId) => !existingIds.has(employeeId));
+        if (newIds.length > 0) {
+          await tx.repair_job_mechanics.createMany({
+            data: newIds.map((employeeId) => ({ repair_job_id: id, employee_id: employeeId })),
+          });
+        }
       }
     } else if (input.mechanicId !== undefined) {
       const single = toBigIntOrNull(input.mechanicId);

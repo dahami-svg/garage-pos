@@ -44,9 +44,8 @@ export async function syncRepairJobInvoice(
   userId?: bigint | null,
   options: { allowLocked?: boolean } = {},
 ) {
-  // Serialise invoice creation/sync for the same repair job so concurrent
-  // cashier actions cannot create duplicate invoices.
-  await tx.$queryRaw`SELECT id FROM repair_jobs WHERE id = ${repairJobId} FOR UPDATE`;
+  // MongoDB has no SELECT ... FOR UPDATE; rely on the Prisma transaction and
+  // the unique invoice_code constraint to prevent duplicate invoices.
 
   const job = await tx.repair_jobs.findUnique({
     where: { id: repairJobId },

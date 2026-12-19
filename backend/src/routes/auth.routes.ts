@@ -3,10 +3,12 @@ import { Router } from "express";
 import { rateLimit } from "express-rate-limit";
 import { login, logout, me } from "../controllers/auth.controller";
 import { requireAuth } from "../middleware/auth.middleware";
+import { MongoRateLimitStore } from "../config/mongoRateLimitStore";
 
 const router = Router();
 
 const loginLimiter = rateLimit({
+  store: new MongoRateLimitStore(),
   windowMs: 15 * 60 * 1000,
   limit: 10,
   standardHeaders: "draft-8",

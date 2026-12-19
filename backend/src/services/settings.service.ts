@@ -1,7 +1,10 @@
 import fs from "fs";
 import path from "path";
+import { prisma } from "../config/prisma";
 
-const SETTINGS_FILE = path.join(process.cwd(), "backend", "system-settings.json");
+const LEGACY_SETTINGS_FILE = path.join(process.cwd(), "backend", "system-settings.json");
+const COLLECTION = "system_settings";
+const DOCUMENT_ID = "global";
 
 const defaultSettings = {
   business: "Chamal Auto Parts (Pvt) Ltd",
@@ -35,16 +38,50 @@ const defaultSettings = {
   autoBackup: true,
 };
 
-export async function getSettings() {
+// Serverless filesystems are read-only and temporary, so settings live in
+// MongoDB. Return the old JSON file only when the database has no settings yet.
+function readLegacySettings(): Record<string, unknown> {
   try {
-    if (fs.existsSync(SETTINGS_FILE)) {
-      const data = fs.readFileSync(SETTINGS_FILE, "utf8");
-      return { ...defaultSettings, ...JSON.parse(data) };
+    if (fs.existsSync(LEGACY_SETTINGS_FILE)) {
+      return JSON.parse(fs.readFileSync(LEGACY_SETTINGS_FILE, "utf8"));
+    }
+  } catch (error) {
+    console.error("Error reading legacy settings file:", error);
+  }
+  return {};
+}
+
+// Prisma returns BSON values as extended JSON, e.g. { $numberInt: "8" }.
+function decodeValue(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(decodeValue);
+  if (value && typeof value === "object") {
+    const object = value as Record<string, unknown>;
+    if ("$numberInt" in object || "$numberDouble" in object || "$numberLong" in object || "$numberDecimal" in object) {
+      return Number(Object.values(object)[0]);
+    }
+    const decoded: Record<string, unknown> = {};
+    for (const [key, item] of Object.entries(object)) decoded[key] = decodeValue(item);
+    return decoded;
+  }
+  return value;
+}
+
+export async function getSettings(): Promise<Record<string, any>> {
+  try {
+    const result: any = await prisma.$runCommandRaw({
+      find: COLLECTION,
+      filter: { _id: DOCUMENT_ID },
+      limit: 1,
+    });
+    const document = result?.cursor?.firstBatch?.[0] as Record<string, unknown> | undefined;
+    if (document) {
+      const { _id, ...stored } = decodeValue(document) as Record<string, unknown>;
+      return { ...defaultSettings, ...stored };
     }
   } catch (error) {
     console.error("Error reading settings:", error);
   }
-  return defaultSettings;
+  return { ...defaultSettings, ...readLegacySettings() };
 }
 
 const SETTABLE_KEYS = new Set<string>([...Object.keys(defaultSettings), "logo"]);
@@ -54,7 +91,7 @@ export async function updateSettings(newSettings: Record<string, any>) {
     const current = await getSettings();
     const updated: Record<string, any> = { ...current };
     // Only known settings can be persisted. A raw body merge allowed callers
-    // to inject arbitrary keys/types into the settings file.
+    // to inject arbitrary keys/types into the settings document.
     for (const [key, value] of Object.entries(newSettings ?? {})) {
       if (!SETTABLE_KEYS.has(key) || value === undefined || value === null) continue;
       const defaultValue = (defaultSettings as Record<string, any>)[key];
@@ -67,7 +104,12 @@ export async function updateSettings(newSettings: Record<string, any>) {
         updated[key] = String(value);
       }
     }
-    fs.writeFileSync(SETTINGS_FILE, JSON.stringify(updated, null, 2), "utf8");
+    await prisma.$runCommandRaw({
+      update: COLLECTION,
+      updates: [
+        { q: { _id: DOCUMENT_ID }, u: { $set: updated }, upsert: true },
+      ],
+    });
     return updated;
   } catch (error) {
     console.error("Error saving settings:", error);

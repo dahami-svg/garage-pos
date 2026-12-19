@@ -25,15 +25,28 @@ const app = express();
 
 const PORT = Number(process.env.API_PORT || 5000);
 
+const extraAllowedOrigins = new Set(
+  (process.env.CORS_ORIGINS ?? "")
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean)
+);
+if (process.env.VERCEL_URL) extraAllowedOrigins.add(`https://${process.env.VERCEL_URL}`);
+
 // Security and request configuration
 app.use(helmet());
+
+// Vercel puts the visitor's real address in x-forwarded-for. Trust that header
+// so the login rate limiter keys on clients, not the platform proxy.
+app.set("trust proxy", 1);
 
 app.use(
   cors({
     origin: (origin, callback) => {
       if (
         !origin ||
-        /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)
+        /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin) ||
+        extraAllowedOrigins.has(origin)
       ) {
         callback(null, true);
       } else {
@@ -76,11 +89,11 @@ app.get("/", (_req, res) => {
 // Database health check
 app.get("/api/health", async (_req, res) => {
   try {
-    await prisma.$queryRaw`SELECT 1`;
+    await prisma.users.count();
 
     res.status(200).json({
       success: true,
-      message: "Backend and MySQL database are connected",
+      message: "Backend and MongoDB database are connected",
       database: "Connected",
     });
   } catch (error) {
@@ -94,6 +107,11 @@ app.get("/api/health", async (_req, res) => {
   }
 });
 
-app.listen(PORT, () => {
-  console.log(`CHAMAL AUTO PARTS API running at http://localhost:${PORT}`);
-});
+// Vercel imports this app directly as a function; it must not open a port.
+export default app;
+
+if (process.env.VERCEL !== "1") {
+  app.listen(PORT, () => {
+    console.log(`CHAMAL AUTO PARTS API running at http://localhost:${PORT}`);
+  });
+}

@@ -138,7 +138,6 @@ export async function createPart(input: any, userId?: bigint) {
         { part_id: part.id, condition_type: "BRAND_NEW", quantity: 0, rack_number: input.newRack ? String(input.newRack) : rackNo && condition === "BRAND_NEW" ? rackNo : null },
         { part_id: part.id, condition_type: "RECONDITIONED", quantity: 0, rack_number: input.reconRack ? String(input.reconRack) : rackNo && condition === "RECONDITIONED" ? rackNo : null },
       ],
-      skipDuplicates: true,
     });
 
     if (openingQty > 0 && condition) {

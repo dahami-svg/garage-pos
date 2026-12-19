@@ -7,7 +7,9 @@
  * throws a readable Error whenever the request fails.
  */
 
-export const API_URL = String(import.meta.env.VITE_API_URL ?? "http://localhost:5000/api").replace(/\/$/, "");
+// Same-origin by default: Vercel serves the frontend and /api from one project.
+// Vite proxies /api to the local backend during development.
+export const API_URL = String(import.meta.env.VITE_API_URL ?? "/api").replace(/\/$/, "");
 
 type RequestOptions = {
   method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";

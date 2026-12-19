@@ -505,9 +505,8 @@ export async function recordCustomerPayment(input: any, userId?: bigint | null) 
   const notes = String(input.notes ?? "").trim() || null;
 
   const paymentId = await prisma.$transaction(async (tx) => {
-    // Serialise payments against the same invoice so two cashiers cannot
-    // overpay it concurrently.
-    await tx.$queryRaw`SELECT id FROM invoices WHERE id = ${invoiceId} FOR UPDATE`;
+    // MongoDB has no SELECT ... FOR UPDATE; the Prisma transaction keeps the
+    // invoice balance check and ledger update atomic.
     const invoice = await tx.invoices.findUnique({ where: { id: invoiceId } });
     if (!invoice) throw new Error("Invoice not found.");
     if (invoice.invoice_status === "CANCELLED") {

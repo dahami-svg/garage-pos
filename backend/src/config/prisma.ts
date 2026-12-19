@@ -1,6 +1,4 @@
-
 import "dotenv/config";
-import { PrismaMariaDb } from "@prisma/adapter-mariadb";
 import { PrismaClient } from "../../../generated/prisma/client";
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -8,16 +6,67 @@ const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) {
   throw new Error("DATABASE_URL is missing from the .env file");
 }
+if (!/^mongodb(\+srv)?:\/\//.test(databaseUrl)) {
+  throw new Error("DATABASE_URL must be a MongoDB connection string (mongodb:// or mongodb+srv://)");
+}
 
-const parsedUrl = new URL(databaseUrl);
+// MongoDB has no autoincrement(). Numeric IDs are kept so the REST API and all
+// existing id parsing code keep working exactly as before.
+const rawPrisma = new PrismaClient();
 
-const adapter = new PrismaMariaDb({
-  host: parsedUrl.hostname,
-  port: Number(parsedUrl.port || 3306),
-  user: decodeURIComponent(parsedUrl.username),
-  password: decodeURIComponent(parsedUrl.password),
-  database: parsedUrl.pathname.replace(/^\/+/, ""),
-  connectionLimit: 5,
+async function nextId(model: string): Promise<bigint> {
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    const sequence = await rawPrisma.id_sequences.findUnique({ where: { name: model } });
+    if (sequence) {
+      const updated = await rawPrisma.id_sequences.update({
+        where: { name: model },
+        data: { next_value: { increment: 1n } },
+      });
+      return updated.next_value - 1n;
+    }
+
+    const max = await (rawPrisma as any)[model].aggregate({ _max: { id: true } });
+    const next = BigInt(max?._max?.id ?? 0) + 1n;
+    try {
+      await rawPrisma.id_sequences.create({
+        data: { name: model, next_value: next + 1n },
+      });
+      return next;
+    } catch {
+      // Another request created the sequence first; retry on the next loop.
+    }
+  }
+  throw new Error(`Could not allocate an ID for ${model}`);
+}
+
+export const prisma = rawPrisma.$extends({
+  query: {
+    $allModels: {
+      async create({ model, args, query }) {
+        const data = args.data as Record<string, unknown>;
+        if (data && typeof data === "object" && !("id" in data)) {
+          args.data = { ...data, id: await nextId(model) } as typeof args.data;
+        }
+        return query(args);
+      },
+      async createMany({ model, args, query }) {
+        const rows = Array.isArray(args.data) ? args.data : [args.data];
+        args.data = (await Promise.all(
+          rows.map(async (row: any) =>
+            row && typeof row === "object" && !("id" in row)
+              ? { ...row, id: await nextId(model) }
+              : row
+          )
+        )) as typeof args.data;
+        return query(args);
+      },
+      async upsert({ model, args, query }) {
+        const create = args.create as Record<string, unknown>;
+        if (create && typeof create === "object" && !("id" in create)) {
+          args.create = { ...create, id: await nextId(model) } as typeof args.create;
+        }
+        return query(args);
+      },
+    },
+  },
 });
-
-export const prisma = new PrismaClient({ adapter });

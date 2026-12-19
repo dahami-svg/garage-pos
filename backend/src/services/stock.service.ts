@@ -12,7 +12,7 @@ export type MovementType =
   | "PURCHASE_RETURN"
   | "SALE_RETURN";
 
-type Tx = Prisma.TransactionClient;
+type Tx = Omit<typeof prisma, "$connect" | "$disconnect" | "$on" | "$transaction" | "$use" | "$extends">;
 
 export function toCondition(value: unknown): Condition {
   const raw = String(value ?? "").trim().toUpperCase().replace(/[\s-]+/g, "_");
@@ -111,10 +111,13 @@ export async function applyStockDelta(opts: {
   }
   if (!row) throw new Error("Unable to load stock row.");
 
-  const locked = await tx.$queryRaw<Array<{ id: bigint | number; quantity: number }>>`
-    SELECT id, quantity FROM part_stock WHERE id = ${row.id} FOR UPDATE
-  `;
-  const current = Number(locked?.[0]?.quantity ?? row.quantity);
+  // MongoDB has no SELECT ... FOR UPDATE; the surrounding Prisma transaction
+  // provides atomicity for this read-modify-write sequence.
+  const locked = await tx.part_stock.findUnique({
+    where: { id: row.id },
+    select: { quantity: true },
+  });
+  const current = Number(locked?.quantity ?? row.quantity);
   const next = current + delta;
   if (next < 0) {
     const part = await tx.parts.findUnique({ where: { id: partId }, select: { part_code: true, part_name: true } });

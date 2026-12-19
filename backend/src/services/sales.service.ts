@@ -184,7 +184,6 @@ export async function recordSalePayment(id: bigint, input: any, userId?: bigint)
   if (amount <= 0) throw new Error("Payment amount must be greater than zero.");
 
   return prisma.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT id FROM sales WHERE id = ${id} FOR UPDATE`;
     const sale = await tx.sales.findUnique({ where: { id }, include: { invoices: true } });
     if (!sale) throw new Error("Sale not found.");
     if (sale.sale_status === "CANCELLED") {
@@ -264,9 +263,8 @@ export async function recordSalePayment(id: bigint, input: any, userId?: bigint)
 
 export async function cancelSale(id: bigint, userId?: bigint) {
   return prisma.$transaction(async (tx) => {
-    // Lock the sale row so a concurrent payment cannot be recorded while the
-    // sale is being cancelled.
-    await tx.$queryRaw`SELECT id FROM sales WHERE id = ${id} FOR UPDATE`;
+    // MongoDB has no SELECT ... FOR UPDATE; the Prisma transaction keeps the
+    // cancellation and payment checks atomic.
     const sale = await tx.sales.findUnique({ where: { id }, include: { sale_items: true } });
     if (!sale) throw new Error("Sale not found.");
     if (sale.sale_status === "CANCELLED") {

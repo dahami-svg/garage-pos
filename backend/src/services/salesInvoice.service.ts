@@ -302,7 +302,6 @@ export async function updateInvoice(
     );
   } else {
     await prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT id FROM invoices WHERE id = ${id} FOR UPDATE`;
       const invoice = await tx.invoices.findUnique({ where: { id } });
       if (!invoice) throw new Error("Invoice not found.");
       if (invoice.invoice_status === "CANCELLED") {
@@ -364,7 +363,6 @@ export async function recordInvoicePayment(
   userId?: bigint | null,
 ): Promise<InvoiceView> {
   await prisma.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT id FROM invoices WHERE id = ${id} FOR UPDATE`;
     const invoice = await tx.invoices.findUnique({ where: { id } });
     if (!invoice) throw new Error("Invoice not found.");
     if (invoice.invoice_status === "CANCELLED") {

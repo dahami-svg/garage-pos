@@ -30,7 +30,7 @@ import {
 import { formatDisplayDate } from "./dateFormat";
 import { DateInput } from "./DateInput";
 
-const API_URL = "http://localhost:5000/api";
+import { API_URL } from "./api";
 
 type InvoiceStatus = "PAID" | "PARTIAL" | "UNPAID" | "CANCELLED";
 type Mode = "list" | "repair" | "direct" | "invoice" | "details";

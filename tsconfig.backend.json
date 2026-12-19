@@ -14,9 +14,9 @@
     "noFallthroughCasesInSwitch": true
   },
   "include": [
+    "api/**/*.ts",
     "backend/src/**/*.ts",
     "backend/scripts/**/*.ts",
-    "prisma/seed.ts",
-    "prisma7.config.ts"
+    "prisma.config.ts"
   ]
 }

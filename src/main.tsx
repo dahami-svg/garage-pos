@@ -18,7 +18,7 @@ export type AuthUser = {
   permissions: string[];
 };
 
-const API_URL = "http://localhost:5000/api";
+import { API_URL } from "./api";
 
 async function fetchCurrentUser(): Promise<AuthUser | null> {
   const response = await fetch(`${API_URL}/auth/me`, {

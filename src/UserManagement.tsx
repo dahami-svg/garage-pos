@@ -46,7 +46,7 @@ type AppUser = {
 };
 type Mode = "list" | "form" | "details";
 
-const API_URL = "http://localhost:5000/api";
+import { API_URL } from "./api";
 const modulePermissionKeys = MODULE_PERMISSIONS;
 const permissionNames = Object.keys(modulePermissionKeys);
 const roleDefaults: Record<Role, string[]> = {
