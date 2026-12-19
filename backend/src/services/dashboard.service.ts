@@ -231,6 +231,7 @@ export async function getDashboard(): Promise<DashboardPayload> {
     recentJobRows,
     partRows,
     recentInvoiceRows,
+    customers,
   ] = await Promise.all([
     // Invoice totals over the widest chart window; also used for today's
     // revenue and the daily/weekly/monthly buckets.
@@ -279,12 +280,18 @@ export async function getDashboard(): Promise<DashboardPayload> {
       include: { part_stock: true },
       orderBy: { part_name: "asc" },
     }),
+    // Do not include customers: imported invoices can reference deleted
+    // customers and MongoDB Prisma throws on an inconsistent required relation.
     prisma.invoices.findMany({
       orderBy: { invoice_date: "desc" },
       take: 6,
-      include: { customers: { select: { full_name: true } } },
     }),
+    prisma.customers.findMany({ select: { id: true, full_name: true } }),
   ]);
+
+  const dashboardCustomerNames = new Map(
+    customers.map((c) => [c.id.toString(), c.full_name]),
+  );
 
   /* -------------------------------- revenue ------------------------------- */
 
@@ -427,7 +434,7 @@ export async function getDashboard(): Promise<DashboardPayload> {
     id: invoice.invoice_code,
     numericId: invoice.id.toString(),
     invoice: invoice.invoice_code,
-    customer: (invoice as any).customers?.full_name ?? "Walk-in Customer",
+    customer: dashboardCustomerNames.get(invoice.customer_id?.toString()) ?? "Walk-in Customer",
     date: displayDate(invoice.invoice_date),
     amount: money(invoice.total_amount),
     paid: money(invoice.paid_amount),

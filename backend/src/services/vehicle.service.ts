@@ -2,7 +2,8 @@
 import { displayDate, isoString, nextCode } from "../utils/http";
 
 const vehicleInclude = {
-  customers: true,
+  // Do not include customers: imported data contains vehicles whose customer
+  // was deleted, and MongoDB Prisma throws on an inconsistent required relation.
   vehicle_types: true,
   _count: { select: { repair_jobs: true } },
   repair_jobs: {
@@ -32,16 +33,17 @@ export type VehicleView = {
   createdAt: string;
 };
 
-function mapVehicle(row: any): VehicleView {
+function mapVehicle(row: any, customerMap?: Map<string, any>): VehicleView {
   const lastJob = row.repair_jobs?.[0];
   const lastDate = lastJob?.created_at ?? row.created_at;
+  const customer = customerMap?.get(row.customer_id?.toString()) ?? row.customers;
   return {
     numericId: row.id.toString(),
     id: row.vehicle_code,
     reg: row.registration_number,
     customerId: row.customer_id?.toString() ?? "",
-    customer: row.customers?.full_name ?? "",
-    phone: row.customers?.phone ?? "",
+    customer: customer?.full_name ?? "",
+    phone: customer?.phone ?? "",
     type: row.vehicle_types?.type_name ?? "Vehicle",
     brand: row.make ?? "",
     model: row.model ?? "",
@@ -57,16 +59,24 @@ function mapVehicle(row: any): VehicleView {
 }
 
 export async function listVehicles(): Promise<VehicleView[]> {
-  const rows = await prisma.vehicles.findMany({
-    include: vehicleInclude,
-    orderBy: { created_at: "desc" },
-  });
-  return rows.map(mapVehicle);
+  const [rows, customers] = await Promise.all([
+    prisma.vehicles.findMany({
+      include: vehicleInclude,
+      orderBy: { created_at: "desc" },
+    }),
+    prisma.customers.findMany({ select: { id: true, full_name: true, phone: true } }),
+  ]);
+  const customerMap = new Map(customers.map((c) => [c.id.toString(), c]));
+  return rows.map((r) => mapVehicle(r, customerMap));
 }
 
 export async function getVehicle(id: bigint): Promise<VehicleView | null> {
-  const row = await prisma.vehicles.findUnique({ where: { id }, include: vehicleInclude });
-  return row ? mapVehicle(row) : null;
+  const [row, customers] = await Promise.all([
+    prisma.vehicles.findUnique({ where: { id }, include: vehicleInclude }),
+    prisma.customers.findMany({ select: { id: true, full_name: true, phone: true } }),
+  ]);
+  const customerMap = new Map(customers.map((c) => [c.id.toString(), c]));
+  return row ? mapVehicle(row, customerMap) : null;
 }
 
 export type VehicleInput = {

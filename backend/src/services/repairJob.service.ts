@@ -648,21 +648,23 @@ export async function getRepairJobOptions() {
   }
 
   const mechanicRoleFilter = [
-    { position: { contains: "mechanic" } },
-    { department: { contains: "mechanic" } },
+    { position: { contains: "mechanic", mode: "insensitive" as const } },
+    { department: { contains: "mechanic", mode: "insensitive" as const } },
     { users: { user_roles: { some: { roles: { role_name: "Mechanic" } } } } },
   ];
 
   const [customers, vehicles, activeMechanics, parts, vehicleTypes] = await Promise.all([
     prisma.customers.findMany({ orderBy: { full_name: "asc" } }),
-    prisma.vehicles.findMany({
-      include: { vehicle_types: true, customers: true },
-      orderBy: { registration_number: "asc" },
-    }),
+    // Do not include relations here: a vehicle can reference a customer or type
+    // that no longer exists, which makes Prisma's include throw. Join in memory.
+    prisma.vehicles.findMany({ orderBy: { registration_number: "asc" } }),
     prisma.employees.findMany({ where: { is_active: true, OR: mechanicRoleFilter }, orderBy: { full_name: "asc" } }),
     prisma.parts.findMany({ include: { part_stock: true }, where: { is_active: true }, orderBy: { part_name: "asc" } }),
     prisma.vehicle_types.findMany({ orderBy: { type_name: "asc" } }),
   ]);
+
+  const customerNameById = new Map(customers.map((c) => [c.id.toString(), c.full_name]));
+  const vehicleTypeNameById = new Map(vehicleTypes.map((t) => [t.id.toString(), t.type_name]));
 
   // Only mechanic-role/position employees should be assignable as mechanics.
   // If none are marked active, fall back to inactive mechanic records (still
@@ -678,7 +680,7 @@ export async function getRepairJobOptions() {
   return {
     walkInCustomerId: walkIn.id.toString(),
     customers: customers.map((c) => ({ id: c.id.toString(), name: c.full_name, phone: c.phone, email: c.email ?? "", address: c.address ?? "" })),
-    vehicles: vehicles.map((v) => ({ id: v.id.toString(), reg: v.registration_number, model: v.model ?? "", make: v.make ?? "", type: v.vehicle_types?.type_name ?? "Vehicle", customerId: v.customer_id.toString(), customerName: v.customers?.full_name ?? "" })),
+    vehicles: vehicles.map((v) => ({ id: v.id.toString(), reg: v.registration_number, model: v.model ?? "", make: v.make ?? "", type: vehicleTypeNameById.get(v.vehicle_type_id.toString()) ?? "Vehicle", customerId: v.customer_id.toString(), customerName: customerNameById.get(v.customer_id.toString()) ?? "" })),
     mechanics: mechanicRows.map((m) => ({ id: m.id.toString(), name: m.full_name, designation: m.position ?? (m as any).department ?? "" })),
     parts: parts.map((p) => {
       const stocks = (p as any).part_stock ?? [];

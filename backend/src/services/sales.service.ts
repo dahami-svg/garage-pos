@@ -8,18 +8,19 @@ function round2(value: number) {
 }
 
 const include = {
-  customers: true,
+  // Do not include customers: some imported sales reference deleted customers.
   sale_items: { include: { parts: { include: { part_stock: true } } } },
 } as const;
 
-function mapSale(row: any) {
+function mapSale(row: any, customerMap?: Map<string, any>) {
+  const customer = customerMap?.get(row.customer_id?.toString()) ?? row.customers;
   return {
     numericId: row.id.toString(),
     id: row.sale_code,
     code: row.sale_code,
     customerId: row.customer_id ? row.customer_id.toString() : null,
-    customer: row.customers?.full_name ?? "Walk-in Customer",
-    phone: row.customers?.phone ?? "",
+    customer: customer?.full_name ?? "Walk-in Customer",
+    phone: customer?.phone ?? "",
     date: row.sale_date?.toISOString().slice(0, 10) ?? "",
     subtotal: Number(row.subtotal ?? 0),
     discount: Number(row.discount ?? 0),
@@ -54,14 +55,25 @@ function normalizeItems(items: any[]) {
   });
 }
 
+async function customerMap() {
+  const customers = await prisma.customers.findMany({ select: { id: true, full_name: true, phone: true } });
+  return new Map(customers.map((c) => [c.id.toString(), c]));
+}
+
 export async function listSales() {
-  const rows = await prisma.sales.findMany({ include, orderBy: [{ sale_date: "desc" }, { id: "desc" }] });
-  return rows.map(mapSale);
+  const [rows, customers] = await Promise.all([
+    prisma.sales.findMany({ include, orderBy: [{ sale_date: "desc" }, { id: "desc" }] }),
+    customerMap(),
+  ]);
+  return rows.map((r) => mapSale(r, customers));
 }
 
 export async function getSaleById(id: bigint) {
-  const row = await prisma.sales.findUnique({ where: { id }, include });
-  return row ? mapSale(row) : null;
+  const [row, customers] = await Promise.all([
+    prisma.sales.findUnique({ where: { id }, include }),
+    customerMap(),
+  ]);
+  return row ? mapSale(row, customers) : null;
 }
 
 export async function createSale(input: any, userId?: bigint) {

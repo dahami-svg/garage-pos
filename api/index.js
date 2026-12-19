@@ -2029,7 +2029,8 @@ async function getDashboard() {
     dueToday,
     recentJobRows,
     partRows,
-    recentInvoiceRows
+    recentInvoiceRows,
+    customers
   ] = await Promise.all([
     // Invoice totals over the widest chart window; also used for today's
     // revenue and the daily/weekly/monthly buckets.
@@ -2078,12 +2079,17 @@ async function getDashboard() {
       include: { part_stock: true },
       orderBy: { part_name: "asc" }
     }),
+    // Do not include customers: imported invoices can reference deleted
+    // customers and MongoDB Prisma throws on an inconsistent required relation.
     prisma.invoices.findMany({
       orderBy: { invoice_date: "desc" },
-      take: 6,
-      include: { customers: { select: { full_name: true } } }
-    })
+      take: 6
+    }),
+    prisma.customers.findMany({ select: { id: true, full_name: true } })
   ]);
+  const dashboardCustomerNames = new Map(
+    customers.map((c) => [c.id.toString(), c.full_name])
+  );
   const revenue = {
     Daily: { labels: [], values: [], total: 0 },
     Weekly: { labels: [], values: [], total: 0 },
@@ -2190,7 +2196,7 @@ async function getDashboard() {
     id: invoice.invoice_code,
     numericId: invoice.id.toString(),
     invoice: invoice.invoice_code,
-    customer: invoice.customers?.full_name ?? "Walk-in Customer",
+    customer: dashboardCustomerNames.get(invoice.customer_id?.toString()) ?? "Walk-in Customer",
     date: displayDate(invoice.invoice_date),
     amount: money(invoice.total_amount),
     paid: money(invoice.paid_amount),
@@ -5379,20 +5385,21 @@ async function getRepairJobOptions() {
     });
   }
   const mechanicRoleFilter = [
-    { position: { contains: "mechanic" } },
-    { department: { contains: "mechanic" } },
+    { position: { contains: "mechanic", mode: "insensitive" } },
+    { department: { contains: "mechanic", mode: "insensitive" } },
     { users: { user_roles: { some: { roles: { role_name: "Mechanic" } } } } }
   ];
   const [customers, vehicles, activeMechanics, parts, vehicleTypes] = await Promise.all([
     prisma.customers.findMany({ orderBy: { full_name: "asc" } }),
-    prisma.vehicles.findMany({
-      include: { vehicle_types: true, customers: true },
-      orderBy: { registration_number: "asc" }
-    }),
+    // Do not include relations here: a vehicle can reference a customer or type
+    // that no longer exists, which makes Prisma's include throw. Join in memory.
+    prisma.vehicles.findMany({ orderBy: { registration_number: "asc" } }),
     prisma.employees.findMany({ where: { is_active: true, OR: mechanicRoleFilter }, orderBy: { full_name: "asc" } }),
     prisma.parts.findMany({ include: { part_stock: true }, where: { is_active: true }, orderBy: { part_name: "asc" } }),
     prisma.vehicle_types.findMany({ orderBy: { type_name: "asc" } })
   ]);
+  const customerNameById = new Map(customers.map((c) => [c.id.toString(), c.full_name]));
+  const vehicleTypeNameById = new Map(vehicleTypes.map((t) => [t.id.toString(), t.type_name]));
   const mechanicRows = activeMechanics.length > 0 ? activeMechanics : await prisma.employees.findMany({
     where: { OR: mechanicRoleFilter },
     orderBy: { full_name: "asc" }
@@ -5400,7 +5407,7 @@ async function getRepairJobOptions() {
   return {
     walkInCustomerId: walkIn.id.toString(),
     customers: customers.map((c) => ({ id: c.id.toString(), name: c.full_name, phone: c.phone, email: c.email ?? "", address: c.address ?? "" })),
-    vehicles: vehicles.map((v) => ({ id: v.id.toString(), reg: v.registration_number, model: v.model ?? "", make: v.make ?? "", type: v.vehicle_types?.type_name ?? "Vehicle", customerId: v.customer_id.toString(), customerName: v.customers?.full_name ?? "" })),
+    vehicles: vehicles.map((v) => ({ id: v.id.toString(), reg: v.registration_number, model: v.model ?? "", make: v.make ?? "", type: vehicleTypeNameById.get(v.vehicle_type_id.toString()) ?? "Vehicle", customerId: v.customer_id.toString(), customerName: customerNameById.get(v.customer_id.toString()) ?? "" })),
     mechanics: mechanicRows.map((m) => ({ id: m.id.toString(), name: m.full_name, designation: m.position ?? m.department ?? "" })),
     parts: parts.map((p) => {
       const stocks = p.part_stock ?? [];
@@ -8756,17 +8763,18 @@ function round28(value) {
   return Math.round((value + Number.EPSILON) * 100) / 100;
 }
 var include4 = {
-  customers: true,
+  // Do not include customers: some imported sales reference deleted customers.
   sale_items: { include: { parts: { include: { part_stock: true } } } }
 };
-function mapSale(row) {
+function mapSale(row, customerMap2) {
+  const customer = customerMap2?.get(row.customer_id?.toString()) ?? row.customers;
   return {
     numericId: row.id.toString(),
     id: row.sale_code,
     code: row.sale_code,
     customerId: row.customer_id ? row.customer_id.toString() : null,
-    customer: row.customers?.full_name ?? "Walk-in Customer",
-    phone: row.customers?.phone ?? "",
+    customer: customer?.full_name ?? "Walk-in Customer",
+    phone: customer?.phone ?? "",
     date: row.sale_date?.toISOString().slice(0, 10) ?? "",
     subtotal: Number(row.subtotal ?? 0),
     discount: Number(row.discount ?? 0),
@@ -8798,13 +8806,23 @@ function normalizeItems2(items) {
     return { partId, condition, quantity, unitPrice, subtotal: Math.round(quantity * unitPrice * 100) / 100 };
   });
 }
+async function customerMap() {
+  const customers = await prisma.customers.findMany({ select: { id: true, full_name: true, phone: true } });
+  return new Map(customers.map((c) => [c.id.toString(), c]));
+}
 async function listSales() {
-  const rows = await prisma.sales.findMany({ include: include4, orderBy: [{ sale_date: "desc" }, { id: "desc" }] });
-  return rows.map(mapSale);
+  const [rows, customers] = await Promise.all([
+    prisma.sales.findMany({ include: include4, orderBy: [{ sale_date: "desc" }, { id: "desc" }] }),
+    customerMap()
+  ]);
+  return rows.map((r) => mapSale(r, customers));
 }
 async function getSaleById(id) {
-  const row = await prisma.sales.findUnique({ where: { id }, include: include4 });
-  return row ? mapSale(row) : null;
+  const [row, customers] = await Promise.all([
+    prisma.sales.findUnique({ where: { id }, include: include4 }),
+    customerMap()
+  ]);
+  return row ? mapSale(row, customers) : null;
 }
 async function createSale(input, userId) {
   const items = normalizeItems2(input.items ?? []);
@@ -9951,7 +9969,8 @@ import { Router as Router16 } from "express";
 
 // backend/src/services/vehicle.service.ts
 var vehicleInclude = {
-  customers: true,
+  // Do not include customers: imported data contains vehicles whose customer
+  // was deleted, and MongoDB Prisma throws on an inconsistent required relation.
   vehicle_types: true,
   _count: { select: { repair_jobs: true } },
   repair_jobs: {
@@ -9960,16 +9979,17 @@ var vehicleInclude = {
     select: { created_at: true }
   }
 };
-function mapVehicle(row) {
+function mapVehicle(row, customerMap2) {
   const lastJob = row.repair_jobs?.[0];
   const lastDate = lastJob?.created_at ?? row.created_at;
+  const customer = customerMap2?.get(row.customer_id?.toString()) ?? row.customers;
   return {
     numericId: row.id.toString(),
     id: row.vehicle_code,
     reg: row.registration_number,
     customerId: row.customer_id?.toString() ?? "",
-    customer: row.customers?.full_name ?? "",
-    phone: row.customers?.phone ?? "",
+    customer: customer?.full_name ?? "",
+    phone: customer?.phone ?? "",
     type: row.vehicle_types?.type_name ?? "Vehicle",
     brand: row.make ?? "",
     model: row.model ?? "",
@@ -9984,15 +10004,23 @@ function mapVehicle(row) {
   };
 }
 async function listVehicles() {
-  const rows = await prisma.vehicles.findMany({
-    include: vehicleInclude,
-    orderBy: { created_at: "desc" }
-  });
-  return rows.map(mapVehicle);
+  const [rows, customers] = await Promise.all([
+    prisma.vehicles.findMany({
+      include: vehicleInclude,
+      orderBy: { created_at: "desc" }
+    }),
+    prisma.customers.findMany({ select: { id: true, full_name: true, phone: true } })
+  ]);
+  const customerMap2 = new Map(customers.map((c) => [c.id.toString(), c]));
+  return rows.map((r) => mapVehicle(r, customerMap2));
 }
 async function getVehicle(id) {
-  const row = await prisma.vehicles.findUnique({ where: { id }, include: vehicleInclude });
-  return row ? mapVehicle(row) : null;
+  const [row, customers] = await Promise.all([
+    prisma.vehicles.findUnique({ where: { id }, include: vehicleInclude }),
+    prisma.customers.findMany({ select: { id: true, full_name: true, phone: true } })
+  ]);
+  const customerMap2 = new Map(customers.map((c) => [c.id.toString(), c]));
+  return row ? mapVehicle(row, customerMap2) : null;
 }
 async function resolveCustomerId(value) {
   const raw2 = String(value ?? "").trim();
