@@ -10283,7 +10283,8 @@ app.get("/api/health", async (_req, res) => {
     res.status(200).json({
       success: true,
       message: "Backend and MongoDB database are connected",
-      database: "Connected"
+      database: "Connected",
+      txTimeout: 2e4
     });
   } catch (error) {
     console.error("Database health check failed:", error);
