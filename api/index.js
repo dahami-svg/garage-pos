@@ -4596,18 +4596,19 @@ async function createPurchase(input, userId) {
         payment_status: t.paymentStatus,
         purchase_status: status,
         notes: String(input.notes ?? "").trim() || null,
-        created_by: userId ?? null,
-        purchase_items: {
-          create: items.map((it) => ({
-            part_id: it.partId,
-            condition_type: it.condition,
-            quantity: it.quantity,
-            unit_cost: it.unitCost,
-            selling_price: it.sellingPrice,
-            subtotal: it.subtotal
-          }))
-        }
+        created_by: userId ?? null
       }
+    });
+    await tx.purchase_items.createMany({
+      data: items.map((it) => ({
+        purchase_id: purchase.id,
+        part_id: it.partId,
+        condition_type: it.condition,
+        quantity: it.quantity,
+        unit_cost: it.unitCost,
+        selling_price: it.sellingPrice,
+        subtotal: it.subtotal
+      }))
     });
     if (receiveNow) {
       const rackByKey = /* @__PURE__ */ new Map();
@@ -4771,9 +4772,19 @@ async function updatePurchase(id, input, userId) {
         balance_amount: effectiveBalance,
         payment_status: effectivePaymentStatus,
         notes: String(input.notes ?? "").trim() || null,
-        updated_at: /* @__PURE__ */ new Date(),
-        purchase_items: { create: items.map((it) => ({ part_id: it.partId, condition_type: it.condition, quantity: it.quantity, unit_cost: it.unitCost, selling_price: it.sellingPrice, subtotal: it.subtotal })) }
+        updated_at: /* @__PURE__ */ new Date()
       }
+    });
+    await tx.purchase_items.createMany({
+      data: items.map((it) => ({
+        purchase_id: id,
+        part_id: it.partId,
+        condition_type: it.condition,
+        quantity: it.quantity,
+        unit_cost: it.unitCost,
+        selling_price: it.sellingPrice,
+        subtotal: it.subtotal
+      }))
     });
     const shouldReceive = !wasReceived && (desiredStatus === "RECEIVED" || Boolean(input.receiveNow));
     if (shouldReceive) {
