@@ -139,6 +139,68 @@ async function nextId(model) {
   }
   throw new Error(`Could not allocate an ID for ${model}`);
 }
+function isModel(name) {
+  return typeof rawPrisma[name]?.create === "function";
+}
+async function ensureIds(model, row) {
+  if (!row || typeof row !== "object" || Array.isArray(row)) return row;
+  let out = row;
+  if (!("id" in out) && isModel(model)) {
+    out = { ...out, id: await nextId(model) };
+  }
+  for (const [key, value] of Object.entries(out)) {
+    if (!value || typeof value !== "object") continue;
+    const v = value;
+    const nestedModel = isModel(key) ? key : null;
+    if (nestedModel && v.create !== void 0) {
+      if (Array.isArray(v.create)) {
+        v.create = await Promise.all(v.create.map((r) => ensureIds(nestedModel, r)));
+      } else if (v.create && typeof v.create === "object") {
+        v.create = await ensureIds(nestedModel, v.create);
+      }
+    }
+    if (nestedModel && v.createMany?.data !== void 0) {
+      const rows = Array.isArray(v.createMany.data) ? v.createMany.data : [v.createMany.data];
+      v.createMany.data = await Promise.all(rows.map((r) => ensureIds(nestedModel, r)));
+    }
+    if (nestedModel && v.connectOrCreate !== void 0) {
+      const items = Array.isArray(v.connectOrCreate) ? v.connectOrCreate : [v.connectOrCreate];
+      const mapped = await Promise.all(
+        items.map(async (it) => ({ ...it, create: await ensureIds(nestedModel, it.create) }))
+      );
+      v.connectOrCreate = Array.isArray(v.connectOrCreate) ? mapped : mapped[0];
+    }
+  }
+  return out;
+}
+async function ensureIdsInData(data) {
+  if (!data || typeof data !== "object") return data;
+  const out = Array.isArray(data) ? [...data] : { ...data };
+  for (const [key, value] of Object.entries(out)) {
+    if (!value || typeof value !== "object") continue;
+    const v = value;
+    const nestedModel = isModel(key) ? key : null;
+    if (nestedModel && v.create !== void 0) {
+      if (Array.isArray(v.create)) {
+        v.create = await Promise.all(v.create.map((r) => ensureIds(nestedModel, r)));
+      } else if (v.create && typeof v.create === "object") {
+        v.create = await ensureIds(nestedModel, v.create);
+      }
+    }
+    if (nestedModel && v.createMany?.data !== void 0) {
+      const rows = Array.isArray(v.createMany.data) ? v.createMany.data : [v.createMany.data];
+      v.createMany.data = await Promise.all(rows.map((r) => ensureIds(nestedModel, r)));
+    }
+    if (nestedModel && v.connectOrCreate !== void 0) {
+      const items = Array.isArray(v.connectOrCreate) ? v.connectOrCreate : [v.connectOrCreate];
+      const mapped = await Promise.all(
+        items.map(async (it) => ({ ...it, create: await ensureIds(nestedModel, it.create) }))
+      );
+      v.connectOrCreate = Array.isArray(v.connectOrCreate) ? mapped : mapped[0];
+    }
+  }
+  return out;
+}
 var prisma = rawPrisma.$extends({
   query: {
     $allModels: {
@@ -147,6 +209,7 @@ var prisma = rawPrisma.$extends({
         if (data && typeof data === "object" && !("id" in data)) {
           args.data = { ...data, id: await nextId(model) };
         }
+        args.data = await ensureIdsInData(args.data);
         return query(args);
       },
       async createMany({ model, args, query }) {
@@ -158,10 +221,26 @@ var prisma = rawPrisma.$extends({
         );
         return query(args);
       },
+      async update({ args, query }) {
+        if (args.data && typeof args.data === "object") {
+          args.data = await ensureIdsInData(args.data);
+        }
+        return query(args);
+      },
+      async updateMany({ args, query }) {
+        if (args.data && typeof args.data === "object") {
+          args.data = await ensureIdsInData(args.data);
+        }
+        return query(args);
+      },
       async upsert({ model, args, query }) {
         const create = args.create;
         if (create && typeof create === "object" && !("id" in create)) {
           args.create = { ...create, id: await nextId(model) };
+        }
+        args.create = await ensureIdsInData(args.create);
+        if (args.update && typeof args.update === "object") {
+          args.update = await ensureIdsInData(args.update);
         }
         return query(args);
       }
@@ -2850,7 +2929,7 @@ async function nextCode2(tx, table, field, prefix) {
   const model = tx[table];
   const max = await model.aggregate({ _max: { id: true } });
   let n = Number(max?._max?.id ?? 0) + 1;
-  for (; ;) {
+  for (; ; ) {
     const code = `${prefix}-${String(n).padStart(4, "0")}`;
     const existing = await model.findUnique({ where: { [field]: code } });
     if (!existing) return code;
@@ -2975,7 +3054,7 @@ async function createPart(input, userId) {
   const code = codeInput || await (async () => {
     const max = await prisma.parts.aggregate({ _max: { id: true } });
     let n = Number(max?._max?.id ?? 0) + 1;
-    for (; ;) {
+    for (; ; ) {
       const c = `PRT-${String(n).padStart(4, "0")}`;
       const exists = await prisma.parts.findUnique({ where: { part_code: c } });
       if (!exists) return c;
@@ -3302,7 +3381,7 @@ function round22(n) {
 async function nextInvoiceCode(tx) {
   const max = await tx.invoices.aggregate({ _max: { id: true } });
   let n = Number(max?._max?.id ?? 0) + 1;
-  for (; ;) {
+  for (; ; ) {
     const code = `INV-${String(n).padStart(4, "0")}`;
     const existing = await tx.invoices.findUnique({ where: { invoice_code: code } });
     if (!existing) return code;
@@ -3859,7 +3938,7 @@ async function getPaymentsSummary() {
 async function nextPaymentCode(tx) {
   const max = await tx.payments.aggregate({ _max: { id: true } });
   let n = Number(max?._max?.id ?? 0) + 1;
-  for (; ;) {
+  for (; ; ) {
     const code = `PAY-${String(n).padStart(4, "0")}`;
     const existing = await tx.payments.findUnique({ where: { payment_code: code } });
     if (!existing) return code;
@@ -4560,12 +4639,10 @@ async function applyReceive(tx, purchaseId, userId, rackByKey) {
       rackNumber: rackByKey?.get(`${item.part_id.toString()}|${item.condition_type}`) ?? null
     });
     if (Number(item.unit_cost) > 0 || Number(item.selling_price) > 0) {
-      await tx.parts.update({
-        where: { id: item.part_id }, data: {
-          ...Number(item.unit_cost) > 0 ? { purchase_price: item.unit_cost } : {},
-          ...Number(item.selling_price) > 0 ? { selling_price: item.selling_price } : {}
-        }
-      });
+      await tx.parts.update({ where: { id: item.part_id }, data: {
+        ...Number(item.unit_cost) > 0 ? { purchase_price: item.unit_cost } : {},
+        ...Number(item.selling_price) > 0 ? { selling_price: item.selling_price } : {}
+      } });
     }
   }
   return { already: false };
@@ -8504,7 +8581,7 @@ async function getInvoiceForView(id) {
 async function nextInvoiceCode2(tx) {
   const max = await tx.invoices.aggregate({ _max: { id: true } });
   let n = Number(max?._max?.id ?? 0) + 1;
-  for (; ;) {
+  for (; ; ) {
     const code = `INV-${String(n).padStart(4, "0")}`;
     const existing = await tx.invoices.findUnique({ where: { invoice_code: code } });
     if (!existing) return code;
@@ -8514,7 +8591,7 @@ async function nextInvoiceCode2(tx) {
 async function nextPaymentCode2(tx) {
   const max = await tx.payments.aggregate({ _max: { id: true } });
   let n = Number(max?._max?.id ?? 0) + 1;
-  for (; ;) {
+  for (; ; ) {
     const code = `PAY-${String(n).padStart(4, "0")}`;
     const existing = await tx.payments.findUnique({ where: { payment_code: code } });
     if (!existing) return code;
