@@ -1551,6 +1551,7 @@ export default function Purchases({ notify }: { notify: (m: string) => void }) {
         )}
       </main>
     );
+  }
 
   const totalValue = purchases.reduce((s, x) => s + x.total, 0);
   const supplierOptions = ["All Suppliers", ...new Set(purchases.map((x) => x.supplier))];
