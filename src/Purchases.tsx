@@ -588,9 +588,9 @@ export default function Purchases({ notify }: { notify: (m: string) => void }) {
       };
       const res = editingId
         ? await apiRequest<{ data: PurchaseApi }>(`/purchases/${editingId}`, {
-            method: "PATCH",
-            body: payload,
-          })
+          method: "PATCH",
+          body: payload,
+        })
         : await apiRequest<{ data: PurchaseApi }>("/purchases", { method: "POST", body: payload });
       const saved = mapPurchase(res.data);
       // Show the saved purchase immediately; do not depend on a follow-up list
@@ -1453,9 +1453,8 @@ export default function Purchases({ notify }: { notify: (m: string) => void }) {
                       <td>{line.category || "—"}</td>
                       <td>
                         <span
-                          className={`condition-badge ${
-                            line.condition === "Brand New" ? "new" : "recon"
-                          }`}
+                          className={`condition-badge ${line.condition === "Brand New" ? "new" : "recon"
+                            }`}
                         >
                           {line.condition}
                         </span>
@@ -1760,7 +1759,7 @@ export default function Purchases({ notify }: { notify: (m: string) => void }) {
           purchase={selected}
           busy={submitting}
           close={() => setPaymentOpen(false)}
-          receiveAction={() => {}}
+          receiveAction={() => { }}
           pay={(amount, method, reference) => void recordPayment(amount, method, reference)}
         />
       )}
