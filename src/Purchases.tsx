@@ -267,11 +267,23 @@ export default function Purchases({ notify }: { notify: (m: string) => void }) {
     try {
       const res = await apiRequest<{ data: PurchaseApi[] }>("/purchases");
       const rows = (res.data ?? []).map(mapPurchase);
-      setPurchases(rows);
+      setPurchases((current) => {
+        // Keep an optimistically-saved row if the refreshed list doesn't
+        // include it yet (avoids bouncing the user back to the list on Vercel).
+        if (preferredId && !rows.some((row) => row.numericId === preferredId)) {
+          const optimistic = current.find((row) => row.numericId === preferredId);
+          if (optimistic) return [optimistic, ...rows];
+        }
+        return rows;
+      });
       setSelectedId((current) => {
-        if (preferredId && rows.some((row) => row.numericId === preferredId)) return preferredId;
+        if (preferredId) {
+          const exists =
+            rows.some((row) => row.numericId === preferredId) || current === preferredId;
+          if (exists) return preferredId;
+        }
         if (current && rows.some((row) => row.numericId === current)) return current;
-        return rows[0]?.numericId ?? "";
+        return rows[0]?.numericId ?? preferredId ?? "";
       });
       setLoadError("");
     } catch (error) {
@@ -581,9 +593,16 @@ export default function Purchases({ notify }: { notify: (m: string) => void }) {
           })
         : await apiRequest<{ data: PurchaseApi }>("/purchases", { method: "POST", body: payload });
       const saved = mapPurchase(res.data);
-      await loadPurchases(saved.numericId);
+      // Show the saved purchase immediately; do not depend on a follow-up list
+      // fetch (which can fail on Vercel) or the user gets bounced to the list.
+      setPurchases((current) => {
+        const index = current.findIndex((row) => row.numericId === saved.numericId);
+        if (index === -1) return [saved, ...current];
+        return current.map((row) => (row.numericId === saved.numericId ? saved : row));
+      });
       setSelectedId(saved.numericId);
       setMode("details");
+      void loadPurchases(saved.numericId);
       notify(
         editingId
           ? `${saved.id} updated successfully`
@@ -606,7 +625,12 @@ export default function Purchases({ notify }: { notify: (m: string) => void }) {
         `/purchases/${selected.numericId}/receive`,
         { method: "POST" },
       );
-      await loadPurchases(res.data.numericId);
+      const saved = mapPurchase(res.data);
+      setPurchases((current) =>
+        current.map((row) => (row.numericId === saved.numericId ? saved : row)),
+      );
+      setSelectedId(saved.numericId);
+      void loadPurchases(saved.numericId);
       notify(res.message ?? "Purchase received and inventory updated");
     } catch (error) {
       notify((error as Error).message);
@@ -633,7 +657,12 @@ export default function Purchases({ notify }: { notify: (m: string) => void }) {
         `/purchases/${selected.numericId}/payments`,
         { method: "POST", body: { amount, method, reference } },
       );
-      await loadPurchases(res.data.numericId);
+      const saved = mapPurchase(res.data);
+      setPurchases((current) =>
+        current.map((row) => (row.numericId === saved.numericId ? saved : row)),
+      );
+      setSelectedId(saved.numericId);
+      void loadPurchases(saved.numericId);
       notify(`${lkr(amount)} supplier payment recorded`);
       setPaymentOpen(false);
     } catch (error) {
@@ -1335,7 +1364,23 @@ export default function Purchases({ notify }: { notify: (m: string) => void }) {
       </main>
     );
 
-  if (mode === "details" && selected)
+  if (mode === "details") {
+    if (!selected) {
+      return (
+        <main className="dashboard repair-page finance-page">
+          <div className="repair-subheader">
+            <button className="back-button" onClick={() => setMode("list")}>
+              <ArrowLeft size={17} />
+            </button>
+            <div>
+              <span>Purchases</span>
+              <h2>Purchase details unavailable</h2>
+              <p>{loadError || "The saved purchase could not be loaded. Go back to Purchase Management and open it from the list."}</p>
+            </div>
+          </div>
+        </main>
+      );
+    }
     return (
       <main className="dashboard repair-page finance-page">
         <div className="repair-subheader detail-header">
