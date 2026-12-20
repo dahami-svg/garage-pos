@@ -8970,9 +8970,18 @@ async function createSale(input, userId) {
         balance_amount: balance,
         sale_status: status,
         notes: String(input.notes ?? "").trim() || null,
-        created_by: userId ?? null,
-        sale_items: { create: items.map((it) => ({ part_id: it.partId, condition_type: it.condition, quantity: it.quantity, unit_price: it.unitPrice, subtotal: it.subtotal })) }
+        created_by: userId ?? null
       }
+    });
+    await tx.sale_items.createMany({
+      data: items.map((it) => ({
+        sale_id: sale.id,
+        part_id: it.partId,
+        condition_type: it.condition,
+        quantity: it.quantity,
+        unit_price: it.unitPrice,
+        subtotal: it.subtotal
+      }))
     });
     if (status === "COMPLETED") {
       for (const it of items) {

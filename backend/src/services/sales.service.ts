@@ -136,8 +136,17 @@ export async function createSale(input: any, userId?: bigint) {
         sale_status: status as any,
         notes: String(input.notes ?? "").trim() || null,
         created_by: userId ?? null,
-        sale_items: { create: items.map((it) => ({ part_id: it.partId, condition_type: it.condition as any, quantity: it.quantity, unit_price: it.unitPrice, subtotal: it.subtotal })) },
       },
+    });
+    await tx.sale_items.createMany({
+      data: items.map((it) => ({
+        sale_id: sale.id,
+        part_id: it.partId,
+        condition_type: it.condition as any,
+        quantity: it.quantity,
+        unit_price: it.unitPrice,
+        subtotal: it.subtotal,
+      })),
     });
 
     // deduct stock after creating sale but in same tx
