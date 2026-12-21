@@ -1,4 +1,4 @@
-﻿import cookieParser from "cookie-parser";
+import cookieParser from "cookie-parser";
 import authRoutes from "./routes/auth.routes";
 import attendanceRoutes from "./routes/attendance.routes";
 import customerRoutes from "./routes/customer.routes";
@@ -31,7 +31,16 @@ const extraAllowedOrigins = new Set(
     .map((origin) => origin.trim())
     .filter(Boolean)
 );
-if (process.env.VERCEL_URL) extraAllowedOrigins.add(`https://${process.env.VERCEL_URL}`);
+for (const value of [
+  process.env.VERCEL_URL,
+  process.env.VERCEL_PROJECT_PRODUCTION_URL,
+  process.env.VERCEL_BRANCH_URL,
+]) {
+  if (typeof value === "string" && value.trim()) {
+    const normalized = value.trim().replace(/^https?:\/\//, "");
+    extraAllowedOrigins.add(`https://${normalized}`);
+  }
+}
 
 // Security and request configuration
 app.use(helmet());
@@ -41,19 +50,29 @@ app.use(helmet());
 app.set("trust proxy", 1);
 
 app.use(
-  cors({
-    origin: (origin, callback) => {
-      if (
-        !origin ||
-        /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin) ||
-        extraAllowedOrigins.has(origin)
-      ) {
-        callback(null, true);
-      } else {
-        callback(new Error("Not allowed by CORS"));
-      }
-    },
-    credentials: true,
+  cors((req, callback) => {
+    const origin = req.header("Origin");
+    const host = String(req.header("x-forwarded-host") ?? req.header("host") ?? "")
+      .split(",")[0]
+      .trim();
+    let sameOrigin = false;
+    try {
+      sameOrigin = Boolean(origin && host && new URL(origin).host === host);
+    } catch {
+      sameOrigin = false;
+    }
+
+    if (
+      !origin ||
+      /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin) ||
+      extraAllowedOrigins.has(origin) ||
+      sameOrigin
+    ) {
+      callback(null, { origin: true, credentials: true });
+      return;
+    }
+
+    callback(new Error("Not allowed by CORS"));
   })
 );
 

@@ -573,6 +573,12 @@ var loginLimiter = rateLimit({
   }
 });
 router.post("/login", loginLimiter, login);
+router.get("/login", (_req, res) => {
+  res.status(405).json({
+    success: false,
+    message: "Use POST /api/auth/login to sign in."
+  });
+});
 router.post("/logout", logout);
 router.get("/me", requireAuth, me);
 var auth_routes_default = router;
@@ -10337,19 +10343,33 @@ var PORT = Number(process.env.API_PORT || 5e3);
 var extraAllowedOrigins = new Set(
   (process.env.CORS_ORIGINS ?? "").split(",").map((origin) => origin.trim()).filter(Boolean)
 );
-if (process.env.VERCEL_URL) extraAllowedOrigins.add(`https://${process.env.VERCEL_URL}`);
+for (const value of [
+  process.env.VERCEL_URL,
+  process.env.VERCEL_PROJECT_PRODUCTION_URL,
+  process.env.VERCEL_BRANCH_URL
+]) {
+  if (typeof value === "string" && value.trim()) {
+    const normalized = value.trim().replace(/^https?:\/\//, "");
+    extraAllowedOrigins.add(`https://${normalized}`);
+  }
+}
 app.use(helmet());
 app.set("trust proxy", 1);
 app.use(
-  cors({
-    origin: (origin, callback) => {
-      if (!origin || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin) || extraAllowedOrigins.has(origin)) {
-        callback(null, true);
-      } else {
-        callback(new Error("Not allowed by CORS"));
-      }
-    },
-    credentials: true
+  cors((req, callback) => {
+    const origin = req.header("Origin");
+    const host = String(req.header("x-forwarded-host") ?? req.header("host") ?? "").split(",")[0].trim();
+    let sameOrigin = false;
+    try {
+      sameOrigin = Boolean(origin && host && new URL(origin).host === host);
+    } catch {
+      sameOrigin = false;
+    }
+    if (!origin || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin) || extraAllowedOrigins.has(origin) || sameOrigin) {
+      callback(null, { origin: true, credentials: true });
+      return;
+    }
+    callback(new Error("Not allowed by CORS"));
   })
 );
 app.use(express.json({ limit: "10mb" }));

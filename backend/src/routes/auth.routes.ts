@@ -23,6 +23,12 @@ const loginLimiter = rateLimit({
 // accounts for unauthenticated callers. Accounts are created by an
 // Administrator through the User Management screen (/api/users).
 router.post("/login", loginLimiter, login);
+router.get("/login", (_req, res) => {
+  res.status(405).json({
+    success: false,
+    message: "Use POST /api/auth/login to sign in.",
+  });
+});
 router.post("/logout", logout);
 router.get("/me", requireAuth, me);
 
