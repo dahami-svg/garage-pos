@@ -44,6 +44,32 @@ const PRIORITY_CODES: Record<string, string> = {
   Urgent: "URGENT",
 };
 
+const repairJobListSelect = {
+  id: true,
+  job_code: true,
+  vehicle_number: true,
+  job_status: true,
+  priority: true,
+  estimated_cost: true,
+  estimated_completion: true,
+  created_at: true,
+  description: true,
+  complaint: true,
+  customer_id: true,
+  vehicle_id: true,
+  mechanic_id: true,
+  customers: { select: { full_name: true, phone: true } },
+  vehicles: { select: { registration_number: true, make: true, model: true, vehicle_types: { select: { type_name: true } } } },
+  mechanic: { select: { id: true, full_name: true } },
+  repair_job_mechanics: {
+    select: { employee_id: true, employees: { select: { id: true, full_name: true } } },
+    orderBy: { id: "asc" as const },
+  },
+  repair_job_parts: { select: { subtotal: true, stock_status: true } },
+  repair_job_labour: { select: { subtotal: true } },
+  invoices: { select: { id: true, invoice_code: true, invoice_status: true }, orderBy: { id: "asc" as const }, take: 1 },
+} as const;
+
 const repairJobInclude = {
   customers: true,
   vehicles: { include: { vehicle_types: true } },

@@ -74,6 +74,7 @@ export async function listVehicles(): Promise<VehicleView[]> {
   const rows = await prisma.vehicles.findMany({
     include: vehicleInclude,
     orderBy: { created_at: "desc" },
+    take: 500,
   });
   const customerMap = await customerMapForVehicles(rows as Array<{ customer_id: bigint | null }>);
   return rows.map((r) => mapVehicle(r, customerMap));

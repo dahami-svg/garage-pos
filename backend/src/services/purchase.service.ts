@@ -109,7 +109,7 @@ export async function createPurchasePart(input: any, userId?: bigint) {
 
 export async function listPurchasePartOptions(search?: string) {
   const parts = await listParts({ search, activeOnly: true });
-  return parts.map((part) => ({
+  return parts.slice(0, 500).map((part) => ({
     id: part.numericId,
     numericId: part.numericId,
     code: part.code,
@@ -263,7 +263,7 @@ function totals(items: any[], discount: number, additional: number, paid: number
 }
 
 export async function listPurchases() {
-  const rows = await prisma.purchases.findMany({ select: purchaseSelect, orderBy: [{ purchase_date: "desc" }, { id: "desc" }] });
+  const rows = await prisma.purchases.findMany({ select: purchaseSelect, orderBy: [{ purchase_date: "desc" }, { id: "desc" }], take: 300 });
   return rows.map(mapPurchase);
 }
 

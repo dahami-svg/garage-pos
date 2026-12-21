@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   ArrowDownLeft,
@@ -41,20 +41,20 @@ import {
   X,
   Clock3,
 } from "lucide-react";
-import RepairJobs from "./RepairJobs";
-import Inventory from "./Inventory";
-import SalesInvoices from "./SalesInvoices";
-import Customers from "./Customers";
-import Vehicles from "./Vehicles";
-import Suppliers from "./Suppliers";
-import Purchases from "./Purchases";
-import Payments from "./Payments";
-import Expenses from "./Expenses";
-import Reports from "./Reports";
-import UserManagement from "./UserManagement";
-import EmployeeManagement from "./EmployeeManagement";
-import EmployeeAttendance from "./EmployeeAttendance";
-import SettingsPage from "./SettingsPage";
+const RepairJobs = lazy(() => import("./RepairJobs"));
+const Inventory = lazy(() => import("./Inventory"));
+const SalesInvoices = lazy(() => import("./SalesInvoices"));
+const Customers = lazy(() => import("./Customers"));
+const Vehicles = lazy(() => import("./Vehicles"));
+const Suppliers = lazy(() => import("./Suppliers"));
+const Purchases = lazy(() => import("./Purchases"));
+const Payments = lazy(() => import("./Payments"));
+const Expenses = lazy(() => import("./Expenses"));
+const Reports = lazy(() => import("./Reports"));
+const UserManagement = lazy(() => import("./UserManagement"));
+const EmployeeManagement = lazy(() => import("./EmployeeManagement"));
+const EmployeeAttendance = lazy(() => import("./EmployeeAttendance"));
+const SettingsPage = lazy(() => import("./SettingsPage"));
 
 import { NAV_PERMISSIONS, hasPermission } from "./permissions";
 import { API_URL } from "./api";

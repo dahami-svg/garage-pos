@@ -93,7 +93,7 @@ export async function listParts(opts: { search?: string; activeOnly?: boolean } 
       { brand: { contains: q } },
     ];
   }
-  const rows = await prisma.parts.findMany({ where, select: partSelect, orderBy: { part_name: "asc" } });
+  const rows = await prisma.parts.findMany({ where, select: partSelect, orderBy: { part_name: "asc" }, take: 1000 });
   return rows.map(mapPart);
 }
 

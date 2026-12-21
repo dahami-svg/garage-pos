@@ -67,6 +67,7 @@ function mapCustomer(row: any, stats?: { vehicles: number; jobs: number; spent: 
 export async function listCustomers(): Promise<CustomerView[]> {
   const rows = await prisma.customers.findMany({
     orderBy: { created_at: "desc" },
+    take: 500,
     select: {
       id: true,
       customer_code: true,

@@ -92,7 +92,7 @@ async function customerMapForSales(rows: Array<{ customer_id: bigint | null }>) 
 }
 
 export async function listSales() {
-  const rows = await prisma.sales.findMany({ select: saleSelect, orderBy: [{ sale_date: "desc" }, { id: "desc" }] });
+  const rows = await prisma.sales.findMany({ select: saleSelect, orderBy: [{ sale_date: "desc" }, { id: "desc" }], take: 300 });
   const customers = await customerMapForSales(rows as Array<{ customer_id: bigint | null }>);
   return rows.map((r) => mapSale(r, customers));
 }

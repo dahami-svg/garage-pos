@@ -1694,6 +1694,7 @@ function mapCustomer(row, stats) {
 async function listCustomers() {
   const rows = await prisma.customers.findMany({
     orderBy: { created_at: "desc" },
+    take: 500,
     select: {
       id: true,
       customer_code: true,
@@ -2413,6 +2414,8 @@ function canSee(user, permissionKey) {
   return (user.permissions ?? []).includes(permissionKey);
 }
 var EMPTY_CHART = { labels: [], values: [], total: 0 };
+var dashboardCache = null;
+var DASHBOARD_CACHE_MS = 15e3;
 var getDashboardHandler = async (_req, res) => {
   try {
     const user = res.locals.authUser ?? {
@@ -2420,7 +2423,11 @@ var getDashboardHandler = async (_req, res) => {
       roles: [],
       permissions: []
     };
-    const data = await getDashboard();
+    const now = Date.now();
+    const data = dashboardCache && now - dashboardCache.at < DASHBOARD_CACHE_MS ? dashboardCache.data : await getDashboard();
+    if (!dashboardCache || now - dashboardCache.at >= DASHBOARD_CACHE_MS) {
+      dashboardCache = { at: now, data };
+    }
     const canRevenue = canSee(user, "sales.view") || canSee(user, "reports.view");
     const canPayments = canSee(user, "payments.view") || canSee(user, "sales.view");
     const canJobs = canSee(user, "repairs.view");
@@ -3144,7 +3151,7 @@ async function listParts(opts = {}) {
       { brand: { contains: q } }
     ];
   }
-  const rows = await prisma.parts.findMany({ where, select: partSelect, orderBy: { part_name: "asc" } });
+  const rows = await prisma.parts.findMany({ where, select: partSelect, orderBy: { part_name: "asc" }, take: 1e3 });
   return rows.map(mapPart);
 }
 async function getPartById(id) {
@@ -4502,7 +4509,7 @@ async function createPurchasePart(input, userId) {
 }
 async function listPurchasePartOptions(search) {
   const parts = await listParts({ search, activeOnly: true });
-  return parts.map((part) => ({
+  return parts.slice(0, 500).map((part) => ({
     id: part.numericId,
     numericId: part.numericId,
     code: part.code,
@@ -4650,7 +4657,7 @@ function totals(items, discount, additional, paid) {
   return { subtotal, total, paidAmt, balance, paymentStatus };
 }
 async function listPurchases() {
-  const rows = await prisma.purchases.findMany({ select: purchaseSelect, orderBy: [{ purchase_date: "desc" }, { id: "desc" }] });
+  const rows = await prisma.purchases.findMany({ select: purchaseSelect, orderBy: [{ purchase_date: "desc" }, { id: "desc" }], take: 300 });
   return rows.map(mapPurchase);
 }
 async function getPurchaseById(id) {
@@ -9073,7 +9080,7 @@ async function customerMapForSales(rows) {
   return new Map(customers.map((c) => [c.id.toString(), c]));
 }
 async function listSales() {
-  const rows = await prisma.sales.findMany({ select: saleSelect, orderBy: [{ sale_date: "desc" }, { id: "desc" }] });
+  const rows = await prisma.sales.findMany({ select: saleSelect, orderBy: [{ sale_date: "desc" }, { id: "desc" }], take: 300 });
   const customers = await customerMapForSales(rows);
   return rows.map((r) => mapSale(r, customers));
 }
@@ -10285,7 +10292,8 @@ async function customerMapForVehicles(rows) {
 async function listVehicles() {
   const rows = await prisma.vehicles.findMany({
     include: vehicleInclude,
-    orderBy: { created_at: "desc" }
+    orderBy: { created_at: "desc" },
+    take: 500
   });
   const customerMap = await customerMapForVehicles(rows);
   return rows.map((r) => mapVehicle(r, customerMap));

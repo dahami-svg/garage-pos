@@ -21,6 +21,9 @@ const EMPTY_CHART: DashboardChart = { labels: [], values: [], total: 0 };
  * server, so a Mechanic (for example) never receives revenue figures even
  * though the dashboard itself is shared by all roles.
  */
+let dashboardCache: { at: number; data: any } | null = null;
+const DASHBOARD_CACHE_MS = 15_000;
+
 export const getDashboardHandler: RequestHandler = async (_req, res) => {
   try {
     const user = (res.locals.authUser as AuthUser | undefined) ?? {
@@ -28,7 +31,13 @@ export const getDashboardHandler: RequestHandler = async (_req, res) => {
       roles: [],
       permissions: [],
     };
-    const data = await getDashboard();
+    const now = Date.now();
+    const data = dashboardCache && now - dashboardCache.at < DASHBOARD_CACHE_MS
+      ? dashboardCache.data
+      : await getDashboard();
+    if (!dashboardCache || now - dashboardCache.at >= DASHBOARD_CACHE_MS) {
+      dashboardCache = { at: now, data };
+    }
 
     const canRevenue = canSee(user, "sales.view") || canSee(user, "reports.view");
     const canPayments = canSee(user, "payments.view") || canSee(user, "sales.view");
