@@ -7,9 +7,35 @@ function round2(value: number) {
   return Math.round((value + Number.EPSILON) * 100) / 100;
 }
 
-const include = {
-  // Do not include customers: some imported sales reference deleted customers.
-  sale_items: { include: { parts: { include: { part_stock: true } } } },
+const saleSelect = {
+  id: true,
+  sale_code: true,
+  customer_id: true,
+  sale_date: true,
+  subtotal: true,
+  discount: true,
+  total_amount: true,
+  paid_amount: true,
+  balance_amount: true,
+  sale_status: true,
+  notes: true,
+  sale_items: {
+    select: {
+      id: true,
+      part_id: true,
+      condition_type: true,
+      quantity: true,
+      unit_price: true,
+      subtotal: true,
+      parts: {
+        select: {
+          part_code: true,
+          part_name: true,
+          part_stock: { select: { condition_type: true, quantity: true } },
+        },
+      },
+    },
+  },
 } as const;
 
 function mapSale(row: any, customerMap?: Map<string, any>) {
@@ -55,25 +81,27 @@ function normalizeItems(items: any[]) {
   });
 }
 
-async function customerMap() {
-  const customers = await prisma.customers.findMany({ select: { id: true, full_name: true, phone: true } });
+async function customerMapForSales(rows: Array<{ customer_id: bigint | null }>) {
+  const ids = Array.from(new Set(rows.map((r) => r.customer_id?.toString()).filter((id): id is string => Boolean(id))));
+  if (ids.length === 0) return new Map<string, { id: bigint; full_name: string; phone: string | null }>();
+  const customers = await prisma.customers.findMany({
+    where: { id: { in: ids.map((id) => BigInt(id)) } },
+    select: { id: true, full_name: true, phone: true },
+  });
   return new Map(customers.map((c) => [c.id.toString(), c]));
 }
 
 export async function listSales() {
-  const [rows, customers] = await Promise.all([
-    prisma.sales.findMany({ include, orderBy: [{ sale_date: "desc" }, { id: "desc" }] }),
-    customerMap(),
-  ]);
+  const rows = await prisma.sales.findMany({ select: saleSelect, orderBy: [{ sale_date: "desc" }, { id: "desc" }] });
+  const customers = await customerMapForSales(rows as Array<{ customer_id: bigint | null }>);
   return rows.map((r) => mapSale(r, customers));
 }
 
 export async function getSaleById(id: bigint) {
-  const [row, customers] = await Promise.all([
-    prisma.sales.findUnique({ where: { id }, include }),
-    customerMap(),
-  ]);
-  return row ? mapSale(row, customers) : null;
+  const row = await prisma.sales.findUnique({ where: { id }, select: saleSelect });
+  if (!row) return null;
+  const customers = await customerMapForSales([row as { customer_id: bigint | null }]);
+  return mapSale(row, customers);
 }
 
 export async function createSale(input: any, userId?: bigint) {
@@ -195,7 +223,7 @@ export async function createSale(input: any, userId?: bigint) {
       userId ?? null,
     );
 
-    const row = await tx.sales.findUnique({ where: { id: sale.id }, include });
+    const row = await tx.sales.findUnique({ where: { id: sale.id }, select: saleSelect });
     return mapSale(row);
   });
 }
@@ -277,7 +305,7 @@ export async function recordSalePayment(id: bigint, input: any, userId?: bigint)
       },
     });
 
-    const row = await tx.sales.findUnique({ where: { id }, include });
+    const row = await tx.sales.findUnique({ where: { id }, select: saleSelect });
     return mapSale(row);
   });
 }
@@ -289,7 +317,7 @@ export async function cancelSale(id: bigint, userId?: bigint) {
     const sale = await tx.sales.findUnique({ where: { id }, include: { sale_items: true } });
     if (!sale) throw new Error("Sale not found.");
     if (sale.sale_status === "CANCELLED") {
-      const row = await tx.sales.findUnique({ where: { id }, include });
+      const row = await tx.sales.findUnique({ where: { id }, select: saleSelect });
       return mapSale(row);
     }
     const wasDeducted = await tx.stock_movements.findFirst({ where: { reference_type: "SALE", reference_id: id, movement_type: "SALE" }, select: { id: true } });
@@ -321,7 +349,7 @@ export async function cancelSale(id: bigint, userId?: bigint) {
       where: { id },
       data: { sale_status: "CANCELLED", balance_amount: 0 },
     });
-    const row = await tx.sales.findUnique({ where: { id }, include });
+    const row = await tx.sales.findUnique({ where: { id }, select: saleSelect });
     return mapSale(row);
   });
 }

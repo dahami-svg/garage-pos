@@ -58,25 +58,32 @@ function mapVehicle(row: any, customerMap?: Map<string, any>): VehicleView {
   };
 }
 
+async function customerMapForVehicles(rows: Array<{ customer_id: bigint | null }>) {
+  const ids = Array.from(
+    new Set(rows.map((r) => r.customer_id?.toString()).filter((id): id is string => Boolean(id))),
+  );
+  if (ids.length === 0) return new Map<string, { id: bigint; full_name: string; phone: string | null }>();
+  const customers = await prisma.customers.findMany({
+    where: { id: { in: ids.map((id) => BigInt(id)) } },
+    select: { id: true, full_name: true, phone: true },
+  });
+  return new Map(customers.map((c) => [c.id.toString(), c]));
+}
+
 export async function listVehicles(): Promise<VehicleView[]> {
-  const [rows, customers] = await Promise.all([
-    prisma.vehicles.findMany({
-      include: vehicleInclude,
-      orderBy: { created_at: "desc" },
-    }),
-    prisma.customers.findMany({ select: { id: true, full_name: true, phone: true } }),
-  ]);
-  const customerMap = new Map(customers.map((c) => [c.id.toString(), c]));
+  const rows = await prisma.vehicles.findMany({
+    include: vehicleInclude,
+    orderBy: { created_at: "desc" },
+  });
+  const customerMap = await customerMapForVehicles(rows as Array<{ customer_id: bigint | null }>);
   return rows.map((r) => mapVehicle(r, customerMap));
 }
 
 export async function getVehicle(id: bigint): Promise<VehicleView | null> {
-  const [row, customers] = await Promise.all([
-    prisma.vehicles.findUnique({ where: { id }, include: vehicleInclude }),
-    prisma.customers.findMany({ select: { id: true, full_name: true, phone: true } }),
-  ]);
-  const customerMap = new Map(customers.map((c) => [c.id.toString(), c]));
-  return row ? mapVehicle(row, customerMap) : null;
+  const row = await prisma.vehicles.findUnique({ where: { id }, include: vehicleInclude });
+  if (!row) return null;
+  const customerMap = await customerMapForVehicles([row as { customer_id: bigint | null }]);
+  return mapVehicle(row, customerMap);
 }
 
 export type VehicleInput = {

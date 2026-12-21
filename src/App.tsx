@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   ArrowDownLeft,
@@ -472,55 +472,74 @@ function App({
   const lowStockRows = dashboard?.lowStock ?? [];
   const transactions = dashboard?.transactions ?? [];
 
-  async function loadDashboard(showToast = false) {
+  const dashboardRequestRef = useRef(0);
+  const dashboardLoadedAtRef = useRef(0);
+  const dashboardRef = useRef<DashboardPayload | null>(null);
+
+  useEffect(() => {
+    dashboardRef.current = dashboard;
+  }, [dashboard]);
+
+  async function loadDashboard(showToast = false, silent = false) {
+    const requestId = ++dashboardRequestRef.current;
+    if (!silent && !dashboardRef.current) setDashboardLoading(true);
     try {
       const res = await fetch(`${API_URL}/dashboard`, { credentials: "include" });
       const data = await res.json().catch(() => null);
+      if (requestId !== dashboardRequestRef.current) return;
       if (!res.ok || !data?.success) {
         throw new Error(data?.message || "Unable to load dashboard data.");
       }
       setDashboard(data.data as DashboardPayload);
+      dashboardLoadedAtRef.current = Date.now();
       setDashboardError("");
       setLastLoadedAt(
         new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }),
       );
       if (showToast) notify("Dashboard data refreshed");
     } catch (error) {
+      if (requestId !== dashboardRequestRef.current) return;
       const message = error instanceof Error ? error.message : "Unable to load dashboard data.";
       setDashboardError(message);
       if (showToast) notify(message);
     } finally {
-      setDashboardLoading(false);
-      setRefreshing(false);
+      if (requestId === dashboardRequestRef.current) {
+        setDashboardLoading(false);
+        setRefreshing(false);
+      }
     }
   }
 
-  // Fetch on mount and every time the user navigates back to the dashboard, so
-  // work done on the other modules is always reflected here.
+  // Fetch dashboard once, then refresh in background when stale.
   useEffect(() => {
-    void loadDashboard();
+    if (currentPage !== "Dashboard") return;
+    const isFresh = Date.now() - dashboardLoadedAtRef.current < 30_000;
+    if (!dashboardRef.current || !isFresh) {
+      void loadDashboard(false, Boolean(dashboardRef.current));
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentPage]);
 
-  // Keep the figures fresh while the dashboard stays open.
+  // Keep figures fresh while the dashboard stays open.
   useEffect(() => {
     if (currentPage !== "Dashboard") return;
     const timer = window.setInterval(() => {
-      void loadDashboard();
+      if (document.visibilityState === "visible") void loadDashboard(false, true);
     }, 60_000);
     return () => window.clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentPage]);
 
-  // Also refresh when the window regains focus (e.g. after another tab).
+  // Refresh when the window regains focus.
   useEffect(() => {
     const onFocus = () => {
-      void loadDashboard();
+      const isFresh = Date.now() - dashboardLoadedAtRef.current < 20_000;
+      if (currentPage === "Dashboard" && !isFresh) void loadDashboard(false, true);
     };
     window.addEventListener("focus", onFocus);
     return () => window.removeEventListener("focus", onFocus);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [currentPage]);
 
   const summaryCards: SummaryCard[] = useMemo(
     () => [

@@ -65,7 +65,21 @@ function mapPart(row: any): PartListItem {
   };
 }
 
-const partInclude = { part_stock: true, supplier: true } as const;
+const partSelect = {
+  id: true,
+  part_code: true,
+  part_name: true,
+  category: true,
+  brand: true,
+  description: true,
+  selling_price: true,
+  purchase_price: true,
+  minimum_stock: true,
+  is_active: true,
+  supplier_id: true,
+  supplier: { select: { supplier_name: true } },
+  part_stock: { select: { condition_type: true, quantity: true, rack_number: true } },
+} as const;
 
 export async function listParts(opts: { search?: string; activeOnly?: boolean } = {}) {
   const where: any = {};
@@ -79,12 +93,12 @@ export async function listParts(opts: { search?: string; activeOnly?: boolean } 
       { brand: { contains: q } },
     ];
   }
-  const rows = await prisma.parts.findMany({ where, include: partInclude, orderBy: { part_name: "asc" } });
+  const rows = await prisma.parts.findMany({ where, select: partSelect, orderBy: { part_name: "asc" } });
   return rows.map(mapPart);
 }
 
 export async function getPartById(id: bigint) {
-  const row = await prisma.parts.findUnique({ where: { id }, include: partInclude });
+  const row = await prisma.parts.findUnique({ where: { id }, select: partSelect });
   return row ? mapPart(row) : null;
 }
 

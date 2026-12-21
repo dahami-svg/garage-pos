@@ -16,7 +16,19 @@ type RequestOptions = {
   body?: unknown;
 };
 
-export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+const inflightGet = new Map<string, Promise<any>>();
+const getCache = new Map<string, { at: number; value: any }>();
+const GET_CACHE_TTL_MS = 20_000;
+
+function getCacheKey(path: string) {
+  return `GET ${API_URL}${path}`;
+}
+
+function clearApiCache() {
+  getCache.clear();
+}
+
+async function doApiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const response = await fetch(`${API_URL}${path}`, {
     method: options.method ?? "GET",
     credentials: "include",
@@ -44,6 +56,36 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   }
 
   return payload as T;
+}
+
+export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const method = (options.method ?? "GET").toUpperCase();
+  const key = getCacheKey(path);
+
+  if (method === "GET" && options.body === undefined) {
+    const cached = getCache.get(key);
+    if (cached && Date.now() - cached.at < GET_CACHE_TTL_MS) {
+      return cached.value as T;
+    }
+    const existing = inflightGet.get(key);
+    if (existing) return existing as Promise<T>;
+
+    const promise = doApiRequest<T>(path, { ...options, method: "GET" })
+      .then((value) => {
+        getCache.set(key, { at: Date.now(), value });
+        return value;
+      })
+      .finally(() => {
+        if (inflightGet.get(key) === promise) inflightGet.delete(key);
+      });
+
+    inflightGet.set(key, promise);
+    return promise;
+  }
+
+  const result = await doApiRequest<T>(path, { ...options, method: method as RequestOptions["method"] });
+  clearApiCache();
+  return result;
 }
 
 export type ConditionCode = "BRAND_NEW" | "RECONDITIONED";

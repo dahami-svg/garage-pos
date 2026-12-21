@@ -166,9 +166,43 @@ function mapPurchase(row: any) {
   };
 }
 
-const include = {
-  suppliers: true,
-  purchase_items: { include: { parts: { include: { part_stock: true } } } },
+const purchaseSelect = {
+  id: true,
+  purchase_code: true,
+  purchase_type: true,
+  supplier_id: true,
+  invoice_number: true,
+  purchase_date: true,
+  due_date: true,
+  subtotal: true,
+  discount: true,
+  total_amount: true,
+  paid_amount: true,
+  balance_amount: true,
+  payment_status: true,
+  purchase_status: true,
+  notes: true,
+  suppliers: { select: { supplier_name: true, phone: true } },
+  purchase_items: {
+    select: {
+      id: true,
+      part_id: true,
+      condition_type: true,
+      quantity: true,
+      unit_cost: true,
+      selling_price: true,
+      subtotal: true,
+      parts: {
+        select: {
+          part_code: true,
+          part_name: true,
+          category: true,
+          brand: true,
+          part_stock: { select: { condition_type: true, rack_number: true } },
+        },
+      },
+    },
+  },
 } as const;
 
 async function hasReceivedMovements(tx: any, purchaseId: bigint) {
@@ -229,12 +263,12 @@ function totals(items: any[], discount: number, additional: number, paid: number
 }
 
 export async function listPurchases() {
-  const rows = await prisma.purchases.findMany({ include, orderBy: [{ purchase_date: "desc" }, { id: "desc" }] });
+  const rows = await prisma.purchases.findMany({ select: purchaseSelect, orderBy: [{ purchase_date: "desc" }, { id: "desc" }] });
   return rows.map(mapPurchase);
 }
 
 export async function getPurchaseById(id: bigint) {
-  const row = await prisma.purchases.findUnique({ where: { id }, include });
+  const row = await prisma.purchases.findUnique({ where: { id }, select: purchaseSelect });
   return row ? mapPurchase(row) : null;
 }
 
@@ -345,7 +379,7 @@ export async function createPurchase(input: any, userId?: bigint) {
       await applyReceive(tx, purchase.id, userId, rackByKey);
     }
 
-    const row = await tx.purchases.findUnique({ where: { id: purchase.id }, include });
+    const row = await tx.purchases.findUnique({ where: { id: purchase.id }, select: purchaseSelect });
     return mapPurchase(row);
   });
 }
@@ -381,24 +415,24 @@ async function applyReceive(tx: any, purchaseId: bigint, userId?: bigint, rackBy
 
 export async function receivePurchase(id: bigint, userId?: bigint) {
   return prisma.$transaction(async (tx) => {
-    const purchase = await tx.purchases.findUnique({ where: { id }, include });
+    const purchase = await tx.purchases.findUnique({ where: { id }, select: purchaseSelect });
     if (!purchase) throw new Error("Purchase not found.");
     if (purchase.purchase_status === "CANCELLED") throw new Error("Cancelled purchases cannot be received.");
     const result = await applyReceive(tx, id, userId);
     if (purchase.purchase_status !== "RECEIVED") {
       await tx.purchases.update({ where: { id }, data: { purchase_status: "RECEIVED", updated_at: new Date() } });
     }
-    const row = await tx.purchases.findUnique({ where: { id }, include });
+    const row = await tx.purchases.findUnique({ where: { id }, select: purchaseSelect });
     return { purchase: mapPurchase(row), alreadyReceived: result.already };
   });
 }
 
 export async function cancelPurchase(id: bigint, userId?: bigint) {
   return prisma.$transaction(async (tx) => {
-    const purchase = await tx.purchases.findUnique({ where: { id }, include: { purchase_items: true } });
+    const purchase = await tx.purchases.findUnique({ where: { id }, select: { ...purchaseSelect, purchase_items: { select: { id: true, part_id: true, condition_type: true, quantity: true, unit_cost: true, selling_price: true, subtotal: true } } } });
     if (!purchase) throw new Error("Purchase not found.");
     if (purchase.purchase_status === "CANCELLED") {
-      const row = await tx.purchases.findUnique({ where: { id }, include });
+      const row = await tx.purchases.findUnique({ where: { id }, select: purchaseSelect });
       return mapPurchase(row);
     }
     const wasReceived = purchase.purchase_status === "RECEIVED" || await hasReceivedMovements(tx, id);
@@ -425,7 +459,7 @@ export async function cancelPurchase(id: bigint, userId?: bigint) {
       }
     }
     await tx.purchases.update({ where: { id }, data: { purchase_status: "CANCELLED", updated_at: new Date() } });
-    const row = await tx.purchases.findUnique({ where: { id }, include });
+    const row = await tx.purchases.findUnique({ where: { id }, select: purchaseSelect });
     return mapPurchase(row);
   });
 }
@@ -439,7 +473,7 @@ export async function updatePurchase(id: bigint, input: any, userId?: bigint) {
   const desiredStatus = String(input.status ?? "").toUpperCase();
 
   return prisma.$transaction(async (tx) => {
-    const existing = await tx.purchases.findUnique({ where: { id }, include: { purchase_items: true } });
+    const existing = await tx.purchases.findUnique({ where: { id }, select: { ...purchaseSelect, purchase_items: { select: { id: true, part_id: true, condition_type: true, quantity: true, unit_cost: true, selling_price: true, subtotal: true } } } });
     if (!existing) throw new Error("Purchase not found.");
     if (existing.purchase_status === "CANCELLED") throw new Error("Cancelled purchases cannot be edited.");
 
@@ -539,7 +573,7 @@ export async function updatePurchase(id: bigint, input: any, userId?: bigint) {
       await tx.purchases.update({ where: { id }, data: { purchase_status: "CANCELLED", updated_at: new Date() } });
     }
 
-    const row = await tx.purchases.findUnique({ where: { id }, include });
+    const row = await tx.purchases.findUnique({ where: { id }, select: purchaseSelect });
     return mapPurchase(row);
   });
 }
@@ -614,7 +648,7 @@ export async function recordPurchasePayment(id: bigint, input: any, userId?: big
       },
     });
 
-    const row = await tx.purchases.findUnique({ where: { id }, include });
+    const row = await tx.purchases.findUnique({ where: { id }, select: purchaseSelect });
     return mapPurchase(row);
   });
 }

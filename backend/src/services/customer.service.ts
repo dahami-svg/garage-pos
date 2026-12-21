@@ -9,14 +9,6 @@ import {
   paletteColor,
 } from "../utils/http";
 
-const customerInclude = {
-  vehicles: { select: { id: true } },
-  repair_jobs: { select: { id: true } },
-  invoices: {
-    select: { paid_amount: true, balance_amount: true, invoice_status: true },
-  },
-};
-
 export type CustomerView = {
   numericId: string;
   id: string;
@@ -38,14 +30,13 @@ export type CustomerView = {
   color: string;
 };
 
-function mapCustomer(row: any): CustomerView {
-  const invoices = row.invoices ?? [];
-  const spent = invoices.reduce(
+function mapCustomer(row: any, stats?: { vehicles: number; jobs: number; spent: number; outstanding: number }): CustomerView {
+  const spent = stats?.spent ?? (row.invoices ?? []).reduce(
     (sum: number, invoice: any) =>
       invoice.invoice_status === "CANCELLED" ? sum : sum + money(invoice.paid_amount),
     0,
   );
-  const outstanding = invoices.reduce(
+  const outstanding = stats?.outstanding ?? (row.invoices ?? []).reduce(
     (sum: number, invoice: any) =>
       invoice.invoice_status === "CANCELLED" ? sum : sum + money(invoice.balance_amount),
     0,
@@ -64,8 +55,8 @@ function mapCustomer(row: any): CustomerView {
     registered: displayDate(row.created_at),
     type: row.customer_type ?? "Individual",
     status: row.is_active ? "Active" : "Inactive",
-    vehicles: (row.vehicles ?? []).length,
-    jobs: (row.repair_jobs ?? []).length,
+    vehicles: stats?.vehicles ?? (row.vehicles ?? []).length,
+    jobs: stats?.jobs ?? (row.repair_jobs ?? []).length,
     spent,
     outstanding,
     notes: row.notes ?? "",
@@ -75,14 +66,68 @@ function mapCustomer(row: any): CustomerView {
 
 export async function listCustomers(): Promise<CustomerView[]> {
   const rows = await prisma.customers.findMany({
-    include: customerInclude,
     orderBy: { created_at: "desc" },
+    select: {
+      id: true,
+      customer_code: true,
+      full_name: true,
+      phone: true,
+      alt_phone: true,
+      email: true,
+      address: true,
+      city: true,
+      created_at: true,
+      customer_type: true,
+      is_active: true,
+      notes: true,
+    },
   });
-  return rows.map(mapCustomer);
+
+  if (rows.length === 0) return [];
+
+  const ids = rows.map((r) => r.id);
+  const [vehicleGroups, jobGroups, invoiceRows] = await Promise.all([
+    prisma.vehicles.groupBy({ by: ["customer_id"], where: { customer_id: { in: ids } }, _count: { _all: true } }),
+    prisma.repair_jobs.groupBy({ by: ["customer_id"], where: { customer_id: { in: ids } }, _count: { _all: true } }),
+    prisma.invoices.findMany({
+      where: { customer_id: { in: ids }, invoice_status: { not: "CANCELLED" } },
+      select: { customer_id: true, paid_amount: true, balance_amount: true },
+    }),
+  ]);
+
+  const vehicles = new Map(vehicleGroups.filter((g) => g.customer_id !== null).map((g) => [g.customer_id!.toString(), Number(g._count._all ?? 0)]));
+  const jobs = new Map(jobGroups.filter((g) => g.customer_id !== null).map((g) => [g.customer_id!.toString(), Number(g._count._all ?? 0)]));
+  const totals = new Map<string, { spent: number; outstanding: number }>();
+  for (const inv of invoiceRows) {
+    if (!inv.customer_id) continue;
+    const key = inv.customer_id.toString();
+    const prev = totals.get(key) ?? { spent: 0, outstanding: 0 };
+    prev.spent += money(inv.paid_amount);
+    prev.outstanding += money(inv.balance_amount);
+    totals.set(key, prev);
+  }
+
+  return rows.map((row) => {
+    const key = row.id.toString();
+    const t = totals.get(key);
+    return mapCustomer(row, {
+      vehicles: vehicles.get(key) ?? 0,
+      jobs: jobs.get(key) ?? 0,
+      spent: t?.spent ?? 0,
+      outstanding: t?.outstanding ?? 0,
+    });
+  });
 }
 
 export async function getCustomer(id: bigint): Promise<CustomerView | null> {
-  const row = await prisma.customers.findUnique({ where: { id }, include: customerInclude });
+  const row = await prisma.customers.findUnique({
+    where: { id },
+    include: {
+      vehicles: { select: { id: true } },
+      repair_jobs: { select: { id: true } },
+      invoices: { select: { paid_amount: true, balance_amount: true, invoice_status: true } },
+    },
+  });
   return row ? mapCustomer(row) : null;
 }
 
@@ -90,7 +135,6 @@ export async function getCustomerDetail(id: bigint) {
   const row = await prisma.customers.findUnique({
     where: { id },
     include: {
-      ...customerInclude,
       vehicles: { include: { vehicle_types: true } },
       repair_jobs: {
         include: { vehicles: true },
@@ -200,7 +244,11 @@ export async function createCustomer(input: CustomerInput): Promise<CustomerView
       notes: input.notes?.trim() || null,
       ...(input.createdAt ? { created_at: new Date(input.createdAt) } : {}),
     },
-    include: customerInclude,
+    include: {
+      vehicles: { select: { id: true } },
+      repair_jobs: { select: { id: true } },
+      invoices: { select: { paid_amount: true, balance_amount: true, invoice_status: true } },
+    },
   });
 
   return mapCustomer(created);
@@ -229,7 +277,15 @@ export async function updateCustomer(id: bigint, input: CustomerInput): Promise<
   if (input.status !== undefined) data.is_active = input.status !== "Inactive";
   if (input.notes !== undefined) data.notes = input.notes.trim() || null;
 
-  const updated = await prisma.customers.update({ where: { id }, data, include: customerInclude });
+  const updated = await prisma.customers.update({
+    where: { id },
+    data,
+    include: {
+      vehicles: { select: { id: true } },
+      repair_jobs: { select: { id: true } },
+      invoices: { select: { paid_amount: true, balance_amount: true, invoice_status: true } },
+    },
+  });
   return mapCustomer(updated);
 }
 

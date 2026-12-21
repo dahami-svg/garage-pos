@@ -231,7 +231,6 @@ export async function getDashboard(): Promise<DashboardPayload> {
     recentJobRows,
     partRows,
     recentInvoiceRows,
-    customers,
   ] = await Promise.all([
     // Invoice totals over the widest chart window; also used for today's
     // revenue and the daily/weekly/monthly buckets.
@@ -267,17 +266,29 @@ export async function getDashboard(): Promise<DashboardPayload> {
     prisma.repair_jobs.findMany({
       orderBy: { created_at: "desc" },
       take: 6,
-      include: {
-        customers: true,
-        vehicles: true,
-        mechanic: true,
+      select: {
+        id: true,
+        job_code: true,
+        vehicle_number: true,
+        job_status: true,
+        estimated_cost: true,
+        created_at: true,
+        customers: { select: { full_name: true, phone: true } },
+        vehicles: { select: { make: true, model: true } },
+        mechanic: { select: { full_name: true } },
         repair_job_parts: { select: { subtotal: true, stock_status: true } },
         repair_job_labour: { select: { subtotal: true } },
       },
     }),
     prisma.parts.findMany({
       where: { is_active: true },
-      include: { part_stock: true },
+      select: {
+        id: true,
+        part_code: true,
+        part_name: true,
+        minimum_stock: true,
+        part_stock: { select: { condition_type: true, quantity: true } },
+      },
       orderBy: { part_name: "asc" },
     }),
     // Do not include customers: imported invoices can reference deleted
@@ -285,12 +296,33 @@ export async function getDashboard(): Promise<DashboardPayload> {
     prisma.invoices.findMany({
       orderBy: { invoice_date: "desc" },
       take: 6,
+      select: {
+        id: true,
+        invoice_code: true,
+        customer_id: true,
+        invoice_date: true,
+        total_amount: true,
+        paid_amount: true,
+        invoice_status: true,
+      },
     }),
-    prisma.customers.findMany({ select: { id: true, full_name: true } }),
   ]);
 
+  const recentCustomerIds = Array.from(
+    new Set(
+      recentInvoiceRows
+        .map((invoice) => invoice.customer_id?.toString())
+        .filter((id): id is string => Boolean(id)),
+    ),
+  );
+  const recentCustomers = recentCustomerIds.length
+    ? await prisma.customers.findMany({
+        where: { id: { in: recentCustomerIds.map((id) => BigInt(id)) } },
+        select: { id: true, full_name: true },
+      })
+    : [];
   const dashboardCustomerNames = new Map(
-    customers.map((c) => [c.id.toString(), c.full_name]),
+    recentCustomers.map((c) => [c.id.toString(), c.full_name]),
   );
 
   /* -------------------------------- revenue ------------------------------- */
@@ -303,20 +335,22 @@ export async function getDashboard(): Promise<DashboardPayload> {
 
   (["Daily", "Weekly", "Monthly"] as DashboardPeriod[]).forEach((period) => {
     const buckets = buildBuckets(period);
-    const values = buckets.map((bucket) =>
-      round2(
-        revenueInvoices
-          .filter((invoice) => {
-            const date = new Date(invoice.invoice_date).getTime();
-            return date >= bucket.start.getTime() && date < bucket.end.getTime();
-          })
-          .reduce((sum, invoice) => sum + money(invoice.total_amount), 0),
-      ),
-    );
+    const values = buckets.map(() => 0);
+    for (const invoice of revenueInvoices) {
+      const date = new Date(invoice.invoice_date).getTime();
+      for (let index = 0; index < buckets.length; index += 1) {
+        const bucket = buckets[index];
+        if (date >= bucket.start.getTime() && date < bucket.end.getTime()) {
+          values[index] += money(invoice.total_amount);
+          break;
+        }
+      }
+    }
+    const rounded = values.map((value) => round2(value));
     revenue[period] = {
       labels: buckets.map((bucket) => bucket.label),
-      values,
-      total: round2(values.reduce((sum, value) => sum + value, 0)),
+      values: rounded,
+      total: round2(rounded.reduce((sum, value) => sum + value, 0)),
     };
   });
 
