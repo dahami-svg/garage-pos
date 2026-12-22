@@ -137,14 +137,18 @@ export default function LoginPage({
         },
       );
 
-      const data = await response.json();
+      const contentType = response.headers.get("content-type") || "";
+      const data = contentType.includes("application/json") ? await response.json().catch(() => null) : null;
 
-      if (!response.ok || !data.success) {
+      if (!response.ok || !data?.success) {
+        const backendDown = response.status >= 500 || !contentType.includes("application/json");
         setError(
-          data.message ||
-          (isSignup
-            ? "Unable to create your account. Please try again."
-            : "Unable to sign in. Please try again."),
+          data?.message ||
+            (backendDown
+              ? "Unable to reach the backend API. Start the backend (npm run backend:dev) and make sure DATABASE_URL is configured."
+              : isSignup
+                ? "Unable to create your account. Please try again."
+                : "Unable to sign in. Please try again."),
         );
         return;
       }
@@ -344,7 +348,7 @@ export default function LoginPage({
                         password: e.target.value,
                       })
                     }
-                    placeholder="••••••••"
+                    placeholder="Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢"
                     autoComplete={
                       isSignup ? "new-password" : "current-password"
                     }
@@ -420,7 +424,7 @@ export default function LoginPage({
                 {loading ? (
                   <>
                     <span className="btn-spinner" />
-                    {isSignup ? "Creating account…" : "Signing in…"}
+                    {isSignup ? "Creating accountÃ¢â‚¬Â¦" : "Signing inÃ¢â‚¬Â¦"}
                   </>
                 ) : (
                   <>

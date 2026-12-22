@@ -1,23 +1,30 @@
-node_modules/
+﻿node_modules/
+.next/
 dist/
 build/
 .cache/
-.env*
-.vite/
-vite.config.*.timestamp-*
+.env
+.env.*
+!.env.example
 *.tsbuildinfo
 *-debug.log*
 logs/
 *.log
-.claude-replay.*
-.tmp-*
-/.figma/design-context/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
 
-# Platform-managed agentplat state, not project source. In the
-# client-initiated single-repo workspace layout (make's `Path: "."` spec) the
-# repo root IS the workspace root, so these land inside this repo rather than
-# beside it.
+# Generated
+/generated/prisma
+
+# OS/editor junk
+.DS_Store
+Thumbs.db
+
+# Platform-managed agent state
 /.plugins/
 /.opencode-skills/
-
-/generated/prisma
+/.figma/design-context/
+.claude-replay.*
+.tmp-*

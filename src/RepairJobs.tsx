@@ -356,7 +356,7 @@ export function getVehicleModePatch(mode: "existing" | "new"): Partial<JobForm> 
 const lkr = (n: number) => `LKR ${Math.round(n).toLocaleString("en-LK")}`;
 
 function formatHistoryDate(iso: string) {
-  if (!iso) return "—";
+  if (!iso) return "â€”";
   return formatDisplayDateTime(iso);
 }
 
@@ -567,7 +567,7 @@ export default function RepairJobs({
       const res = await fetch(`${API_URL}/repair-jobs/options`, { credentials: "include" });
       let data: any = null;
       try {
-        data = await res.json();
+        data = await res.json().catch(() => null);
       } catch {
         data = null;
       }
@@ -721,7 +721,7 @@ export default function RepairJobs({
     const list = options.customers.map((customer) => ({
       label: customer.name,
       value: customer.id,
-      detail: [customer.phone, customer.email].filter(Boolean).join(" · ") || undefined,
+      detail: [customer.phone, customer.email].filter(Boolean).join(" Â· ") || undefined,
     }));
     // Sort or move "Walk-in Customer" to the top of the list
     list.sort((a, b) => {
@@ -742,7 +742,7 @@ export default function RepairJobs({
     return scoped.map((vehicle) => ({
       label: vehicle.reg,
       value: vehicle.id,
-      detail: [vehicle.make, vehicle.model, vehicle.type].filter(Boolean).join(" · "),
+      detail: [vehicle.make, vehicle.model, vehicle.type].filter(Boolean).join(" Â· "),
     }));
   }, [options.vehicles, form.customerMode, form.customerId]);
 
@@ -1321,7 +1321,7 @@ export default function RepairJobs({
       });
       let data: any = null;
       try {
-        data = await res.json();
+        data = await res.json().catch(() => null);
       } catch {
         data = null;
       }
@@ -1467,7 +1467,7 @@ export default function RepairJobs({
   }
 
   async function returnExistingPart(line: RepairJobPart) {
-    if (!window.confirm(`Return ${line.quantity} × ${line.name} to stock?`)) return;
+    if (!window.confirm(`Return ${line.quantity} Ã— ${line.name} to stock?`)) return;
     await runPartRequest(
       `/${line.id}/return`,
       "POST",
@@ -1943,7 +1943,7 @@ export default function RepairJobs({
             </button>
             <div>
               <span>Repair Jobs</span>
-              <h2>Loading job…</h2>
+              <h2>Loading jobâ€¦</h2>
               <p>Fetching the latest details from the database.</p>
             </div>
           </div>
@@ -1987,7 +1987,7 @@ export default function RepairJobs({
                 disabled={deleting}
                 title="Delete repair job"
               >
-                <X size={15} /> {deleting ? "Deleting…" : "Delete"}
+                <X size={15} /> {deleting ? "Deletingâ€¦" : "Delete"}
               </button>
             )}
           </div>
@@ -2008,7 +2008,7 @@ export default function RepairJobs({
                     ))}
                   </Select>
                   <button onClick={saveStatus} disabled={savingStatus || statusUpdate === detail.status}>
-                    {savingStatus ? "Saving…" : "Update Status"}
+                    {savingStatus ? "Savingâ€¦" : "Update Status"}
                   </button>
                 </div>
               </div>
@@ -2109,7 +2109,7 @@ export default function RepairJobs({
                         onClick={() => void saveDetailEdit()}
                         disabled={savingEdit}
                       >
-                        {savingEdit ? "Saving…" : "Save Changes"}
+                        {savingEdit ? "Savingâ€¦" : "Save Changes"}
                       </button>
                     </div>
                   </div>
@@ -2133,19 +2133,19 @@ export default function RepairJobs({
                         <dt>
                           <Phone size={14} /> Phone
                         </dt>
-                        <dd>{detail.phone || "—"}</dd>
+                        <dd>{detail.phone || "â€”"}</dd>
                       </div>
                       <div>
                         <dt>
                           <Mail size={14} /> Email
                         </dt>
-                        <dd>{detail.email || "—"}</dd>
+                        <dd>{detail.email || "â€”"}</dd>
                       </div>
                       <div>
                         <dt>
                           <MapPin size={14} /> Address
                         </dt>
-                        <dd>{detail.address || "—"}</dd>
+                        <dd>{detail.address || "â€”"}</dd>
                       </div>
                     </dl>
                   </>
@@ -2248,7 +2248,7 @@ export default function RepairJobs({
                         onClick={() => void saveDetailEdit()}
                         disabled={savingEdit}
                       >
-                        {savingEdit ? "Saving…" : "Save Changes"}
+                        {savingEdit ? "Savingâ€¦" : "Save Changes"}
                       </button>
                     </div>
                   </div>
@@ -2266,19 +2266,19 @@ export default function RepairJobs({
                     <dl className="vehicle-specs">
                       <div>
                         <dt>Type</dt>
-                        <dd>{detail.type || "—"}</dd>
+                        <dd>{detail.type || "â€”"}</dd>
                       </div>
                       <div>
                         <dt>Year</dt>
-                        <dd>{detail.year ?? "—"}</dd>
+                        <dd>{detail.year ?? "â€”"}</dd>
                       </div>
                       <div>
                         <dt>Colour</dt>
-                        <dd>{detail.colour || "—"}</dd>
+                        <dd>{detail.colour || "â€”"}</dd>
                       </div>
                       <div>
                         <dt>Make</dt>
-                        <dd>{detail.make || "—"}</dd>
+                        <dd>{detail.make || "â€”"}</dd>
                       </div>
                     </dl>
                   </>
@@ -2338,7 +2338,7 @@ export default function RepairJobs({
                       onClick={() => void saveDetailEdit()}
                       disabled={savingEdit}
                     >
-                      {savingEdit ? "Saving…" : "Save Changes"}
+                      {savingEdit ? "Savingâ€¦" : "Save Changes"}
                     </button>
                   </div>
                 </div>
@@ -2492,7 +2492,7 @@ export default function RepairJobs({
                       <Package size={15} /> Add Spare Part
                     </span>
                     <small>
-                      Search inventory to add parts. Use + / − in the Qty column to change
+                      Search inventory to add parts. Use + / âˆ’ in the Qty column to change
                       quantity. Stock is deducted when the job is saved.
                     </small>
                   </div>
@@ -2632,7 +2632,7 @@ export default function RepairJobs({
                       onClick={() => void addServiceCharge()}
                       disabled={savingService}
                     >
-                      <Plus size={14} /> {savingService ? "Adding…" : "Add Repair Charge"}
+                      <Plus size={14} /> {savingService ? "Addingâ€¦" : "Add Repair Charge"}
                     </button>
                   </div>
                 </div>
@@ -2669,7 +2669,7 @@ export default function RepairJobs({
                 </div>
                 <div>
                   <span>Expected Completion</span>
-                  <b>{formatDisplayDate(detail.expectedCompletion) || "—"}</b>
+                  <b>{formatDisplayDate(detail.expectedCompletion) || "â€”"}</b>
                 </div>
                 <div>
                   <span>Current Status</span>
@@ -2690,7 +2690,7 @@ export default function RepairJobs({
                   }
                 />
                 <button onClick={() => void saveMechanic()} disabled={savingMechanic}>
-                  {savingMechanic ? "Saving…" : "Assign"}
+                  {savingMechanic ? "Savingâ€¦" : "Assign"}
                 </button>
               </div>
             </article>
@@ -2709,7 +2709,7 @@ export default function RepairJobs({
               </div>
               <div>
                 <span>Discount</span>
-                <b>—</b>
+                <b>â€”</b>
               </div>
               <div>
                 <span>Tax</span>
@@ -2743,11 +2743,11 @@ export default function RepairJobs({
                       <p>
                         <b>
                           {item.oldStatus
-                            ? `${item.oldStatus} → ${item.status}`
+                            ? `${item.oldStatus} â†’ ${item.status}`
                             : `Status set to ${item.status}`}
                         </b>
                         <small>
-                          {item.changedBy} · {formatHistoryDate(item.changedAt)}
+                          {item.changedBy} Â· {formatHistoryDate(item.changedAt)}
                         </small>
                       </p>
                     </div>
@@ -2850,8 +2850,8 @@ export default function RepairJobs({
             <h3>All Repair Jobs</h3>
             <p>
               {loaded
-                ? `${filteredJobs.length} jobs found · Updated just now`
-                : "Loading jobs…"}
+                ? `${filteredJobs.length} jobs found Â· Updated just now`
+                : "Loading jobsâ€¦"}
             </p>
           </div>
           {/*<button onClick={() => notify("Table settings opened")}>
@@ -2975,7 +2975,7 @@ export default function RepairJobs({
                 <tr>
                   <td className="no-jobs" colSpan={10}>
                     <Search size={22} />
-                    <b>{loaded ? "No repair jobs found" : "Loading repair jobs…"}</b>
+                    <b>{loaded ? "No repair jobs found" : "Loading repair jobsâ€¦"}</b>
                     <span>
                       {loaded
                         ? "Create a new job or change your search and filters."
@@ -2989,7 +2989,7 @@ export default function RepairJobs({
         </div>
         <div className="repair-pagination">
           <span>
-            Showing 1–{filteredJobs.length} of {filteredJobs.length} jobs
+            Showing 1â€“{filteredJobs.length} of {filteredJobs.length} jobs
           </span>
           <div>
             <button disabled>

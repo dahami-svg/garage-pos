@@ -1,16 +1,16 @@
 {
-  "name": "figma-make-app",
+  "name": "garage-pos",
   "version": "1.0.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "node ./node_modules/vite/bin/vite.js",
+    "dev": "node ./node_modules/next/dist/bin/next dev",
     "backend:dev": "node ./node_modules/tsx/dist/cli.mjs watch backend/src/server.ts",
-    "build": "node ./node_modules/vite/bin/vite.js build",
-    "vercel:build": "node ./node_modules/prisma/build/index.js generate && node ./scripts/patch-generated-client.mjs && node ./scripts/bundle-api.mjs && node ./node_modules/vite/bin/vite.js build",
-    "preview": "node ./node_modules/vite/bin/vite.js preview",
+    "build": "node ./node_modules/next/dist/bin/next build",
     "format": "oxfmt",
-    "typecheck:backend": "node ./node_modules/typescript/bin/tsc -p tsconfig.backend.json --pretty false"
+    "typecheck:backend": "node ./node_modules/typescript/bin/tsc -p tsconfig.backend.json --pretty false",
+    "start": "node ./node_modules/next/dist/bin/next start",
+    "lint": "node ./node_modules/next/dist/bin/next lint"
   },
   "dependencies": {
     "@inquirer/prompts": "^8.8.1",
@@ -28,18 +28,19 @@
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
-    "@tailwindcss/vite": "^4.0.0",
+    "@tailwindcss/postcss": "^4.1.18",
     "@types/cookie-parser": "^1.4.10",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
     "@types/node": "^22.20.7",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
-    "@vitejs/plugin-react": "^6.0.0",
+    "eslint": "^9.39.1",
+    "eslint-config-next": "^15.5.12",
+    "next": "^15.5.12",
     "oxfmt": "^0.76.0",
     "tailwindcss": "^4.0.0",
     "tsx": "^4.23.15",
-    "typescript": "^5.9.3",
-    "vite": "^8.0.5"
+    "typescript": "^5.9.3"
   }
 }

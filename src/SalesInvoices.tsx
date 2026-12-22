@@ -390,7 +390,7 @@ export default function SalesInvoices({
   async function loadRepairJobs() {
     try {
       const res = await fetch(`${API_URL}/sales/repair-jobs`, { credentials: "include" });
-      const data = await res.json();
+      const data = await res.json().catch(() => null);
       if (res.ok && data.success) {
         setRepairJobs(Array.isArray(data.data) ? data.data : []);
       } else {
@@ -544,7 +544,7 @@ export default function SalesInvoices({
           date: paymentDate,
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => null);
       if (!res.ok || !data.success) {
         notify(data.message || "Unable to record the payment.");
         return;
@@ -632,7 +632,7 @@ export default function SalesInvoices({
           notes: editorNotes,
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => null);
       if (!res.ok || !data.success) {
         notify(data.message || "Unable to save invoice adjustments.");
         return;
@@ -753,7 +753,7 @@ export default function SalesInvoices({
           status: "COMPLETED",
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => null);
       if (!res.ok || !data.success) {
         notify(data.message || "Unable to create the direct sale invoice.");
         return;
@@ -812,7 +812,7 @@ export default function SalesInvoices({
             </span>
             <h3>Record Payment</h3>
             <p>
-              {selected.id} · {selected.customer}
+              {selected.id} Â· {selected.customer}
             </p>
             <div className="payment-balance">
               <div>
@@ -877,7 +877,7 @@ export default function SalesInvoices({
                 Cancel
               </button>
               <button type="submit" disabled={busy}>
-                {busy ? "Saving…" : "Record Payment"}
+                {busy ? "Savingâ€¦" : "Record Payment"}
               </button>
             </div>
           </form>
@@ -959,10 +959,10 @@ export default function SalesInvoices({
                       <small>{job.phone}</small>
                     </td>
                     <td>
-                      {job.reg ? <span className="reg-plate">{job.reg}</span> : "—"}
+                      {job.reg ? <span className="reg-plate">{job.reg}</span> : "â€”"}
                       <small>{job.model}</small>
                     </td>
-                    <td>{job.description || "—"}</td>
+                    <td>{job.description || "â€”"}</td>
                     <td>{job.mechanic}</td>
                     <td>{job.status}</td>
                     <td>
@@ -998,7 +998,7 @@ export default function SalesInvoices({
                           onClick={() => void createRepairInvoice(job)}
                           disabled={busyJob === job.numericId}
                         >
-                          <FilePlus2Icon /> {busyJob === job.numericId ? "Creating…" : "Create Invoice"}
+                          <FilePlus2Icon /> {busyJob === job.numericId ? "Creatingâ€¦" : "Create Invoice"}
                         </button>
                       )}
                     </td>
@@ -1008,7 +1008,7 @@ export default function SalesInvoices({
                   <tr>
                     <td colSpan={10} className="no-jobs">
                       <Wrench size={24} />
-                      <b>{repairJobsLoaded ? "No repair jobs found" : "Loading repair jobs…"}</b>
+                      <b>{repairJobsLoaded ? "No repair jobs found" : "Loading repair jobsâ€¦"}</b>
                       <span>Newly created repair jobs appear here automatically.</span>
                     </td>
                   </tr>
@@ -1037,7 +1037,7 @@ export default function SalesInvoices({
             <h2>
               {editing.id} <PaymentBadge status={editing.status} label={editing.statusLabel} />
             </h2>
-            <p>Loaded from repair job {editing.repairJobCode || editing.repairJobId || "—"}.</p>
+            <p>Loaded from repair job {editing.repairJobCode || editing.repairJobId || "â€”"}.</p>
           </div>
           <span className="draft-indicator">{editing.statusLabel}</span>
         </div>
@@ -1063,12 +1063,12 @@ export default function SalesInvoices({
                 <div>
                   <span>Vehicle</span>
                   <b>{editing.vehicleModel || "Vehicle"}</b>
-                  <small>{editing.vehicle || "—"}</small>
+                  <small>{editing.vehicle || "â€”"}</small>
                 </div>
                 <div>
                   <span>Job Status</span>
                   <b className="completed-copy">
-                    <Check size={13} /> {editing.repairJobStatusLabel || "—"}
+                    <Check size={13} /> {editing.repairJobStatusLabel || "â€”"}
                   </b>
                   <small>{editing.mechanic || "Unassigned"}</small>
                 </div>
@@ -1108,7 +1108,7 @@ export default function SalesInvoices({
                           <b>{line.description}</b>
                         </td>
                         <td>
-                          <b>{line.code || "—"}</b>
+                          <b>{line.code || "â€”"}</b>
                           <small>{line.kind}</small>
                         </td>
                         <td>{line.quantity}</td>
@@ -1137,7 +1137,7 @@ export default function SalesInvoices({
                 </span>
                 <div>
                   <h3>Invoice Adjustments</h3>
-                  <p>Pick a discount percentage — it is applied to the synced subtotal.</p>
+                  <p>Pick a discount percentage â€” it is applied to the synced subtotal.</p>
                 </div>
               </div>
               <div className="form-grid form-grid-3">
@@ -1164,7 +1164,7 @@ export default function SalesInvoices({
                       </option>
                     ))}
                     {editorCustomDiscount > 0 && (
-                      <option value="custom">Custom — {formatLkr(editorCustomDiscount)}</option>
+                      <option value="custom">Custom â€” {formatLkr(editorCustomDiscount)}</option>
                     )}
                   </Select>
                   <small className="discount-hint">
@@ -1206,7 +1206,7 @@ export default function SalesInvoices({
                 </div>
                 <div>
                   <span>Discount{editorDiscountPercent > 0 ? ` (${editorDiscountPercent}%)` : ""}</span>
-                  <b className="discount-copy">− {formatLkr(editorDiscount)}</b>
+                  <b className="discount-copy">âˆ’ {formatLkr(editorDiscount)}</b>
                 </div>
                 <div>
                   <span>Additional Charges</span>
@@ -1242,7 +1242,7 @@ export default function SalesInvoices({
             onClick={() => void saveAdjustments(true)}
             disabled={busy}
           >
-            <Save size={15} /> {busy ? "Saving…" : "Save & Open Invoice"}
+            <Save size={15} /> {busy ? "Savingâ€¦" : "Save & Open Invoice"}
           </button>
         </div>
       </main>
@@ -1302,10 +1302,10 @@ export default function SalesInvoices({
                         value={selectedCustomerId}
                         onChange={(event) => setSelectedCustomerId(event.target.value)}
                       >
-                        <option value="">Select a customer…</option>
+                        <option value="">Select a customerâ€¦</option>
                         {customers.map((customer) => (
                           <option key={customer.id} value={customer.id}>
-                            {customer.name} — {customer.phone}
+                            {customer.name} â€” {customer.phone}
                           </option>
                         ))}
                       </Select>
@@ -1514,7 +1514,7 @@ export default function SalesInvoices({
                   </div>
                   <div>
                     <span>Discount{directDiscountPercent > 0 ? ` (${directDiscountPercent}%)` : ""}</span>
-                    <b className="discount-copy">− {formatLkr(directDiscount)}</b>
+                    <b className="discount-copy">âˆ’ {formatLkr(directDiscount)}</b>
                   </div>
                   <div className="grand-total">
                     <span>Grand Total</span>
@@ -1544,7 +1544,7 @@ export default function SalesInvoices({
               type="submit"
               disabled={directSubmitting || !directLines.length}
             >
-              <FileCheck2 size={15} /> {directSubmitting ? "Generating…" : "Generate Invoice"}
+              <FileCheck2 size={15} /> {directSubmitting ? "Generatingâ€¦" : "Generate Invoice"}
             </button>
           </div>
         </form>
@@ -1587,7 +1587,7 @@ export default function SalesInvoices({
             </h2>
             <p>
               Issued on {selected.date}
-              {selected.repairJobCode ? ` · Repair job ${selected.repairJobCode}` : ""}
+              {selected.repairJobCode ? ` Â· Repair job ${selected.repairJobCode}` : ""}
             </p>
           </div>
           <div className="detail-actions">
@@ -1633,15 +1633,15 @@ export default function SalesInvoices({
                 <span>Invoice Date</span>
                 <b>{selected.date}</b>
                 <span>Due Date</span>
-                <b>{formatDisplayDate(selected.dueDate) || "—"}</b>
+                <b>{formatDisplayDate(selected.dueDate) || "â€”"}</b>
               </div>
             </section>
             <section className="invoice-bill-grid">
               <div>
                 <small>BILL TO</small>
                 <b>{selected.customer}</b>
-                <span>{selected.phone || "—"}</span>
-                <span>{selected.address || "—"}</span>
+                <span>{selected.phone || "â€”"}</span>
+                <span>{selected.address || "â€”"}</span>
               </div>
               {selected.vehicle && (
                 <div>
@@ -1671,7 +1671,7 @@ export default function SalesInvoices({
                       <b>{line.description}</b>
                       <small>
                         {line.code}
-                        {line.kind ? ` · ${line.kind}` : ""}
+                        {line.kind ? ` Â· ${line.kind}` : ""}
                       </small>
                     </td>
                     <td>{line.kind}</td>
@@ -1696,7 +1696,7 @@ export default function SalesInvoices({
                 <span>
                   Reference:{" "}
                   {selected.payments.length
-                    ? selected.payments[selected.payments.length - 1].reference || "—"
+                    ? selected.payments[selected.payments.length - 1].reference || "â€”"
                     : "Not paid"}
                 </span>
               </div>
@@ -1707,7 +1707,7 @@ export default function SalesInvoices({
                 </div>
                 <div>
                   <dt>Discount</dt>
-                  <dd>− {formatLkr(selected.discount)}</dd>
+                  <dd>âˆ’ {formatLkr(selected.discount)}</dd>
                 </div>
                 <div>
                   <dt>Additional Charges</dt>
@@ -1946,7 +1946,7 @@ export default function SalesInvoices({
                     {invoice.vehicle ? (
                       <span className="reg-plate">{invoice.vehicle}</span>
                     ) : (
-                      "—"
+                      "â€”"
                     )}
                   </td>
                   <td>
@@ -1960,7 +1960,7 @@ export default function SalesInvoices({
                     </span>
                   </td>
                   <td>{formatLkr(invoice.subtotal)}</td>
-                  <td>{invoice.discount ? formatLkr(invoice.discount) : "—"}</td>
+                  <td>{invoice.discount ? formatLkr(invoice.discount) : "â€”"}</td>
                   <td>
                     <b>{formatLkr(invoice.total)}</b>
                   </td>
@@ -2007,7 +2007,7 @@ export default function SalesInvoices({
                 <tr>
                   <td colSpan={12} className="no-jobs">
                     <ReceiptText size={24} />
-                    <b>{loaded ? "No invoices found" : "Loading invoices…"}</b>
+                    <b>{loaded ? "No invoices found" : "Loading invoicesâ€¦"}</b>
                     <span>Create a repair invoice or a direct sales invoice to get started.</span>
                   </td>
                 </tr>
@@ -2017,12 +2017,12 @@ export default function SalesInvoices({
         </div>
         <div className="repair-pagination">
           <span>
-            Showing 1–{filteredInvoices.length} of {filteredInvoices.length} invoices
+            Showing 1â€“{filteredInvoices.length} of {filteredInvoices.length} invoices
           </span>
           <div>
-            <button disabled>‹</button>
+            <button disabled>â€¹</button>
             <button className="active">1</button>
-            <button disabled>›</button>
+            <button disabled>â€º</button>
           </div>
         </div>
       </section>

@@ -7,9 +7,14 @@
  * throws a readable Error whenever the request fails.
  */
 
-// Same-origin by default: Vercel serves the frontend and /api from one project.
-// Vite proxies /api to the local backend during development.
-export const API_URL = String(import.meta.env.VITE_API_URL ?? "/api").replace(/\/$/, "");
+// Same-origin by default: Next serves the frontend and /api from one app.
+// During development Next rewrites/proxies can be used if needed.
+const envApiUrl =
+  (typeof process !== "undefined" && process.env?.NEXT_PUBLIC_API_URL) ||
+  (typeof import.meta !== "undefined" && (import.meta as any).env?.VITE_API_URL) ||
+  "/api";
+
+export const API_URL = String(envApiUrl).replace(/\/$/, "");
 
 type RequestOptions = {
   method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
@@ -39,11 +44,18 @@ async function doApiRequest<T>(path: string, options: RequestOptions = {}): Prom
     body: options.body === undefined ? undefined : JSON.stringify(options.body),
   });
 
+  const contentType = response.headers.get("content-type") || "";
   let payload: any = null;
-  try {
-    payload = await response.json();
-  } catch {
-    payload = null;
+  if (contentType.includes("application/json")) {
+    payload = await response.json().catch(() => null);
+  } else {
+    const text = await response.text().catch(() => "");
+    try {
+      payload = text ? JSON.parse(text) : null;
+    } catch {
+      // Non-JSON response (e.g. Next/Proxy HTML error page when backend is down)
+      payload = null;
+    }
   }
 
   if (!response.ok || (payload && payload.success === false)) {
@@ -51,8 +63,14 @@ async function doApiRequest<T>(path: string, options: RequestOptions = {}): Prom
       payload?.message ||
       (response.status === 401
         ? "Please sign in to continue."
-        : `Request failed with status ${response.status}.`);
+        : response.status >= 500
+          ? "Server error. Please make sure the backend API is running."
+          : `Request failed with status ${response.status}.`);
     throw new Error(message);
+  }
+
+  if (payload == null) {
+    throw new Error("Unexpected server response. Please make sure the backend API is running.");
   }
 
   return payload as T;
