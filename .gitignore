@@ -3,6 +3,7 @@
 dist/
 build/
 .cache/
+.vercel/
 .env
 .env.*
 !.env.example
@@ -15,16 +16,8 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 
-# Generated
-/generated/prisma
-
 # OS/editor junk
 .DS_Store
 Thumbs.db
 
-# Platform-managed agent state
-/.plugins/
-/.opencode-skills/
-/.figma/design-context/
-.claude-replay.*
 .tmp-*

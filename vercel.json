@@ -1,5 +1,0 @@
-﻿{
-  "framework": "next",
-  "buildCommand": "npm run build",
-  "outputDirectory": ".next"
-}

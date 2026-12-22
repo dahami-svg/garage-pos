@@ -1,0 +1,2515 @@
+{
+  "audit_logs": {
+    "fields": {
+      "id": {
+        "type": "BigInt",
+        "optional": false
+      },
+      "user_id": {
+        "type": "BigInt",
+        "optional": true
+      },
+      "action": {
+        "type": "String",
+        "optional": false
+      },
+      "table_name": {
+        "type": "String",
+        "optional": true
+      },
+      "record_id": {
+        "type": "BigInt",
+        "optional": true
+      },
+      "description": {
+        "type": "String",
+        "optional": true
+      },
+      "ip_address": {
+        "type": "String",
+        "optional": true
+      },
+      "created_at": {
+        "type": "DateTime",
+        "optional": false,
+        "default": "now("
+      }
+    },
+    "relations": {
+      "users": {
+        "model": "users",
+        "many": false,
+        "local": "user_id",
+        "remote": "id"
+      }
+    },
+    "unique": []
+  },
+  "attendances": {
+    "fields": {
+      "id": {
+        "type": "BigInt",
+        "optional": false
+      },
+      "attendance_code": {
+        "type": "String",
+        "optional": false
+      },
+      "employee_id": {
+        "type": "BigInt",
+        "optional": false
+      },
+      "employee_name": {
+        "type": "String",
+        "optional": false
+      },
+      "attendance_date": {
+        "type": "DateTime",
+        "optional": false
+      },
+      "time_in": {
+        "type": "DateTime",
+        "optional": true
+      },
+      "time_out": {
+        "type": "DateTime",
+        "optional": true
+      },
+      "remarks": {
+        "type": "String",
+        "optional": true
+      },
+      "created_by": {
+        "type": "BigInt",
+        "optional": true
+      },
+      "updated_by": {
+        "type": "BigInt",
+        "optional": true
+      },
+      "created_at": {
+        "type": "DateTime",
+        "optional": false,
+        "default": "now("
+      },
+      "updated_at": {
+        "type": "DateTime",
+        "optional": false,
+        "default": "now("
+      }
+    },
+    "relations": {
+      "employees": {
+        "model": "employees",
+        "many": false,
+        "local": "employee_id",
+        "remote": "id"
+      },
+      "creator": {
+        "model": "users",
+        "many": false,
+        "name": "attendances_created_by",
+        "local": "created_by",
+        "remote": "id"
+      },
+      "updater": {
+        "model": "users",
+        "many": false,
+        "name": "attendances_updated_by",
+        "local": "updated_by",
+        "remote": "id"
+      }
+    },
+    "unique": [
+      [
+        "attendance_code"
+      ],
+      [
+        "employee_id",
+        "attendance_date"
+      ]
+    ]
+  },
+  "employees": {
+    "fields": {
+      "id": {
+        "type": "BigInt",
+        "optional": false
+      },
+      "employee_code": {
+        "type": "String",
+        "optional": false
+      },
+      "full_name": {
+        "type": "String",
+        "optional": false
+      },
+      "phone": {
+        "type": "String",
+        "optional": true
+      },
+      "email": {
+        "type": "String",
+        "optional": true
+      },
+      "address": {
+        "type": "String",
+        "optional": true
+      },
+      "position": {
+        "type": "String",
+        "optional": true
+      },
+      "department": {
+        "type": "String",
+        "optional": true
+      },
+      "is_active": {
+        "type": "Boolean",
+        "optional": false,
+        "default": "true"
+      },
+      "user_id": {
+        "type": "BigInt",
+        "optional": true
+      },
+      "created_at": {
+        "type": "DateTime",
+        "optional": false,
+        "default": "now("
+      },
+      "updated_at": {
+        "type": "DateTime",
+        "optional": false,
+        "default": "now("
+      }
+    },
+    "relations": {
+      "users": {
+        "model": "users",
+        "many": false,
+        "local": "user_id",
+        "remote": "id"
+      },
+      "attendances": {
+        "model": "attendances",
+        "many": true,
+        "local": "id",
+        "remote": "employee_id"
+      },
+      "repair_jobs": {
+        "model": "repair_jobs",
+        "many": true,
+        "name": "repair_job_mechanic",
+        "local": "id",
+        "remote": "mechanic_id"
+      },
+      "repair_job_mechanics": {
+        "model": "repair_job_mechanics",
+        "many": true,
+        "name": "repair_job_mechanic_assignments",
+        "local": "id",
+        "remote": "employee_id"
+      }
+    },
+    "unique": [
+      [
+        "employee_code"
+      ]
+    ]
+  },
+  "customers": {
+    "fields": {
+      "id": {
+        "type": "BigInt",
+        "optional": false
+      },
+      "customer_code": {
+        "type": "String",
+        "optional": false
+      },
+      "full_name": {
+        "type": "String",
+        "optional": false
+      },
+      "phone": {
+        "type": "String",
+        "optional": false
+      },
+      "alt_phone": {
+        "type": "String",
+        "optional": true
+      },
+      "email": {
+        "type": "String",
+        "optional": true
+      },
+      "address": {
+        "type": "String",
+        "optional": true
+      },
+      "city": {
+        "type": "String",
+        "optional": true
+      },
+      "customer_type": {
+        "type": "String",
+        "optional": false,
+        "default": "\"Individual\""
+      },
+      "is_active": {
+        "type": "Boolean",
+        "optional": false,
+        "default": "true"
+      },
+      "notes": {
+        "type": "String",
+        "optional": true
+      },
+      "created_at": {
+        "type": "DateTime",
+        "optional": false,
+        "default": "now("
+      },
+      "updated_at": {
+        "type": "DateTime",
+        "optional": false,
+        "default": "now("
+      }
+    },
+    "relations": {
+      "invoices": {
+        "model": "invoices",
+        "many": true,
+        "local": "id",
+        "remote": "customer_id"
+      },
+      "payments": {
+        "model": "payments",
+        "many": true,
+        "local": "id",
+        "remote": "customer_id"
+      },
+      "sales": {
+        "model": "sales",
+        "many": true,
+        "local": "id",
+        "remote": "customer_id"
+      },
+      "vehicles": {
+        "model": "vehicles",
+        "many": true,
+        "local": "id",
+        "remote": "customer_id"
+      },
+      "repair_jobs": {
+        "model": "repair_jobs",
+        "many": true,
+        "local": "id",
+        "remote": "customer_id"
+      }
+    },
+    "unique": [
+      [
+        "customer_code"
+      ]
+    ]
+  },
+  "expense_categories": {
+    "fields": {
+      "id": {
+        "type": "BigInt",
+        "optional": false
+      },
+      "category_name": {
+        "type": "String",
+        "optional": false
+      },
+      "description": {
+        "type": "String",
+        "optional": true
+      }
+    },
+    "relations": {
+      "expenses": {
+        "model": "expenses",
+        "many": true,
+        "local": "id",
+        "remote": "category_id"
+      }
+    },
+    "unique": [
+      [
+        "category_name"
+      ]
+    ]
+  },
+  "expenses": {
+    "fields": {
+      "id": {
+        "type": "BigInt",
+        "optional": false
+      },
+      "expense_code": {
+        "type": "String",
+        "optional": false
+      },
+      "category_id": {
+        "type": "BigInt",
+        "optional": false
+      },
+      "expense_date": {
+        "type": "DateTime",
+        "optional": false
+      },
+      "description": {
+        "type": "String",
+        "optional": false
+      },
+      "amount": {
+        "type": "Float",
+        "optional": false
+      },
+      "payment_method": {
+        "type": "expenses_payment_method",
+        "optional": false,
+        "default": "CASH"
+      },
+      "paid_to": {
+        "type": "String",
+        "optional": true
+      },
+      "expense_status": {
+        "type": "String",
+        "optional": false,
+        "default": "\"PAID\""
+      },
+      "receipt": {
+        "type": "String",
+        "optional": true
+      },
+      "reference_number": {
+        "type": "String",
+        "optional": true
+      },
+      "notes": {
+        "type": "String",
+        "optional": true
+      },
+      "created_by": {
+        "type": "BigInt",
+        "optional": true
+      },
+      "created_at": {
+        "type": "DateTime",
+        "optional": false,
+        "default": "now("
+      }
+    },
+    "relations": {
+      "expense_categories": {
+        "model": "expense_categories",
+        "many": false,
+        "local": "category_id",
+        "remote": "id"
+      },
+      "users": {
+        "model": "users",
+        "many": false,
+        "local": "created_by",
+        "remote": "id"
+      }
+    },
+    "unique": [
+      [
+        "expense_code"
+      ]
+    ]
+  },
+  "invoice_items": {
+    "fields": {
+      "id": {
+        "type": "BigInt",
+        "optional": false
+      },
+      "invoice_id": {
+        "type": "BigInt",
+        "optional": false
+      },
+      "part_id": {
+        "type": "BigInt",
+        "optional": true
+      },
+      "description": {
+        "type": "String",
+        "optional": false
+      },
+      "item_type": {
+        "type": "invoice_items_item_type",
+        "optional": false
+      },
+      "quantity": {
+        "type": "Float",
+        "optional": false,
+        "default": "1.00"
+      },
+      "unit_price": {
+        "type": "Float",
+        "optional": false
+      },
+      "subtotal": {
+        "type": "Float",
+        "optional": false
+      }
+    },
+    "relations": {
+      "invoices": {
+        "model": "invoices",
+        "many": false,
+        "local": "invoice_id",
+        "remote": "id"
+      },
+      "parts": {
+        "model": "parts",
+        "many": false,
+        "local": "part_id",
+        "remote": "id"
+      }
+    },
+    "unique": []
+  },
+  "invoices": {
+    "fields": {
+      "id": {
+        "type": "BigInt",
+        "optional": false
+      },
+      "invoice_code": {
+        "type": "String",
+        "optional": false
+      },
+      "customer_id": {
+        "type": "BigInt",
+        "optional": false
+      },
+      "repair_job_id": {
+        "type": "BigInt",
+        "optional": true
+      },
+      "sale_id": {
+        "type": "BigInt",
+        "optional": true
+      },
+      "invoice_type": {
+        "type": "String",
+        "optional": false,
+        "default": "\"Repair Invoice\""
+      },
+      "vehicle_number": {
+        "type": "String",
+        "optional": true
+      },
+      "payment_method": {
+        "type": "String",
+        "optional": true
+      },
+      "invoice_date": {
+        "type": "DateTime",
+        "optional": false
+      },
+      "due_date": {
+        "type": "DateTime",
+        "optional": true
+      },
+      "subtotal": {
+        "type": "Float",
+        "optional": false,
+        "default": "0.00"
+      },
+      "discount": {
+        "type": "Float",
+        "optional": false,
+        "default": "0.00"
+      },
+      "additional_charges": {
+        "type": "Float",
+        "optional": false,
+        "default": "0.00"
+      },
+      "total_amount": {
+        "type": "Float",
+        "optional": false,
+        "default": "0.00"
+      },
+      "paid_amount": {
+        "type": "Float",
+        "optional": false,
+        "default": "0.00"
+      },
+      "balance_amount": {
+        "type": "Float",
+        "optional": false,
+        "default": "0.00"
+      },
+      "invoice_status": {
+        "type": "invoices_invoice_status",
+        "optional": false,
+        "default": "UNPAID"
+      },
+      "notes": {
+        "type": "String",
+        "optional": true
+      },
+      "created_by": {
+        "type": "BigInt",
+        "optional": true
+      },
+      "created_at": {
+        "type": "DateTime",
+        "optional": false,
+        "default": "now("
+      }
+    },
+    "relations": {
+      "invoice_items": {
+        "model": "invoice_items",
+        "many": true,
+        "local": "id",
+        "remote": "invoice_id"
+      },
+      "customers": {
+        "model": "customers",
+        "many": false,
+        "local": "customer_id",
+        "remote": "id"
+      },
+      "repair_jobs": {
+        "model": "repair_jobs",
+        "many": false,
+        "local": "repair_job_id",
+        "remote": "id"
+      },
+      "sales": {
+        "model": "sales",
+        "many": false,
+        "local": "sale_id",
+        "remote": "id"
+      },
+      "users": {
+        "model": "users",
+        "many": false,
+        "local": "created_by",
+        "remote": "id"
+      },
+      "payment_allocations": {
+        "model": "payment_allocations",
+        "many": true,
+        "local": "id",
+        "remote": "invoice_id"
+      }
+    },
+    "unique": [
+      [
+        "invoice_code"
+      ]
+    ]
+  },
+  "login_attempts": {
+    "fields": {
+      "id": {
+        "type": "BigInt",
+        "optional": false
+      },
+      "username_or_email": {
+        "type": "String",
+        "optional": false
+      },
+      "successful": {
+        "type": "Boolean",
+        "optional": false,
+        "default": "false"
+      },
+      "attempted_at": {
+        "type": "DateTime",
+        "optional": false,
+        "default": "now("
+      },
+      "ip_address": {
+        "type": "String",
+        "optional": true
+      }
+    },
+    "relations": {},
+    "unique": []
+  },
+  "part_stock": {
+    "fields": {
+      "id": {
+        "type": "BigInt",
+        "optional": false
+      },
+      "part_id": {
+        "type": "BigInt",
+        "optional": false
+      },
+      "condition_type": {
+        "type": "part_stock_condition_type",
+        "optional": false
+      },
+      "quantity": {
+        "type": "Int",
+        "optional": false,
+        "default": "0"
+      },
+      "rack_number": {
+        "type": "String",
+        "optional": true
+      }
+    },
+    "relations": {
+      "parts": {
+        "model": "parts",
+        "many": false,
+        "local": "part_id",
+        "remote": "id"
+      }
+    },
+    "unique": [
+      [
+        "part_id",
+        "condition_type"
+      ]
+    ]
+  },
+  "parts": {
+    "fields": {
+      "id": {
+        "type": "BigInt",
+        "optional": false
+      },
+      "part_code": {
+        "type": "String",
+        "optional": false
+      },
+      "part_name": {
+        "type": "String",
+        "optional": false
+      },
+      "category": {
+        "type": "String",
+        "optional": true
+      },
+      "brand": {
+        "type": "String",
+        "optional": true
+      },
+      "description": {
+        "type": "String",
+        "optional": true
+      },
+      "vehicle_compatibility": {
+        "type": "String",
+        "optional": true
+      },
+      "compatible_models": {
+        "type": "String",
+        "optional": true
+      },
+      "purchase_price": {
+        "type": "Float",
+        "optional": false,
+        "default": "0.00"
+      },
+      "selling_price": {
+        "type": "Float",
+        "optional": false,
+        "default": "0.00"
+      },
+      "minimum_stock": {
+        "type": "Int",
+        "optional": false,
+        "default": "0"
+      },
+      "supplier_id": {
+        "type": "BigInt",
+        "optional": true
+      },
+      "is_active": {
+        "type": "Boolean",
+        "optional": false,
+        "default": "true"
+      },
+      "created_at": {
+        "type": "DateTime",
+        "optional": false,
+        "default": "now("
+      },
+      "updated_at": {
+        "type": "DateTime",
+        "optional": false,
+        "default": "now("
+      }
+    },
+    "relations": {
+      "supplier": {
+        "model": "suppliers",
+        "many": false,
+        "local": "supplier_id",
+        "remote": "id"
+      },
+      "invoice_items": {
+        "model": "invoice_items",
+        "many": true,
+        "local": "id",
+        "remote": "part_id"
+      },
+      "part_stock": {
+        "model": "part_stock",
+        "many": true,
+        "local": "id",
+        "remote": "part_id"
+      },
+      "purchase_items": {
+        "model": "purchase_items",
+        "many": true,
+        "local": "id",
+        "remote": "part_id"
+      },
+      "repair_job_parts": {
+        "model": "repair_job_parts",
+        "many": true,
+        "local": "id",
+        "remote": "part_id"
+      },
+      "sale_items": {
+        "model": "sale_items",
+        "many": true,
+        "local": "id",
+        "remote": "part_id"
+      },
+      "stock_adjustment_items": {
+        "model": "stock_adjustment_items",
+        "many": true,
+        "local": "id",
+        "remote": "part_id"
+      },
+      "stock_movements": {
+        "model": "stock_movements",
+        "many": true,
+        "local": "id",
+        "remote": "part_id"
+      }
+    },
+    "unique": [
+      [
+        "part_code"
+      ]
+    ]
+  },
+  "password_reset_tokens": {
+    "fields": {
+      "id": {
+        "type": "BigInt",
+        "optional": false
+      },
+      "user_id": {
+        "type": "BigInt",
+        "optional": false
+      },
+      "token_hash": {
+        "type": "String",
+        "optional": false
+      },
+      "expires_at": {
+        "type": "DateTime",
+        "optional": false
+      },
+      "used_at": {
+        "type": "DateTime",
+        "optional": true
+      },
+      "created_at": {
+        "type": "DateTime",
+        "optional": false,
+        "default": "now("
+      }
+    },
+    "relations": {
+      "users": {
+        "model": "users",
+        "many": false,
+        "local": "user_id",
+        "remote": "id"
+      }
+    },
+    "unique": [
+      [
+        "token_hash"
+      ]
+    ]
+  },
+  "payment_allocations": {
+    "fields": {
+      "id": {
+        "type": "BigInt",
+        "optional": false
+      },
+      "payment_id": {
+        "type": "BigInt",
+        "optional": false
+      },
+      "invoice_id": {
+        "type": "BigInt",
+        "optional": false
+      },
+      "allocated_amount": {
+        "type": "Float",
+        "optional": false
+      },
+      "created_at": {
+        "type": "DateTime",
+        "optional": false,
+        "default": "now("
+      }
+    },
+    "relations": {
+      "payments": {
+        "model": "payments",
+        "many": false,
+        "local": "payment_id",
+        "remote": "id"
+      },
+      "invoices": {
+        "model": "invoices",
+        "many": false,
+        "local": "invoice_id",
+        "remote": "id"
+      }
+    },
+    "unique": []
+  },
+  "payments": {
+    "fields": {
+      "id": {
+        "type": "BigInt",
+        "optional": false
+      },
+      "payment_code": {
+        "type": "String",
+        "optional": false
+      },
+      "customer_id": {
+        "type": "BigInt",
+        "optional": false
+      },
+      "payment_date": {
+        "type": "DateTime",
+        "optional": false
+      },
+      "amount": {
+        "type": "Float",
+        "optional": false
+      },
+      "payment_method": {
+        "type": "payments_payment_method",
+        "optional": false,
+        "default": "CASH"
+      },
+      "payment_status": {
+        "type": "String",
+        "optional": false,
+        "default": "\"COMPLETED\""
+      },
+      "reference_number": {
+        "type": "String",
+        "optional": true
+      },
+      "notes": {
+        "type": "String",
+        "optional": true
+      },
+      "received_by": {
+        "type": "BigInt",
+        "optional": true
+      },
+      "created_at": {
+        "type": "DateTime",
+        "optional": false,
+        "default": "now("
+      }
+    },
+    "relations": {
+      "payment_allocations": {
+        "model": "payment_allocations",
+        "many": true,
+        "local": "id",
+        "remote": "payment_id"
+      },
+      "customers": {
+        "model": "customers",
+        "many": false,
+        "local": "customer_id",
+        "remote": "id"
+      },
+      "users": {
+        "model": "users",
+        "many": false,
+        "local": "received_by",
+        "remote": "id"
+      }
+    },
+    "unique": [
+      [
+        "payment_code"
+      ]
+    ]
+  },
+  "purchase_items": {
+    "fields": {
+      "id": {
+        "type": "BigInt",
+        "optional": false
+      },
+      "purchase_id": {
+        "type": "BigInt",
+        "optional": false
+      },
+      "part_id": {
+        "type": "BigInt",
+        "optional": false
+      },
+      "condition_type": {
+        "type": "purchase_items_condition_type",
+        "optional": false
+      },
+      "quantity": {
+        "type": "Int",
+        "optional": false
+      },
+      "unit_cost": {
+        "type": "Float",
+        "optional": false
+      },
+      "selling_price": {
+        "type": "Float",
+        "optional": false,
+        "default": "0.00"
+      },
+      "subtotal": {
+        "type": "Float",
+        "optional": false
+      },
+      "created_at": {
+        "type": "DateTime",
+        "optional": false,
+        "default": "now("
+      }
+    },
+    "relations": {
+      "purchases": {
+        "model": "purchases",
+        "many": false,
+        "local": "purchase_id",
+        "remote": "id"
+      },
+      "parts": {
+        "model": "parts",
+        "many": false,
+        "local": "part_id",
+        "remote": "id"
+      }
+    },
+    "unique": []
+  },
+  "purchase_payments": {
+    "fields": {
+      "id": {
+        "type": "BigInt",
+        "optional": false
+      },
+      "payment_code": {
+        "type": "String",
+        "optional": false
+      },
+      "purchase_id": {
+        "type": "BigInt",
+        "optional": false
+      },
+      "amount": {
+        "type": "Float",
+        "optional": false
+      },
+      "payment_method": {
+        "type": "purchase_payments_payment_method",
+        "optional": false,
+        "default": "CASH"
+      },
+      "payment_date": {
+        "type": "DateTime",
+        "optional": false
+      },
+      "reference_number": {
+        "type": "String",
+        "optional": true
+      },
+      "notes": {
+        "type": "String",
+        "optional": true
+      },
+      "received_by": {
+        "type": "BigInt",
+        "optional": true
+      },
+      "created_at": {
+        "type": "DateTime",
+        "optional": false,
+        "default": "now("
+      }
+    },
+    "relations": {
+      "purchases": {
+        "model": "purchases",
+        "many": false,
+        "local": "purchase_id",
+        "remote": "id"
+      },
+      "users": {
+        "model": "users",
+        "many": false,
+        "local": "received_by",
+        "remote": "id"
+      }
+    },
+    "unique": [
+      [
+        "payment_code"
+      ]
+    ]
+  },
+  "purchases": {
+    "fields": {
+      "id": {
+        "type": "BigInt",
+        "optional": false
+      },
+      "purchase_code": {
+        "type": "String",
+        "optional": false
+      },
+      "purchase_type": {
+        "type": "String",
+        "optional": false,
+        "default": "\"SUPPLIER\""
+      },
+      "supplier_id": {
+        "type": "BigInt",
+        "optional": false
+      },
+      "invoice_number": {
+        "type": "String",
+        "optional": true
+      },
+      "purchase_date": {
+        "type": "DateTime",
+        "optional": false
+      },
+      "due_date": {
+        "type": "DateTime",
+        "optional": true
+      },
+      "subtotal": {
+        "type": "Float",
+        "optional": false,
+        "default": "0.00"
+      },
+      "discount": {
+        "type": "Float",
+        "optional": false,
+        "default": "0.00"
+      },
+      "additional_charges": {
+        "type": "Float",
+        "optional": false,
+        "default": "0.00"
+      },
+      "total_amount": {
+        "type": "Float",
+        "optional": false,
+        "default": "0.00"
+      },
+      "paid_amount": {
+        "type": "Float",
+        "optional": false,
+        "default": "0.00"
+      },
+      "balance_amount": {
+        "type": "Float",
+        "optional": false,
+        "default": "0.00"
+      },
+      "payment_status": {
+        "type": "purchases_payment_status",
+        "optional": false,
+        "default": "UNPAID"
+      },
+      "purchase_status": {
+        "type": "purchases_purchase_status",
+        "optional": false,
+        "default": "RECEIVED"
+      },
+      "notes": {
+        "type": "String",
+        "optional": true
+      },
+      "created_by": {
+        "type": "BigInt",
+        "optional": true
+      },
+      "created_at": {
+        "type": "DateTime",
+        "optional": false,
+        "default": "now("
+      },
+      "updated_at": {
+        "type": "DateTime",
+        "optional": false,
+        "default": "now("
+      }
+    },
+    "relations": {
+      "purchase_items": {
+        "model": "purchase_items",
+        "many": true,
+        "local": "id",
+        "remote": "purchase_id"
+      },
+      "purchase_payments": {
+        "model": "purchase_payments",
+        "many": true,
+        "local": "id",
+        "remote": "purchase_id"
+      },
+      "suppliers": {
+        "model": "suppliers",
+        "many": false,
+        "local": "supplier_id",
+        "remote": "id"
+      },
+      "users": {
+        "model": "users",
+        "many": false,
+        "local": "created_by",
+        "remote": "id"
+      }
+    },
+    "unique": [
+      [
+        "purchase_code"
+      ]
+    ]
+  },
+  "repair_job_labour": {
+    "fields": {
+      "id": {
+        "type": "BigInt",
+        "optional": false
+      },
+      "repair_job_id": {
+        "type": "BigInt",
+        "optional": false
+      },
+      "description": {
+        "type": "String",
+        "optional": false
+      },
+      "quantity": {
+        "type": "Float",
+        "optional": false,
+        "default": "1.00"
+      },
+      "unit_price": {
+        "type": "Float",
+        "optional": false
+      },
+      "subtotal": {
+        "type": "Float",
+        "optional": false
+      },
+      "created_at": {
+        "type": "DateTime",
+        "optional": false,
+        "default": "now("
+      }
+    },
+    "relations": {
+      "repair_jobs": {
+        "model": "repair_jobs",
+        "many": false,
+        "local": "repair_job_id",
+        "remote": "id"
+      }
+    },
+    "unique": []
+  },
+  "repair_job_parts": {
+    "fields": {
+      "id": {
+        "type": "BigInt",
+        "optional": false
+      },
+      "repair_job_id": {
+        "type": "BigInt",
+        "optional": false
+      },
+      "part_id": {
+        "type": "BigInt",
+        "optional": false
+      },
+      "condition_type": {
+        "type": "repair_job_parts_condition_type",
+        "optional": false
+      },
+      "quantity": {
+        "type": "Int",
+        "optional": false
+      },
+      "unit_price": {
+        "type": "Float",
+        "optional": false
+      },
+      "subtotal": {
+        "type": "Float",
+        "optional": false
+      },
+      "stock_status": {
+        "type": "repair_job_parts_stock_status",
+        "optional": false,
+        "default": "REQUESTED"
+      },
+      "created_at": {
+        "type": "DateTime",
+        "optional": false,
+        "default": "now("
+      }
+    },
+    "relations": {
+      "repair_jobs": {
+        "model": "repair_jobs",
+        "many": false,
+        "local": "repair_job_id",
+        "remote": "id"
+      },
+      "parts": {
+        "model": "parts",
+        "many": false,
+        "local": "part_id",
+        "remote": "id"
+      }
+    },
+    "unique": []
+  },
+  "repair_job_status_history": {
+    "fields": {
+      "id": {
+        "type": "BigInt",
+        "optional": false
+      },
+      "repair_job_id": {
+        "type": "BigInt",
+        "optional": false
+      },
+      "old_status": {
+        "type": "String",
+        "optional": true
+      },
+      "new_status": {
+        "type": "String",
+        "optional": false
+      },
+      "notes": {
+        "type": "String",
+        "optional": true
+      },
+      "changed_by": {
+        "type": "BigInt",
+        "optional": true
+      },
+      "changed_at": {
+        "type": "DateTime",
+        "optional": false,
+        "default": "now("
+      }
+    },
+    "relations": {
+      "repair_jobs": {
+        "model": "repair_jobs",
+        "many": false,
+        "local": "repair_job_id",
+        "remote": "id"
+      },
+      "users": {
+        "model": "users",
+        "many": false,
+        "local": "changed_by",
+        "remote": "id"
+      }
+    },
+    "unique": []
+  },
+  "repair_jobs": {
+    "fields": {
+      "id": {
+        "type": "BigInt",
+        "optional": false
+      },
+      "job_code": {
+        "type": "String",
+        "optional": false
+      },
+      "vehicle_number": {
+        "type": "String",
+        "optional": false
+      },
+      "job_status": {
+        "type": "String",
+        "optional": false,
+        "default": "\"RECEIVED\""
+      },
+      "description": {
+        "type": "String",
+        "optional": true
+      },
+      "customer_id": {
+        "type": "BigInt",
+        "optional": true
+      },
+      "vehicle_id": {
+        "type": "BigInt",
+        "optional": true
+      },
+      "mechanic_id": {
+        "type": "BigInt",
+        "optional": true
+      },
+      "priority": {
+        "type": "String",
+        "optional": false,
+        "default": "\"MEDIUM\""
+      },
+      "complaint": {
+        "type": "String",
+        "optional": true
+      },
+      "inspection_notes": {
+        "type": "String",
+        "optional": true
+      },
+      "additional_notes": {
+        "type": "String",
+        "optional": true
+      },
+      "estimated_completion": {
+        "type": "DateTime",
+        "optional": true
+      },
+      "estimated_cost": {
+        "type": "Float",
+        "optional": false,
+        "default": "0.00"
+      },
+      "created_at": {
+        "type": "DateTime",
+        "optional": false,
+        "default": "now("
+      },
+      "updated_at": {
+        "type": "DateTime",
+        "optional": false,
+        "default": "now("
+      }
+    },
+    "relations": {
+      "customers": {
+        "model": "customers",
+        "many": false,
+        "local": "customer_id",
+        "remote": "id"
+      },
+      "vehicles": {
+        "model": "vehicles",
+        "many": false,
+        "local": "vehicle_id",
+        "remote": "id"
+      },
+      "mechanic": {
+        "model": "employees",
+        "many": false,
+        "name": "repair_job_mechanic",
+        "local": "mechanic_id",
+        "remote": "id"
+      },
+      "invoices": {
+        "model": "invoices",
+        "many": true,
+        "local": "id",
+        "remote": "repair_job_id"
+      },
+      "repair_job_labour": {
+        "model": "repair_job_labour",
+        "many": true,
+        "local": "id",
+        "remote": "repair_job_id"
+      },
+      "repair_job_parts": {
+        "model": "repair_job_parts",
+        "many": true,
+        "local": "id",
+        "remote": "repair_job_id"
+      },
+      "repair_job_status_history": {
+        "model": "repair_job_status_history",
+        "many": true,
+        "local": "id",
+        "remote": "repair_job_id"
+      },
+      "repair_job_mechanics": {
+        "model": "repair_job_mechanics",
+        "many": true,
+        "local": "id",
+        "remote": "repair_job_id"
+      }
+    },
+    "unique": [
+      [
+        "job_code"
+      ]
+    ]
+  },
+  "repair_job_mechanics": {
+    "fields": {
+      "id": {
+        "type": "BigInt",
+        "optional": false
+      },
+      "repair_job_id": {
+        "type": "BigInt",
+        "optional": false
+      },
+      "employee_id": {
+        "type": "BigInt",
+        "optional": false
+      },
+      "assigned_at": {
+        "type": "DateTime",
+        "optional": false,
+        "default": "now("
+      }
+    },
+    "relations": {
+      "repair_jobs": {
+        "model": "repair_jobs",
+        "many": false,
+        "local": "repair_job_id",
+        "remote": "id"
+      },
+      "employees": {
+        "model": "employees",
+        "many": false,
+        "name": "repair_job_mechanic_assignments",
+        "local": "employee_id",
+        "remote": "id"
+      }
+    },
+    "unique": [
+      [
+        "repair_job_id",
+        "employee_id"
+      ]
+    ]
+  },
+  "roles": {
+    "fields": {
+      "id": {
+        "type": "BigInt",
+        "optional": false
+      },
+      "role_name": {
+        "type": "String",
+        "optional": false
+      },
+      "description": {
+        "type": "String",
+        "optional": true
+      },
+      "created_at": {
+        "type": "DateTime",
+        "optional": false,
+        "default": "now("
+      }
+    },
+    "relations": {
+      "user_roles": {
+        "model": "user_roles",
+        "many": true,
+        "local": "id",
+        "remote": "role_id"
+      },
+      "role_permissions": {
+        "model": "role_permissions",
+        "many": true,
+        "local": "id",
+        "remote": "role_id"
+      }
+    },
+    "unique": [
+      [
+        "role_name"
+      ]
+    ]
+  },
+  "sale_items": {
+    "fields": {
+      "id": {
+        "type": "BigInt",
+        "optional": false
+      },
+      "sale_id": {
+        "type": "BigInt",
+        "optional": false
+      },
+      "part_id": {
+        "type": "BigInt",
+        "optional": false
+      },
+      "condition_type": {
+        "type": "sale_items_condition_type",
+        "optional": false
+      },
+      "quantity": {
+        "type": "Int",
+        "optional": false
+      },
+      "unit_price": {
+        "type": "Float",
+        "optional": false
+      },
+      "subtotal": {
+        "type": "Float",
+        "optional": false
+      }
+    },
+    "relations": {
+      "sales": {
+        "model": "sales",
+        "many": false,
+        "local": "sale_id",
+        "remote": "id"
+      },
+      "parts": {
+        "model": "parts",
+        "many": false,
+        "local": "part_id",
+        "remote": "id"
+      }
+    },
+    "unique": []
+  },
+  "sales": {
+    "fields": {
+      "id": {
+        "type": "BigInt",
+        "optional": false
+      },
+      "sale_code": {
+        "type": "String",
+        "optional": false
+      },
+      "customer_id": {
+        "type": "BigInt",
+        "optional": true
+      },
+      "sale_date": {
+        "type": "DateTime",
+        "optional": false
+      },
+      "subtotal": {
+        "type": "Float",
+        "optional": false,
+        "default": "0.00"
+      },
+      "discount": {
+        "type": "Float",
+        "optional": false,
+        "default": "0.00"
+      },
+      "total_amount": {
+        "type": "Float",
+        "optional": false,
+        "default": "0.00"
+      },
+      "paid_amount": {
+        "type": "Float",
+        "optional": false,
+        "default": "0.00"
+      },
+      "balance_amount": {
+        "type": "Float",
+        "optional": false,
+        "default": "0.00"
+      },
+      "sale_status": {
+        "type": "sales_sale_status",
+        "optional": false,
+        "default": "COMPLETED"
+      },
+      "notes": {
+        "type": "String",
+        "optional": true
+      },
+      "created_by": {
+        "type": "BigInt",
+        "optional": true
+      },
+      "created_at": {
+        "type": "DateTime",
+        "optional": false,
+        "default": "now("
+      }
+    },
+    "relations": {
+      "invoices": {
+        "model": "invoices",
+        "many": true,
+        "local": "id",
+        "remote": "sale_id"
+      },
+      "sale_items": {
+        "model": "sale_items",
+        "many": true,
+        "local": "id",
+        "remote": "sale_id"
+      },
+      "customers": {
+        "model": "customers",
+        "many": false,
+        "local": "customer_id",
+        "remote": "id"
+      },
+      "users": {
+        "model": "users",
+        "many": false,
+        "local": "created_by",
+        "remote": "id"
+      }
+    },
+    "unique": [
+      [
+        "sale_code"
+      ]
+    ]
+  },
+  "sessions": {
+    "fields": {
+      "id": {
+        "type": "BigInt",
+        "optional": false
+      },
+      "user_id": {
+        "type": "BigInt",
+        "optional": false
+      },
+      "session_token_hash": {
+        "type": "String",
+        "optional": false
+      },
+      "expires_at": {
+        "type": "DateTime",
+        "optional": false
+      },
+      "created_at": {
+        "type": "DateTime",
+        "optional": false,
+        "default": "now("
+      }
+    },
+    "relations": {
+      "users": {
+        "model": "users",
+        "many": false,
+        "local": "user_id",
+        "remote": "id"
+      }
+    },
+    "unique": [
+      [
+        "session_token_hash"
+      ]
+    ]
+  },
+  "stock_adjustment_items": {
+    "fields": {
+      "id": {
+        "type": "BigInt",
+        "optional": false
+      },
+      "adjustment_id": {
+        "type": "BigInt",
+        "optional": false
+      },
+      "part_id": {
+        "type": "BigInt",
+        "optional": false
+      },
+      "condition_type": {
+        "type": "stock_adjustment_items_condition_type",
+        "optional": false
+      },
+      "previous_quantity": {
+        "type": "Int",
+        "optional": false
+      },
+      "adjustment_type": {
+        "type": "stock_adjustment_items_adjustment_type",
+        "optional": false
+      },
+      "adjustment_quantity": {
+        "type": "Int",
+        "optional": false
+      },
+      "new_quantity": {
+        "type": "Int",
+        "optional": false
+      }
+    },
+    "relations": {
+      "stock_adjustments": {
+        "model": "stock_adjustments",
+        "many": false,
+        "local": "adjustment_id",
+        "remote": "id"
+      },
+      "parts": {
+        "model": "parts",
+        "many": false,
+        "local": "part_id",
+        "remote": "id"
+      }
+    },
+    "unique": []
+  },
+  "stock_adjustments": {
+    "fields": {
+      "id": {
+        "type": "BigInt",
+        "optional": false
+      },
+      "adjustment_code": {
+        "type": "String",
+        "optional": false
+      },
+      "adjustment_date": {
+        "type": "DateTime",
+        "optional": false
+      },
+      "reason": {
+        "type": "String",
+        "optional": false
+      },
+      "notes": {
+        "type": "String",
+        "optional": true
+      },
+      "created_by": {
+        "type": "BigInt",
+        "optional": true
+      },
+      "created_at": {
+        "type": "DateTime",
+        "optional": false,
+        "default": "now("
+      }
+    },
+    "relations": {
+      "stock_adjustment_items": {
+        "model": "stock_adjustment_items",
+        "many": true,
+        "local": "id",
+        "remote": "adjustment_id"
+      },
+      "users": {
+        "model": "users",
+        "many": false,
+        "local": "created_by",
+        "remote": "id"
+      }
+    },
+    "unique": [
+      [
+        "adjustment_code"
+      ]
+    ]
+  },
+  "stock_movements": {
+    "fields": {
+      "id": {
+        "type": "BigInt",
+        "optional": false
+      },
+      "movement_code": {
+        "type": "String",
+        "optional": false
+      },
+      "part_id": {
+        "type": "BigInt",
+        "optional": false
+      },
+      "condition_type": {
+        "type": "stock_movements_condition_type",
+        "optional": false
+      },
+      "movement_type": {
+        "type": "stock_movements_movement_type",
+        "optional": false
+      },
+      "quantity_change": {
+        "type": "Int",
+        "optional": false
+      },
+      "previous_quantity": {
+        "type": "Int",
+        "optional": false
+      },
+      "new_quantity": {
+        "type": "Int",
+        "optional": false
+      },
+      "reference_type": {
+        "type": "String",
+        "optional": true
+      },
+      "reference_id": {
+        "type": "BigInt",
+        "optional": true
+      },
+      "reason": {
+        "type": "String",
+        "optional": true
+      },
+      "created_by": {
+        "type": "BigInt",
+        "optional": true
+      },
+      "created_at": {
+        "type": "DateTime",
+        "optional": false,
+        "default": "now("
+      }
+    },
+    "relations": {
+      "parts": {
+        "model": "parts",
+        "many": false,
+        "local": "part_id",
+        "remote": "id"
+      },
+      "users": {
+        "model": "users",
+        "many": false,
+        "local": "created_by",
+        "remote": "id"
+      }
+    },
+    "unique": [
+      [
+        "movement_code"
+      ]
+    ]
+  },
+  "suppliers": {
+    "fields": {
+      "id": {
+        "type": "BigInt",
+        "optional": false
+      },
+      "supplier_code": {
+        "type": "String",
+        "optional": false
+      },
+      "supplier_name": {
+        "type": "String",
+        "optional": false
+      },
+      "contact_person": {
+        "type": "String",
+        "optional": true
+      },
+      "phone": {
+        "type": "String",
+        "optional": true
+      },
+      "email": {
+        "type": "String",
+        "optional": true
+      },
+      "address": {
+        "type": "String",
+        "optional": true
+      },
+      "registration_number": {
+        "type": "String",
+        "optional": true
+      },
+      "categories": {
+        "type": "String",
+        "optional": true
+      },
+      "payment_terms": {
+        "type": "String",
+        "optional": true
+      },
+      "tax_number": {
+        "type": "String",
+        "optional": true
+      },
+      "opening_balance": {
+        "type": "Float",
+        "optional": false,
+        "default": "0.00"
+      },
+      "notes": {
+        "type": "String",
+        "optional": true
+      },
+      "is_active": {
+        "type": "Boolean",
+        "optional": false,
+        "default": "true"
+      },
+      "created_at": {
+        "type": "DateTime",
+        "optional": false,
+        "default": "now("
+      },
+      "updated_at": {
+        "type": "DateTime",
+        "optional": false,
+        "default": "now("
+      }
+    },
+    "relations": {
+      "purchases": {
+        "model": "purchases",
+        "many": true,
+        "local": "id",
+        "remote": "supplier_id"
+      },
+      "parts": {
+        "model": "parts",
+        "many": true,
+        "local": "id",
+        "remote": "supplier_id"
+      }
+    },
+    "unique": [
+      [
+        "supplier_code"
+      ]
+    ]
+  },
+  "user_roles": {
+    "fields": {
+      "id": {
+        "type": "BigInt",
+        "optional": false
+      },
+      "user_id": {
+        "type": "BigInt",
+        "optional": false
+      },
+      "role_id": {
+        "type": "BigInt",
+        "optional": false
+      }
+    },
+    "relations": {
+      "users": {
+        "model": "users",
+        "many": false,
+        "local": "user_id",
+        "remote": "id"
+      },
+      "roles": {
+        "model": "roles",
+        "many": false,
+        "local": "role_id",
+        "remote": "id"
+      }
+    },
+    "unique": [
+      [
+        "user_id",
+        "role_id"
+      ]
+    ]
+  },
+  "users": {
+    "fields": {
+      "id": {
+        "type": "BigInt",
+        "optional": false
+      },
+      "user_code": {
+        "type": "String",
+        "optional": false
+      },
+      "username": {
+        "type": "String",
+        "optional": false
+      },
+      "email": {
+        "type": "String",
+        "optional": true
+      },
+      "password_hash": {
+        "type": "String",
+        "optional": false
+      },
+      "full_name": {
+        "type": "String",
+        "optional": false
+      },
+      "phone": {
+        "type": "String",
+        "optional": true
+      },
+      "is_active": {
+        "type": "Boolean",
+        "optional": false,
+        "default": "true"
+      },
+      "last_login_at": {
+        "type": "DateTime",
+        "optional": true
+      },
+      "created_at": {
+        "type": "DateTime",
+        "optional": false,
+        "default": "now("
+      },
+      "updated_at": {
+        "type": "DateTime",
+        "optional": false,
+        "default": "now("
+      }
+    },
+    "relations": {
+      "audit_logs": {
+        "model": "audit_logs",
+        "many": true,
+        "local": "id",
+        "remote": "user_id"
+      },
+      "expenses": {
+        "model": "expenses",
+        "many": true,
+        "local": "id",
+        "remote": "created_by"
+      },
+      "invoices": {
+        "model": "invoices",
+        "many": true,
+        "local": "id",
+        "remote": "created_by"
+      },
+      "password_reset_tokens": {
+        "model": "password_reset_tokens",
+        "many": true,
+        "local": "id",
+        "remote": "user_id"
+      },
+      "payments": {
+        "model": "payments",
+        "many": true,
+        "local": "id",
+        "remote": "received_by"
+      },
+      "purchase_payments": {
+        "model": "purchase_payments",
+        "many": true,
+        "local": "id",
+        "remote": "received_by"
+      },
+      "purchases": {
+        "model": "purchases",
+        "many": true,
+        "local": "id",
+        "remote": "created_by"
+      },
+      "repair_job_status_history": {
+        "model": "repair_job_status_history",
+        "many": true,
+        "local": "id",
+        "remote": "changed_by"
+      },
+      "sales": {
+        "model": "sales",
+        "many": true,
+        "local": "id",
+        "remote": "created_by"
+      },
+      "sessions": {
+        "model": "sessions",
+        "many": true,
+        "local": "id",
+        "remote": "user_id"
+      },
+      "stock_adjustments": {
+        "model": "stock_adjustments",
+        "many": true,
+        "local": "id",
+        "remote": "created_by"
+      },
+      "stock_movements": {
+        "model": "stock_movements",
+        "many": true,
+        "local": "id",
+        "remote": "created_by"
+      },
+      "attendances": {
+        "model": "attendances",
+        "many": true,
+        "name": "attendances_created_by",
+        "local": "id",
+        "remote": "created_by"
+      },
+      "attendances_updated": {
+        "model": "attendances",
+        "many": true,
+        "name": "attendances_updated_by",
+        "local": "id",
+        "remote": "updated_by"
+      },
+      "employees": {
+        "model": "employees",
+        "many": true,
+        "local": "id",
+        "remote": "user_id"
+      },
+      "user_roles": {
+        "model": "user_roles",
+        "many": true,
+        "local": "id",
+        "remote": "user_id"
+      },
+      "permission_overrides": {
+        "model": "user_permission_overrides",
+        "many": true,
+        "name": "permission_override_user",
+        "local": "id",
+        "remote": "user_id"
+      },
+      "permission_changes": {
+        "model": "user_permission_overrides",
+        "many": true,
+        "name": "permission_override_changed_by",
+        "local": "id",
+        "remote": "changed_by"
+      }
+    },
+    "unique": [
+      [
+        "user_code"
+      ],
+      [
+        "username"
+      ],
+      [
+        "email"
+      ]
+    ]
+  },
+  "vehicle_types": {
+    "fields": {
+      "id": {
+        "type": "BigInt",
+        "optional": false
+      },
+      "type_name": {
+        "type": "String",
+        "optional": false
+      }
+    },
+    "relations": {
+      "vehicles": {
+        "model": "vehicles",
+        "many": true,
+        "local": "id",
+        "remote": "vehicle_type_id"
+      }
+    },
+    "unique": [
+      [
+        "type_name"
+      ]
+    ]
+  },
+  "vehicles": {
+    "fields": {
+      "id": {
+        "type": "BigInt",
+        "optional": false
+      },
+      "vehicle_code": {
+        "type": "String",
+        "optional": false
+      },
+      "customer_id": {
+        "type": "BigInt",
+        "optional": false
+      },
+      "vehicle_type_id": {
+        "type": "BigInt",
+        "optional": false
+      },
+      "registration_number": {
+        "type": "String",
+        "optional": false
+      },
+      "make": {
+        "type": "String",
+        "optional": true
+      },
+      "model": {
+        "type": "String",
+        "optional": true
+      },
+      "year": {
+        "type": "Int",
+        "optional": true
+      },
+      "colour": {
+        "type": "String",
+        "optional": true
+      },
+      "fuel_type": {
+        "type": "String",
+        "optional": true
+      },
+      "mileage": {
+        "type": "Int",
+        "optional": true
+      },
+      "chassis_number": {
+        "type": "String",
+        "optional": true
+      },
+      "engine_number": {
+        "type": "String",
+        "optional": true
+      },
+      "notes": {
+        "type": "String",
+        "optional": true
+      },
+      "created_at": {
+        "type": "DateTime",
+        "optional": false,
+        "default": "now("
+      },
+      "updated_at": {
+        "type": "DateTime",
+        "optional": false,
+        "default": "now("
+      }
+    },
+    "relations": {
+      "customers": {
+        "model": "customers",
+        "many": false,
+        "local": "customer_id",
+        "remote": "id"
+      },
+      "vehicle_types": {
+        "model": "vehicle_types",
+        "many": false,
+        "local": "vehicle_type_id",
+        "remote": "id"
+      },
+      "repair_jobs": {
+        "model": "repair_jobs",
+        "many": true,
+        "local": "id",
+        "remote": "vehicle_id"
+      }
+    },
+    "unique": [
+      [
+        "vehicle_code"
+      ],
+      [
+        "registration_number"
+      ]
+    ]
+  },
+  "permissions": {
+    "fields": {
+      "id": {
+        "type": "BigInt",
+        "optional": false
+      },
+      "permission_key": {
+        "type": "String",
+        "optional": false
+      },
+      "permission_name": {
+        "type": "String",
+        "optional": false
+      },
+      "module_name": {
+        "type": "String",
+        "optional": false
+      },
+      "description": {
+        "type": "String",
+        "optional": true
+      },
+      "created_at": {
+        "type": "DateTime",
+        "optional": false,
+        "default": "now("
+      }
+    },
+    "relations": {
+      "role_permissions": {
+        "model": "role_permissions",
+        "many": true,
+        "local": "id",
+        "remote": "permission_id"
+      },
+      "user_permission_overrides": {
+        "model": "user_permission_overrides",
+        "many": true,
+        "local": "id",
+        "remote": "permission_id"
+      }
+    },
+    "unique": [
+      [
+        "permission_key"
+      ]
+    ]
+  },
+  "role_permissions": {
+    "fields": {
+      "id": {
+        "type": "BigInt",
+        "optional": false
+      },
+      "role_id": {
+        "type": "BigInt",
+        "optional": false
+      },
+      "permission_id": {
+        "type": "BigInt",
+        "optional": false
+      }
+    },
+    "relations": {
+      "roles": {
+        "model": "roles",
+        "many": false,
+        "local": "role_id",
+        "remote": "id"
+      },
+      "permissions": {
+        "model": "permissions",
+        "many": false,
+        "local": "permission_id",
+        "remote": "id"
+      }
+    },
+    "unique": [
+      [
+        "role_id",
+        "permission_id"
+      ]
+    ]
+  },
+  "user_permission_overrides": {
+    "fields": {
+      "id": {
+        "type": "BigInt",
+        "optional": false
+      },
+      "user_id": {
+        "type": "BigInt",
+        "optional": false
+      },
+      "permission_id": {
+        "type": "BigInt",
+        "optional": false
+      },
+      "effect": {
+        "type": "permission_override_effect",
+        "optional": false
+      },
+      "changed_by": {
+        "type": "BigInt",
+        "optional": true
+      },
+      "created_at": {
+        "type": "DateTime",
+        "optional": false,
+        "default": "now("
+      },
+      "updated_at": {
+        "type": "DateTime",
+        "optional": false,
+        "default": "now("
+      }
+    },
+    "relations": {
+      "users": {
+        "model": "users",
+        "many": false,
+        "name": "permission_override_user",
+        "local": "user_id",
+        "remote": "id"
+      },
+      "permissions": {
+        "model": "permissions",
+        "many": false,
+        "local": "permission_id",
+        "remote": "id"
+      },
+      "changer": {
+        "model": "users",
+        "many": false,
+        "name": "permission_override_changed_by",
+        "local": "changed_by",
+        "remote": "id"
+      }
+    },
+    "unique": [
+      [
+        "user_id",
+        "permission_id"
+      ]
+    ]
+  },
+  "id_sequences": {
+    "fields": {
+      "name": {
+        "type": "String",
+        "optional": false
+      },
+      "next_value": {
+        "type": "BigInt",
+        "optional": false,
+        "default": "1"
+      }
+    },
+    "relations": {},
+    "unique": []
+  }
+}

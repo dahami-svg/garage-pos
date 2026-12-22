@@ -4,17 +4,16 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "node ./node_modules/next/dist/bin/next dev",
-    "backend:dev": "node ./node_modules/tsx/dist/cli.mjs watch backend/src/server.ts",
-    "build": "node ./node_modules/next/dist/bin/next build",
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc -p tsconfig.json --noEmit --pretty false && tsc -p tsconfig.server.json --noEmit --pretty false",
+    "test": "node --import tsx --test tests/*.test.ts",
+    "test:db": "tsx tests/db.smoke.ts",
     "format": "oxfmt",
-    "typecheck:backend": "node ./node_modules/typescript/bin/tsc -p tsconfig.backend.json --pretty false",
-    "start": "node ./node_modules/next/dist/bin/next start",
-    "lint": "node ./node_modules/next/dist/bin/next lint"
+    "db:indexes": "tsx scripts/ensure-indexes.ts"
   },
   "dependencies": {
-    "@inquirer/prompts": "^8.8.1",
-    "@prisma/client": "^6.19.3",
     "bcryptjs": "^3.0.3",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
@@ -23,7 +22,7 @@
     "express-rate-limit": "^8.7.5",
     "helmet": "^8.3.0",
     "lucide-react": "^1.73.0",
-    "prisma": "^6.19.3",
+    "mongodb": "^6.22.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
@@ -35,8 +34,6 @@
     "@types/node": "^22.20.7",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
-    "eslint": "^9.39.1",
-    "eslint-config-next": "^15.5.12",
     "next": "^15.5.12",
     "oxfmt": "^0.76.0",
     "tailwindcss": "^4.0.0",
