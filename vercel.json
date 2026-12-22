@@ -1,16 +1,5 @@
 ﻿{
   "framework": "next",
   "buildCommand": "npm run build",
-  "outputDirectory": ".next",
-  "env": {
-    "NEXT_PUBLIC_API_URL": {
-      "value": "/api"
-    },
-    "API_PORT": {
-      "value": "5000"
-    },
-    "DATABASE_URL": {
-      "fromSecret": "DATABASE_URL"
-    }
-  }
+  "outputDirectory": ".next"
 }
