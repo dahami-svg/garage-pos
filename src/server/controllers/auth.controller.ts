@@ -7,6 +7,7 @@ import {
   getSessionCookieName,
   getSessionUser,
   hashSessionToken,
+  sessionCookieOptions,
 } from "../services/auth.service";
 
 function setSessionCookie(
@@ -14,13 +15,7 @@ function setSessionCookie(
   token: string,
   expiresAt: Date,
 ) {
-  res.cookie(getSessionCookieName(), token, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production" || process.env.VERCEL === "1",
-    sameSite: "lax",
-    path: "/",
-    expires: expiresAt,
-  });
+  res.cookie(getSessionCookieName(), token, { ...sessionCookieOptions, expires: expiresAt });
 }
 
 export const login: RequestHandler = async (req, res) => {
@@ -83,18 +78,16 @@ export const login: RequestHandler = async (req, res) => {
       return;
     }
 
-    const session = await createSession(user.id, rememberMe);
-
     await db.users.update({
       where: { id: user.id },
       data: { last_login_at: new Date() },
     });
 
-    setSessionCookie(res, session.token, session.expiresAt);
-
+    const session = await createSession(user.id, rememberMe);
     const sessionUser = await getSessionUser(session.token);
 
     if (!sessionUser) {
+      await db.sessions.deleteMany({ where: { session_token_hash: hashSessionToken(session.token) } });
       res.status(401).json({
         success: false,
         message: "Your account is no longer active. Please contact an administrator.",
@@ -102,6 +95,7 @@ export const login: RequestHandler = async (req, res) => {
       return;
     }
 
+    setSessionCookie(res, session.token, session.expiresAt);
     res.status(200).json({
       success: true,
       message: "Login successful.",
@@ -220,11 +214,10 @@ export const register: RequestHandler = async (req, res) => {
 
     const session = await createSession(user.id, false);
 
-    setSessionCookie(res, session.token, session.expiresAt);
-
     const sessionUser = await getSessionUser(session.token);
 
     if (!sessionUser) {
+      await db.sessions.deleteMany({ where: { session_token_hash: hashSessionToken(session.token) } });
       res.status(500).json({
         success: false,
         message: "The account was created but the session could not be started.",
@@ -232,6 +225,7 @@ export const register: RequestHandler = async (req, res) => {
       return;
     }
 
+    setSessionCookie(res, session.token, session.expiresAt);
     res.status(201).json({
       success: true,
       message: "Account created successfully.",
@@ -266,12 +260,7 @@ export const logout: RequestHandler = async (req, res) => {
       });
     }
 
-    res.clearCookie(getSessionCookieName(), {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production" || process.env.VERCEL === "1",
-      sameSite: "lax",
-      path: "/",
-    });
+    res.clearCookie(getSessionCookieName(), sessionCookieOptions);
 
     res.status(200).json({
       success: true,

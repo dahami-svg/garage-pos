@@ -22,6 +22,11 @@ import helmet from "helmet";
 import { db } from "./config/db";
 
 const app = express();
+// MongoDB int64 values are represented as bigint in the database layer.
+// Express JSON serialization must handle them for every API route.
+app.set("json replacer", (_key: string, value: unknown) =>
+  typeof value === "bigint" ? value.toString() : value,
+);
 
 
 const extraAllowedOrigins = new Set(

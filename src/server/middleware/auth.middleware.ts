@@ -3,6 +3,7 @@ import type { RequestHandler } from "express";
 import {
   getSessionCookieName,
   getSessionUser,
+  sessionCookieOptions,
 } from "../services/auth.service";
 
 export const requireAuth: RequestHandler = async (
@@ -24,12 +25,7 @@ export const requireAuth: RequestHandler = async (
     const user = await getSessionUser(token);
 
     if (!user) {
-      res.clearCookie(getSessionCookieName(), {
-        httpOnly: true,
-        sameSite: "lax",
-        secure: process.env.NODE_ENV === "production",
-        path: "/",
-      });
+      res.clearCookie(getSessionCookieName(), sessionCookieOptions);
 
       res.status(401).json({
         success: false,

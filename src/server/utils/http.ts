@@ -52,9 +52,16 @@ function shiftColombo(value: Date): Date {
   return new Date(value.getTime() + 5.5 * 60 * 60 * 1000);
 }
 
+function validDate(value: Date | string | null | undefined): Date | null {
+  if (!value) return null;
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isFinite(date.getTime()) ? date : null;
+}
+
 export function displayDate(value: Date | string | null | undefined): string {
-  if (!value) return "";
-  return new Date(value).toLocaleDateString("en-GB", {
+  const date = validDate(value);
+  if (!date) return "";
+  return date.toLocaleDateString("en-GB", {
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
@@ -63,8 +70,9 @@ export function displayDate(value: Date | string | null | undefined): string {
 }
 
 export function displayDateTime(value: Date | string | null | undefined): string {
-  if (!value) return "";
-  return new Date(value).toLocaleString("en-GB", {
+  const date = validDate(value);
+  if (!date) return "";
+  return date.toLocaleString("en-GB", {
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
@@ -76,24 +84,25 @@ export function displayDateTime(value: Date | string | null | undefined): string
 }
 
 export function dateInput(value: Date | string | null | undefined): string {
-  if (!value) return "";
-  const shifted = shiftColombo(new Date(value));
+  const date = validDate(value);
+  if (!date) return "";
+  const shifted = shiftColombo(date);
   return `${shifted.getUTCFullYear()}-${String(shifted.getUTCMonth() + 1).padStart(2, "0")}-${String(
     shifted.getUTCDate(),
   ).padStart(2, "0")}`;
 }
 
 export function dateTimeInput(value: Date | string | null | undefined): string {
-  if (!value) return "";
-  const shifted = shiftColombo(new Date(value));
+  const date = validDate(value);
+  if (!date) return "";
+  const shifted = shiftColombo(date);
   return `${dateInput(value)}T${String(shifted.getUTCHours()).padStart(2, "0")}:${String(
     shifted.getUTCMinutes(),
   ).padStart(2, "0")}`;
 }
 
 export function isoString(value: Date | string | null | undefined): string {
-  if (!value) return "";
-  return new Date(value).toISOString();
+  return validDate(value)?.toISOString() ?? "";
 }
 
 export function pickString(value: unknown): string | undefined {

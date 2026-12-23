@@ -25,6 +25,9 @@ function encode(value: any): any {
 }
 function decode(value: any): any {
   if (value instanceof Long) return value.toBigInt();
+  // An older schema generated the literal default "now(" for date fields.
+  // Keep those imported rows readable until their timestamps are repaired.
+  if (value === "now(") return new Date(0);
   if (Array.isArray(value)) return value.map(decode);
   if (value && typeof value === "object" && !(value instanceof Date)) {
     return Object.fromEntries(Object.entries(value).map(([k, v]) => [k === "_id" ? "id" : k, decode(v)]));
@@ -96,20 +99,25 @@ function defaults(model: string, data: Args): Args {
 }
 async function nextId(model: string, session?: ClientSession): Promise<bigint> {
   const sequence = collection("id_sequences");
-  const existing = await sequence.findOne({ _id: model }, { session });
-  if (!existing) {
-    const latest = await collection(model).find({}, { session, projection: { _id: 1 } }).sort({ _id: -1 }).limit(1).next();
-    const initial = latest?._id instanceof Long ? latest._id.toBigInt() : BigInt(latest?._id ?? 0);
-    const next = initial + 1n;
+  const latest = await collection(model).find({}, { session, projection: { _id: 1 } }).sort({ _id: -1 }).limit(1).next();
+  const highest = latest?._id instanceof Long ? latest._id.toBigInt() : BigInt(latest?._id ?? 0);
+  // Existing databases may contain records newer than their sequence counter.
+  // Raise the counter before reserving an ID; the reservation itself is atomic.
+  for (let attempt = 0; attempt < 5; attempt++) {
     try {
-      await sequence.insertOne({ _id: model, next_value: Long.fromBigInt(next + 1n) }, { session });
-      return next;
+      await sequence.updateOne(
+        { _id: model },
+        { $max: { next_value: Long.fromBigInt(highest + 1n) } },
+        { session, upsert: true },
+      );
+      break;
+    } catch (error: any) {
+      if (error?.code !== 11000 || attempt === 4) throw error;
     }
-    catch (error: any) { if (error?.code !== 11000) throw error; }
   }
-  const result = await sequence.findOneAndUpdate({ _id: model }, { $inc: { next_value: Long.ONE } }, { session, returnDocument: "after" });
+  const result = await sequence.findOneAndUpdate({ _id: model }, { $inc: { next_value: Long.ONE } }, { session, returnDocument: "before" });
   if (!result) throw new Error(`Unable to assign ID for ${model}`);
-  return (result.next_value instanceof Long ? result.next_value.toBigInt() : BigInt(result.next_value)) - 1n;
+  return result.next_value instanceof Long ? result.next_value.toBigInt() : BigInt(result.next_value);
 }
 async function relatedRows(model: string, row: Args, field: string, options: any, session?: ClientSession): Promise<any> {
   const rel = models[model].relations[field];
@@ -124,6 +132,11 @@ async function relatedRows(model: string, row: Args, field: string, options: any
 async function shape(model: string, raw: any, args: Args, session?: ClientSession): Promise<any> {
   if (!raw) return null;
   const row = decode(raw);
+  for (const [field, spec] of Object.entries(models[model].fields)) {
+    if ((spec.type === "Int" || spec.type === "Float") && typeof row[field] === "bigint") {
+      row[field] = Number(row[field]);
+    }
+  }
   const select = args.select;
   const include = args.include;
   const output: Args = select ? {} : { ...row };
@@ -195,8 +208,17 @@ async function query(model: string, method: string, args: Args = {}, session?: C
   if (method === "count") return coll.countDocuments(where, options);
   if (method === "create") {
     const { scalar, nested } = await writeData(model, args.data, session, true);
-    if (scalar._id === undefined) scalar._id = await nextId(model, session);
-    await coll.insertOne(encode(scalar), options);
+    const automaticId = scalar._id === undefined;
+    for (let attempt = 0; attempt < 5; attempt++) {
+      if (automaticId) scalar._id = await nextId(model, session);
+      try {
+        await coll.insertOne(encode(scalar), options);
+        break;
+      } catch (error: any) {
+        const duplicateId = error?.code === 11000 && (error?.keyPattern?._id || error?.keyValue?._id !== undefined);
+        if (!automaticId || !duplicateId || attempt === 4) throw error;
+      }
+    }
     const row = decode(encode(scalar));
     await nestedWrites(model, row, nested, session);
     return shape(model, encode(scalar), args, session);

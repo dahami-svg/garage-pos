@@ -18,6 +18,10 @@ try {
       });
     }
   }
+  await database.collection("sessions").createIndex(
+    { expires_at: 1 },
+    { expireAfterSeconds: 0 },
+  );
   console.log("MongoDB unique indexes are ready.");
 } finally {
   await client.close();

@@ -72,12 +72,40 @@ async function customerMapForVehicles(rows: Array<{ customer_id: bigint | null }
 
 export async function listVehicles(): Promise<VehicleView[]> {
   const rows = await db.vehicles.findMany({
-    include: vehicleInclude,
     orderBy: { created_at: "desc" },
-    take: 500,
   });
+  if (!rows.length) return [];
+  const vehicleIds = rows.map((row: any) => row.id);
+  const typeIds = Array.from(new Set(rows.map((row: any) => row.vehicle_type_id).filter((id: any) => id != null)));
+  const [types, jobs] = await Promise.all([
+    typeIds.length ? db.vehicle_types.findMany({ where: { id: { in: typeIds } } }) : [],
+    db.repair_jobs.findMany({
+      where: { vehicle_id: { in: vehicleIds } },
+      select: { vehicle_id: true, created_at: true },
+    }),
+  ]);
+  const typeMap = new Map(types.map((type: any) => [type.id.toString(), type]));
+  const jobStats = new Map<string, { count: number; latest: Date | string | null }>();
+  for (const job of jobs) {
+    const key = job.vehicle_id?.toString();
+    if (!key) continue;
+    const stats = jobStats.get(key) ?? { count: 0, latest: null };
+    stats.count += 1;
+    const time = job.created_at ? new Date(job.created_at).getTime() : NaN;
+    const latestTime = stats.latest ? new Date(stats.latest).getTime() : NaN;
+    if (Number.isFinite(time) && (!Number.isFinite(latestTime) || time > latestTime)) stats.latest = job.created_at;
+    jobStats.set(key, stats);
+  }
   const customerMap = await customerMapForVehicles(rows as Array<{ customer_id: bigint | null }>);
-  return rows.map((r) => mapVehicle(r, customerMap));
+  return rows.map((row: any) => {
+    const stats = jobStats.get(row.id.toString());
+    return mapVehicle({
+      ...row,
+      vehicle_types: typeMap.get(row.vehicle_type_id?.toString()),
+      _count: { repair_jobs: stats?.count ?? 0 },
+      repair_jobs: stats?.latest ? [{ created_at: stats.latest }] : [],
+    }, customerMap);
+  });
 }
 
 export async function getVehicle(id: bigint): Promise<VehicleView | null> {

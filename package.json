@@ -10,6 +10,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit --pretty false && tsc -p tsconfig.server.json --noEmit --pretty false",
     "test": "node --import tsx --test tests/*.test.ts",
     "test:db": "tsx tests/db.smoke.ts",
+    "test:auth": "tsx tests/auth.smoke.ts",
+    "test:data": "tsx tests/data.routes.smoke.ts",
     "format": "oxfmt",
     "db:indexes": "tsx scripts/ensure-indexes.ts"
   },

@@ -85,7 +85,10 @@ export class MongoRateLimitStore implements Store {
   }
 
   async resetAll(): Promise<void> {
-    await db.$runCommandRaw({ deleteMany: COLLECTION });
+    await db.$runCommandRaw({
+      delete: COLLECTION,
+      deletes: [{ q: {}, limit: 0 }],
+    });
   }
 
   shutdown(): void {

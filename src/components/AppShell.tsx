@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useCallback, useState } from "react";
 import App from "./App";
 import LoadingScreen from "./LoadingScreen";
 import LoginPage from "./LoginPage";
@@ -36,10 +36,17 @@ export default function AppShell() {
   const [view, setView] = useState<View>("loading");
   const [user, setUser] = useState<AuthUser | null>(null);
 
-  const handleLoadingComplete = () => {
-    setUser(null);
-    setView("login");
-  };
+  const handleLoadingComplete = useCallback(async () => {
+    try {
+      const currentUser = await fetchCurrentUser();
+      setUser(currentUser);
+      setView(currentUser ? "app" : "login");
+    } catch (error) {
+      console.error("Unable to restore session:", error);
+      setUser(null);
+      setView("login");
+    }
+  }, []);
 
   const handleLogin = async () => {
     try {

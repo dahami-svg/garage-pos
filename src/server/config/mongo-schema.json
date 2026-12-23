@@ -32,7 +32,7 @@
       "created_at": {
         "type": "DateTime",
         "optional": false,
-        "default": "now("
+        "default": "now()"
       }
     },
     "relations": {
@@ -90,12 +90,12 @@
       "created_at": {
         "type": "DateTime",
         "optional": false,
-        "default": "now("
+        "default": "now()"
       },
       "updated_at": {
         "type": "DateTime",
         "optional": false,
-        "default": "now("
+        "default": "now()"
       }
     },
     "relations": {
@@ -176,12 +176,12 @@
       "created_at": {
         "type": "DateTime",
         "optional": false,
-        "default": "now("
+        "default": "now()"
       },
       "updated_at": {
         "type": "DateTime",
         "optional": false,
-        "default": "now("
+        "default": "now()"
       }
     },
     "relations": {
@@ -269,12 +269,12 @@
       "created_at": {
         "type": "DateTime",
         "optional": false,
-        "default": "now("
+        "default": "now()"
       },
       "updated_at": {
         "type": "DateTime",
         "optional": false,
-        "default": "now("
+        "default": "now()"
       }
     },
     "relations": {
@@ -403,7 +403,7 @@
       "created_at": {
         "type": "DateTime",
         "optional": false,
-        "default": "now("
+        "default": "now()"
       }
     },
     "relations": {
@@ -567,7 +567,7 @@
       "created_at": {
         "type": "DateTime",
         "optional": false,
-        "default": "now("
+        "default": "now()"
       }
     },
     "relations": {
@@ -632,7 +632,7 @@
       "attempted_at": {
         "type": "DateTime",
         "optional": false,
-        "default": "now("
+        "default": "now()"
       },
       "ip_address": {
         "type": "String",
@@ -742,12 +742,12 @@
       "created_at": {
         "type": "DateTime",
         "optional": false,
-        "default": "now("
+        "default": "now()"
       },
       "updated_at": {
         "type": "DateTime",
         "optional": false,
-        "default": "now("
+        "default": "now()"
       }
     },
     "relations": {
@@ -831,7 +831,7 @@
       "created_at": {
         "type": "DateTime",
         "optional": false,
-        "default": "now("
+        "default": "now()"
       }
     },
     "relations": {
@@ -869,7 +869,7 @@
       "created_at": {
         "type": "DateTime",
         "optional": false,
-        "default": "now("
+        "default": "now()"
       }
     },
     "relations": {
@@ -935,7 +935,7 @@
       "created_at": {
         "type": "DateTime",
         "optional": false,
-        "default": "now("
+        "default": "now()"
       }
     },
     "relations": {
@@ -1002,7 +1002,7 @@
       "created_at": {
         "type": "DateTime",
         "optional": false,
-        "default": "now("
+        "default": "now()"
       }
     },
     "relations": {
@@ -1063,7 +1063,7 @@
       "created_at": {
         "type": "DateTime",
         "optional": false,
-        "default": "now("
+        "default": "now()"
       }
     },
     "relations": {
@@ -1168,12 +1168,12 @@
       "created_at": {
         "type": "DateTime",
         "optional": false,
-        "default": "now("
+        "default": "now()"
       },
       "updated_at": {
         "type": "DateTime",
         "optional": false,
-        "default": "now("
+        "default": "now()"
       }
     },
     "relations": {
@@ -1238,7 +1238,7 @@
       "created_at": {
         "type": "DateTime",
         "optional": false,
-        "default": "now("
+        "default": "now()"
       }
     },
     "relations": {
@@ -1289,7 +1289,7 @@
       "created_at": {
         "type": "DateTime",
         "optional": false,
-        "default": "now("
+        "default": "now()"
       }
     },
     "relations": {
@@ -1337,7 +1337,7 @@
       "changed_at": {
         "type": "DateTime",
         "optional": false,
-        "default": "now("
+        "default": "now()"
       }
     },
     "relations": {
@@ -1420,12 +1420,12 @@
       "created_at": {
         "type": "DateTime",
         "optional": false,
-        "default": "now("
+        "default": "now()"
       },
       "updated_at": {
         "type": "DateTime",
         "optional": false,
-        "default": "now("
+        "default": "now()"
       }
     },
     "relations": {
@@ -1502,7 +1502,7 @@
       "assigned_at": {
         "type": "DateTime",
         "optional": false,
-        "default": "now("
+        "default": "now()"
       }
     },
     "relations": {
@@ -1544,7 +1544,7 @@
       "created_at": {
         "type": "DateTime",
         "optional": false,
-        "default": "now("
+        "default": "now()"
       }
     },
     "relations": {
@@ -1673,7 +1673,7 @@
       "created_at": {
         "type": "DateTime",
         "optional": false,
-        "default": "now("
+        "default": "now()"
       }
     },
     "relations": {
@@ -1729,7 +1729,7 @@
       "created_at": {
         "type": "DateTime",
         "optional": false,
-        "default": "now("
+        "default": "now()"
       }
     },
     "relations": {
@@ -1826,7 +1826,7 @@
       "created_at": {
         "type": "DateTime",
         "optional": false,
-        "default": "now("
+        "default": "now()"
       }
     },
     "relations": {
@@ -1902,7 +1902,7 @@
       "created_at": {
         "type": "DateTime",
         "optional": false,
-        "default": "now("
+        "default": "now()"
       }
     },
     "relations": {
@@ -1988,12 +1988,12 @@
       "created_at": {
         "type": "DateTime",
         "optional": false,
-        "default": "now("
+        "default": "now()"
       },
       "updated_at": {
         "type": "DateTime",
         "optional": false,
-        "default": "now("
+        "default": "now()"
       }
     },
     "relations": {
@@ -2094,12 +2094,12 @@
       "created_at": {
         "type": "DateTime",
         "optional": false,
-        "default": "now("
+        "default": "now()"
       },
       "updated_at": {
         "type": "DateTime",
         "optional": false,
-        "default": "now("
+        "default": "now()"
       }
     },
     "relations": {
@@ -2314,12 +2314,12 @@
       "created_at": {
         "type": "DateTime",
         "optional": false,
-        "default": "now("
+        "default": "now()"
       },
       "updated_at": {
         "type": "DateTime",
         "optional": false,
-        "default": "now("
+        "default": "now()"
       }
     },
     "relations": {
@@ -2376,7 +2376,7 @@
       "created_at": {
         "type": "DateTime",
         "optional": false,
-        "default": "now("
+        "default": "now()"
       }
     },
     "relations": {
@@ -2460,12 +2460,12 @@
       "created_at": {
         "type": "DateTime",
         "optional": false,
-        "default": "now("
+        "default": "now()"
       },
       "updated_at": {
         "type": "DateTime",
         "optional": false,
-        "default": "now("
+        "default": "now()"
       }
     },
     "relations": {
